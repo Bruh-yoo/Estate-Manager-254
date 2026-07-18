@@ -1,0 +1,69 @@
+[tool.poetry]
+name = "estate-manager"
+version = "1.0.0"
+description = "Enterprise estate management platform for Kenyan gated communities"
+authors = ["Estate Manager Team <team@estatemanager.co.ke>"]
+license = "MIT"
+readme = "README.md"
+packages = [{include = "app"}]
+
+[tool.poetry.dependencies]
+python = "^3.11"
+fastapi = "^0.110.0"
+uvicorn = {extras = ["standard"], version = "^0.27.0"}
+sqlalchemy = {extras = ["asyncio"], version = "^2.0.0"}
+asyncpg = "^0.29.0"
+alembic = "^1.13.0"
+pydantic = {extras = ["email"], version = "^2.6.0"}
+python-jose = {extras = ["cryptography"], version = "^3.3.0"}
+passlib = {extras = ["bcrypt"], version = "^1.7.0"}
+python-multipart = "^0.0.6"
+python-dotenv = "^1.0.0"
+celery = "^5.3.0"
+redis = "^5.0.0"
+psycopg2-binary = "^2.9.0"
+pillow = "^10.0.0"
+openpyxl = "^3.1.0"
+pandas = "^2.0.0"
+numpy = "^1.24.0"
+langchain = "^0.1.0"
+openai = "^1.0.0"
+httpx = "^0.25.0"
+aiohttp = "^3.9.0"
+boto3 = "^1.29.0"
+twilio = "^8.0.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^7.4.0"
+pytest-asyncio = "^0.21.0"
+pytest-cov = "^4.1.0"
+black = "^23.0.0"
+isort = "^5.12.0"
+flake8 = "^6.0.0"
+mypy = "^1.0.0"
+pre-commit = "^3.0.0"
+httpx = {extras = ["brotli", "socks"], version = "^0.25.0"}
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.black]
+line-length = 100
+target-version = ['py311']
+
+[tool.isort]
+profile = "black"
+line_length = 100
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+addopts = "-v --cov=app --cov-report=term-missing"
