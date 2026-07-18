@@ -1,13 +1,16 @@
 """User model."""
 
 from datetime import datetime
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import String, Boolean, DateTime, func
+from sqlalchemy import String, Boolean, DateTime, ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.member import Member
 
 
 class User(Base):
@@ -84,11 +87,3 @@ class UserRole(Base):
 
     def __repr__(self) -> str:
         return f"<UserRole {self.user_id}:{self.role_id}>"
-
-
-# Import after class definitions to avoid circular imports
-from sqlalchemy import ForeignKey
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from app.models.member import Member
