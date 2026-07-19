@@ -62,6 +62,10 @@ docker-compose.override.yml
 *.tfstate.*
 .terraform/
 
+# Local volume directories
+volumes/
+data/
+
 # Logs
 logs/
 *.log
@@ -84,8 +88,6 @@ Thumbs.db
 .env.production
 
 # Testing
-.coverage/
-htmlcov/
 .cypress/
 
 # Documentation
