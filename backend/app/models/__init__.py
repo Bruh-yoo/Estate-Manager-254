@@ -17,6 +17,7 @@ from app.models.security import Camera, SecurityIncident, GateEntry, PatrolLog
 from app.models.visitor import VisitorLog
 from app.models.governance import Meeting, MeetingAttendee, Resolution, ResolutionVote, BoardRole
 from app.models.audit import AIFinding, AuditLog, ExcelImport, ExcelSheet, ExcelCell
+from app.models.maintenance import MaintenanceRequest, WorkOrder, Vendor, Asset
 
 __all__ = [
     # User models
@@ -57,4 +58,9 @@ __all__ = [
     "ExcelImport",
     "ExcelSheet",
     "ExcelCell",
+    # Maintenance models
+    "MaintenanceRequest",
+    "WorkOrder",
+    "Vendor",
+    "Asset",
 ]

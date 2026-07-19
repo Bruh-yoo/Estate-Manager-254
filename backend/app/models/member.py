@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from app.models.visitor import VisitorLog
     from app.models.security import GateEntry
     from app.models.governance import MeetingAttendee, ResolutionVote, BoardRole
+    from app.models.maintenance import MaintenanceRequest
 
 
 class Member(Base):
@@ -162,6 +163,12 @@ class Member(Base):
         lazy="selectin"
     )
     board_roles: Mapped[list["BoardRole"]] = relationship(
+        back_populates="member", 
+        lazy="selectin"
+    )
+    
+    # Maintenance relationships
+    maintenance_requests: Mapped[list["MaintenanceRequest"]] = relationship(
         back_populates="member", 
         lazy="selectin"
     )

@@ -26,6 +26,7 @@ from app.db.base import Base
 if TYPE_CHECKING:
     from app.models.member import Member
     from app.models.finance import Contribution, ServiceCharge
+    from app.models.maintenance import MaintenanceRequest
 
 
 class Plot(Base):
@@ -117,6 +118,14 @@ class Plot(Base):
         lazy="selectin"
     )
     service_charges: Mapped[list["ServiceCharge"]] = relationship(
+        back_populates="plot", 
+        lazy="selectin"
+    )
+    maintenance_requests: Mapped[list["MaintenanceRequest"]] = relationship(
+        back_populates="plot", 
+        lazy="selectin"
+    )
+    assets: Mapped[list["Asset"]] = relationship(
         back_populates="plot", 
         lazy="selectin"
     )
