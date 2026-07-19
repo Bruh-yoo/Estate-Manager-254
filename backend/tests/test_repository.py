@@ -199,3 +199,98 @@ async def test_penalty_strategies():
     no_penalty = NoPenalty()
     result = no_penalty.calculate(amount, 100)
     assert result == Decimal("0.00")
+
+
+@pytest.mark.asyncio
+async def test_notification_observers():
+    """Test notification observer pattern."""
+    import asyncio
+    from app.services.notifications import (
+        Event, EmailNotification, SMSNotification,
+        PushNotification, WhatsAppNotification, NotificationDispatcher
+    )
+    
+    # Create test event
+    event = Event(
+        event_type="test_event",
+        data={"message": "Test notification"},
+        recipient="test@example.com"
+    )
+    
+    # Test Email notification
+    email_observer = EmailNotification()
+    result = await email_observer.notify(event)
+    assert result is True
+    
+    # Test SMS notification
+    sms_observer = SMSNotification()
+    result = await sms_observer.notify(event)
+    assert result is True
+    
+    # Test Push notification
+    push_observer = PushNotification()
+    result = await push_observer.notify(event)
+    assert result is True
+    
+    # Test WhatsApp notification
+    whatsapp_observer = WhatsAppNotification()
+    result = await whatsapp_observer.notify(event)
+    assert result is True
+
+
+@pytest.mark.asyncio
+async def test_notification_dispatcher():
+    """Test notification dispatcher."""
+    from app.services.notifications import (
+        Event, EmailNotification, SMSNotification, NotificationDispatcher
+    )
+    
+    dispatcher = NotificationDispatcher()
+    
+    # Create test event
+    event = Event(
+        event_type="test_event",
+        data={"message": "Test notification"},
+        recipient="test@example.com"
+    )
+    
+    # Add observers to dispatcher
+    email_observer = EmailNotification()
+    sms_observer = SMSNotification()
+    
+    dispatcher.add_observer(email_observer)
+    dispatcher.add_observer(sms_observer)
+    
+    # Dispatch event
+    results = await dispatcher.dispatch(event)
+    assert len(results) == 2
+    assert all(results)
+
+
+@pytest.mark.asyncio
+async def test_notification_observer_no_recipient():
+    """Test notification observer with no recipient."""
+    from app.services.notifications import (
+        Event, EmailNotification, SMSNotification,
+        PushNotification, WhatsAppNotification
+    )
+    
+    # Create event without recipient
+    event = Event(
+        event_type="test_event",
+        data={"message": "Test notification"},
+        recipient=None
+    )
+    
+    # All observers should return False when no recipient
+    email_observer = EmailNotification()
+    assert await email_observer.notify(event) is False
+    
+    sms_observer = SMSNotification()
+    assert await sms_observer.notify(event) is False
+    
+    push_observer = PushNotification()
+    assert await push_observer.notify(event) is False
+    
+    whatsapp_observer = WhatsAppNotification()
+    assert await whatsapp_observer.notify(event) is False

@@ -114,6 +114,75 @@ class SMSNotification(NotificationObserver):
         return True
 
 
+class PushNotification(NotificationObserver):
+    """
+    Push notification observer.
+    
+    Sends push notifications via Firebase/Push service.
+    """
+    
+    def __init__(self, firebase_key: str = ""):
+        """Initialize push notification with Firebase settings."""
+        self.firebase_key = firebase_key
+    
+    async def notify(self, event: Event) -> bool:
+        """
+        Send push notification.
+        
+        In production, this would send a push notification via Firebase.
+        For now, it logs the notification.
+        """
+        if not event.recipient:
+            logger.warning("No recipient for push notification", event_type=event.event_type)
+            return False
+        
+        # In production, send push notification via Firebase
+        # For now, just log
+        logger.info(
+            "push_notification_sent",
+            event_type=event.event_type,
+            recipient=event.recipient,
+            data=event.data,
+        )
+        
+        return True
+
+
+class WhatsAppNotification(NotificationObserver):
+    """
+    WhatsApp notification observer.
+    
+    Sends WhatsApp notifications via WhatsApp Business API.
+    """
+    
+    def __init__(self, api_key: str = "", api_url: str = ""):
+        """Initialize WhatsApp notification with API settings."""
+        self.api_key = api_key
+        self.api_url = api_url
+    
+    async def notify(self, event: Event) -> bool:
+        """
+        Send WhatsApp notification.
+        
+        In production, this would send a WhatsApp message via the Business API.
+        For now, it logs the notification.
+        """
+        if not event.recipient:
+            logger.warning("No recipient for WhatsApp notification", event_type=event.event_type)
+            return False
+        
+        # In production, send WhatsApp message via API
+        # For now, just log
+        logger.info(
+            "whatsapp_notification_sent",
+            event_type=event.event_type,
+            recipient=event.recipient,
+            data=event.data,
+        )
+        
+        return True
+
+
 class NotificationDispatcher:
     """
     Dispatcher for sending notifications to all observers.
