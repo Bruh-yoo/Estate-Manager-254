@@ -121,7 +121,12 @@ class Plot(Base):
         back_populates="plot", 
         lazy="selectin"
     )
+    # Maintenance relationships
     maintenance_requests: Mapped[list["MaintenanceRequest"]] = relationship(
+        back_populates="plot", 
+        lazy="selectin"
+    )
+    work_orders: Mapped[list["WorkOrder"]] = relationship(
         back_populates="plot", 
         lazy="selectin"
     )

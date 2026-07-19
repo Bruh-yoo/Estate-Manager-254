@@ -231,3 +231,23 @@ async def test_token_with_permissions(test_user: dict) -> str:
         subject=str(test_user["id"]),
         permissions=["members:read", "members:write", "properties:read", "contributions:read", "payments:read"],
     )
+
+
+# ============================================================================
+# Auth Headers Fixture
+# ============================================================================
+
+@pytest.fixture
+async def auth_headers(test_token: str) -> dict:
+    """
+    Create authorization headers for tests.
+
+    Provides a dict with the Authorization header for use in test requests.
+
+    Args:
+        test_token: Test token fixture
+
+    Returns:
+        dict: Authorization headers
+    """
+    return {"Authorization": f"Bearer {test_token}"}

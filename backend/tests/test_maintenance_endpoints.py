@@ -1,0 +1,116 @@
+"""
+Tests for maintenance endpoints.
+
+This module tests the maintenance API endpoints including:
+- Maintenance request management
+- Work order tracking
+- Vendor management
+- Asset management
+"""
+
+import pytest
+from datetime import datetime
+from httpx import AsyncClient
+
+
+@pytest.mark.asyncio
+async def test_list_maintenance_requests(client: AsyncClient, test_token: str):
+    """Test listing maintenance requests."""
+    headers = {"Authorization": f"Bearer {test_token}"}
+    response = await client.get("/api/v1/maintenance/requests", headers=headers)
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_create_maintenance_request(client: AsyncClient, test_token: str):
+    """Test creating a maintenance request."""
+    headers = {"Authorization": f"Bearer {test_token}"}
+    request_data = {
+        "plot_id": 1,
+        "category": "plumbing",
+        "title": "Leaky faucet in kitchen",
+        "description": "Need to fix leaking faucet",
+    }
+    response = await client.post(
+        "/api/v1/maintenance/requests",
+        json=request_data,
+        headers=headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["category"] == "plumbing"
+
+
+@pytest.mark.asyncio
+async def test_list_work_orders(client: AsyncClient, test_token: str):
+    """Test listing work orders."""
+    headers = {"Authorization": f"Bearer {test_token}"}
+    response = await client.get("/api/v1/maintenance/work-orders", headers=headers)
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_create_work_order(client: AsyncClient, test_token: str):
+    """Test creating a work order."""
+    headers = {"Authorization": f"Bearer {test_token}"}
+    order_data = {
+        "plot_id": 1,
+        "title": "Replace water pipe",
+        "description": "Replace old water pipe in kitchen",
+    }
+    response = await client.post(
+        "/api/v1/maintenance/work-orders",
+        json=order_data,
+        headers=headers,
+    )
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_list_vendors(client: AsyncClient, test_token: str):
+    """Test listing vendors."""
+    headers = {"Authorization": f"Bearer {test_token}"}
+    response = await client.get("/api/v1/maintenance/vendors", headers=headers)
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_create_vendor(client: AsyncClient, test_token: str):
+    """Test creating a vendor."""
+    headers = {"Authorization": f"Bearer {test_token}"}
+    vendor_data = {
+        "name": "Plumbing Services Ltd",
+        "contact_person": "John Doe",
+        "phone": "+254700000000",
+        "services": ["plumbing", "drainage"],
+    }
+    response = await client.post(
+        "/api/v1/maintenance/vendors",
+        json=vendor_data,
+        headers=headers,
+    )
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_list_assets(client: AsyncClient, test_token: str):
+    """Test listing assets."""
+    headers = {"Authorization": f"Bearer {test_token}"}
+    response = await client.get("/api/v1/maintenance/assets", headers=headers)
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_create_asset(client: AsyncClient, test_token: str):
+    """Test creating an asset."""
+    headers = {"Authorization": f"Bearer {test_token}"}
+    asset_data = {
+        "name": "Main Gate Motor",
+        "asset_type": "gate",
+        "serial_number": "MG-001",
+    }
+    response = await client.post(
+        "/api/v1/maintenance/assets",
+        json=asset_data,
+        headers=headers,
+    )
+    assert response.status_code == 200

@@ -1,0 +1,514 @@
+"""
+Maintenance endpoints.
+
+This module provides the maintenance API endpoints:
+- Maintenance request management
+- Work order tracking
+- Vendor management
+- Asset management
+"""
+
+from typing import Any, List
+from datetime import datetime, date
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.deps import get_current_user
+from app.db.session import get_db
+from app.models.maintenance import MaintenanceRequest, WorkOrder, Vendor, Asset
+from app.schemas.maintenance import (
+    MaintenanceRequestCreate,
+    MaintenanceRequestUpdate,
+    MaintenanceRequestResponse,
+    WorkOrderCreate,
+    WorkOrderUpdate,
+    WorkOrderResponse,
+    VendorCreate,
+    VendorUpdate,
+    VendorResponse,
+    AssetCreate,
+    AssetUpdate,
+    AssetResponse,
+)
+
+router = APIRouter()
+
+
+# ============================================================================
+# Maintenance Request Endpoints
+# ============================================================================
+
+@router.get("/requests", response_model=List[MaintenanceRequestResponse])
+async def list_maintenance_requests(
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+    skip: int = 0,
+    limit: int = 100,
+    status: str = None,
+    member_id: str = None,
+) -> Any:
+    """
+    List maintenance requests.
+
+    Args:
+        db: Database session
+        status: Filter by status
+        member_id: Filter by member ID
+
+    Returns:
+        List of MaintenanceRequestResponse objects
+    """
+    query = select(MaintenanceRequest)
+
+    if status:
+        query = query.where(MaintenanceRequest.status == status)
+    if member_id:
+        query = query.where(MaintenanceRequest.member_id == member_id)
+
+    query = query.order_by(MaintenanceRequest.created_at.desc()).offset(skip).limit(limit)
+
+    result = await db.execute(query)
+    requests = result.scalars().all()
+    return requests
+
+
+@router.post("/requests", response_model=MaintenanceRequestResponse)
+async def create_maintenance_request(
+    request_data: MaintenanceRequestCreate,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Create a new maintenance request.
+
+    Args:
+        request_data: Request creation data
+        db: Database session
+
+    Returns:
+        Created MaintenanceRequestResponse
+    """
+    request = MaintenanceRequest(**request_data.model_dump())
+    db.add(request)
+    await db.commit()
+    await db.refresh(request)
+    return request
+
+
+@router.get("/requests/{request_id}", response_model=MaintenanceRequestResponse)
+async def get_maintenance_request(
+    request_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Get a specific maintenance request.
+
+    Args:
+        request_id: Request ID
+        db: Database session
+
+    Returns:
+        MaintenanceRequestResponse
+    """
+    result = await db.execute(
+        select(MaintenanceRequest).where(MaintenanceRequest.id == request_id)
+    )
+    request = result.scalar_one_or_none()
+
+    if not request:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Maintenance request not found",
+        )
+
+    return request
+
+
+@router.put("/requests/{request_id}", response_model=MaintenanceRequestResponse)
+async def update_maintenance_request(
+    request_id: int,
+    request_data: MaintenanceRequestUpdate,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Update a maintenance request.
+
+    Args:
+        request_id: Request ID
+        request_data: Update data
+        db: Database session
+
+    Returns:
+        Updated MaintenanceRequestResponse
+    """
+    result = await db.execute(
+        select(MaintenanceRequest).where(MaintenanceRequest.id == request_id)
+    )
+    request = result.scalar_one_or_none()
+
+    if not request:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Maintenance request not found",
+        )
+
+    for field, value in request_data.model_dump(exclude_unset=True).items():
+        setattr(request, field, value)
+
+    await db.commit()
+    await db.refresh(request)
+    return request
+
+
+# ============================================================================
+# Work Order Endpoints
+# ============================================================================
+
+@router.get("/work-orders", response_model=List[WorkOrderResponse])
+async def list_work_orders(
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+    skip: int = 0,
+    limit: int = 100,
+    status: str = None,
+) -> Any:
+    """
+    List work orders.
+
+    Args:
+        db: Database session
+        status: Filter by status
+
+    Returns:
+        List of WorkOrderResponse objects
+    """
+    query = select(WorkOrder)
+
+    if status:
+        query = query.where(WorkOrder.status == status)
+
+    query = query.order_by(WorkOrder.created_at.desc()).offset(skip).limit(limit)
+
+    result = await db.execute(query)
+    orders = result.scalars().all()
+    return orders
+
+
+@router.post("/work-orders", response_model=WorkOrderResponse)
+async def create_work_order(
+    order_data: WorkOrderCreate,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Create a new work order.
+
+    Args:
+        order_data: Work order creation data
+        db: Database session
+
+    Returns:
+        Created WorkOrderResponse
+    """
+    order = WorkOrder(**order_data.model_dump())
+    db.add(order)
+    await db.commit()
+    await db.refresh(order)
+    return order
+
+
+@router.get("/work-orders/{order_id}", response_model=WorkOrderResponse)
+async def get_work_order(
+    order_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Get a specific work order.
+
+    Args:
+        order_id: Work order ID
+        db: Database session
+
+    Returns:
+        WorkOrderResponse
+    """
+    result = await db.execute(select(WorkOrder).where(WorkOrder.id == order_id))
+    order = result.scalar_one_or_none()
+
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Work order not found",
+        )
+
+    return order
+
+
+@router.put("/work-orders/{order_id}", response_model=WorkOrderResponse)
+async def update_work_order(
+    order_id: int,
+    order_data: WorkOrderUpdate,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Update a work order.
+
+    Args:
+        order_id: Work order ID
+        order_data: Update data
+        db: Database session
+
+    Returns:
+        Updated WorkOrderResponse
+    """
+    result = await db.execute(select(WorkOrder).where(WorkOrder.id == order_id))
+    order = result.scalar_one_or_none()
+
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Work order not found",
+        )
+
+    for field, value in order_data.model_dump(exclude_unset=True).items():
+        setattr(order, field, value)
+
+    await db.commit()
+    await db.refresh(order)
+    return order
+
+
+# ============================================================================
+# Vendor Endpoints
+# ============================================================================
+
+@router.get("/vendors", response_model=List[VendorResponse])
+async def list_vendors(
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+    skip: int = 0,
+    limit: int = 100,
+) -> Any:
+    """
+    List vendors.
+
+    Args:
+        db: Database session
+        skip: Number of records to skip
+        limit: Maximum number of records to return
+
+    Returns:
+        List of VendorResponse objects
+    """
+    result = await db.execute(
+        select(Vendor).where(Vendor.is_active == True).offset(skip).limit(limit)
+    )
+    vendors = result.scalars().all()
+    return vendors
+
+
+@router.post("/vendors", response_model=VendorResponse)
+async def create_vendor(
+    vendor_data: VendorCreate,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Create a new vendor.
+
+    Args:
+        vendor_data: Vendor creation data
+        db: Database session
+
+    Returns:
+        Created VendorResponse
+    """
+    vendor = Vendor(**vendor_data.model_dump())
+    db.add(vendor)
+    await db.commit()
+    await db.refresh(vendor)
+    return vendor
+
+
+@router.get("/vendors/{vendor_id}", response_model=VendorResponse)
+async def get_vendor(
+    vendor_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Get a specific vendor.
+
+    Args:
+        vendor_id: Vendor ID
+        db: Database session
+
+    Returns:
+        VendorResponse
+    """
+    result = await db.execute(select(Vendor).where(Vendor.id == vendor_id))
+    vendor = result.scalar_one_or_none()
+
+    if not vendor:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vendor not found",
+        )
+
+    return vendor
+
+
+@router.put("/vendors/{vendor_id}", response_model=VendorResponse)
+async def update_vendor(
+    vendor_id: int,
+    vendor_data: VendorUpdate,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Update a vendor.
+
+    Args:
+        vendor_id: Vendor ID
+        vendor_data: Update data
+        db: Database session
+
+    Returns:
+        Updated VendorResponse
+    """
+    result = await db.execute(select(Vendor).where(Vendor.id == vendor_id))
+    vendor = result.scalar_one_or_none()
+
+    if not vendor:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Vendor not found",
+        )
+
+    for field, value in vendor_data.model_dump(exclude_unset=True).items():
+        setattr(vendor, field, value)
+
+    await db.commit()
+    await db.refresh(vendor)
+    return vendor
+
+
+# ============================================================================
+# Asset Endpoints
+# ============================================================================
+
+@router.get("/assets", response_model=List[AssetResponse])
+async def list_assets(
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+    skip: int = 0,
+    limit: int = 100,
+) -> Any:
+    """
+    List assets.
+
+    Args:
+        db: Database session
+        skip: Number of records to skip
+        limit: Maximum number of records to return
+
+    Returns:
+        List of AssetResponse objects
+    """
+    result = await db.execute(
+        select(Asset).offset(skip).limit(limit).order_by(Asset.name)
+    )
+    assets = result.scalars().all()
+    return assets
+
+
+@router.post("/assets", response_model=AssetResponse)
+async def create_asset(
+    asset_data: AssetCreate,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Create a new asset.
+
+    Args:
+        asset_data: Asset creation data
+        db: Database session
+
+    Returns:
+        Created AssetResponse
+    """
+    asset = Asset(**asset_data.model_dump())
+    db.add(asset)
+    await db.commit()
+    await db.refresh(asset)
+    return asset
+
+
+@router.get("/assets/{asset_id}", response_model=AssetResponse)
+async def get_asset(
+    asset_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Get a specific asset.
+
+    Args:
+        asset_id: Asset ID
+        db: Database session
+
+    Returns:
+        AssetResponse
+    """
+    result = await db.execute(select(Asset).where(Asset.id == asset_id))
+    asset = result.scalar_one_or_none()
+
+    if not asset:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Asset not found",
+        )
+
+    return asset
+
+
+@router.put("/assets/{asset_id}", response_model=AssetResponse)
+async def update_asset(
+    asset_id: int,
+    asset_data: AssetUpdate,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+) -> Any:
+    """
+    Update an asset.
+
+    Args:
+        asset_id: Asset ID
+        asset_data: Update data
+        db: Database session
+
+    Returns:
+        Updated AssetResponse
+    """
+    result = await db.execute(select(Asset).where(Asset.id == asset_id))
+    asset = result.scalar_one_or_none()
+
+    if not asset:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Asset not found",
+        )
+
+    for field, value in asset_data.model_dump(exclude_unset=True).items():
+        setattr(asset, field, value)
+
+    await db.commit()
+    await db.refresh(asset)
+    return asset

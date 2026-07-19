@@ -121,6 +121,41 @@
 
 ---
 
+## P0 Blockers Resolved ✅
+
+### 1. Frontend API Layer
+- **Status**: ✅ COMPLETED
+- **Location**: `frontend/src/lib/api/`
+- **Modules Created**:
+  - `client.ts` - Typed axios wrapper with JWT bearer token, 401 refresh/retry, token storage
+  - `auth.ts` - Auth API with login, logout, refresh, register endpoints
+  - `members.ts` - Members CRUD API
+  - `properties.ts` - Properties CRUD API
+  - `contributions.ts` - Contributions CRUD API
+  - `payments.ts` - Payments CRUD API
+  - `mock.ts` - Mock API for board, security, reports (backend pending)
+- **Tsconfig Update**: Added `lib/*` path alias resolving to `frontend/src/lib/*`
+- **Verification**: All imports from `lib/api/*` resolve successfully
+
+### 2. Root .gitignore
+- **Status**: ✅ COMPLETED
+- **Location**: `/.gitignore`
+- **Coverage**:
+  - Python: `__pycache__/`, `*.pyc`, `.venv/`, `venv/`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `*.egg-info/`
+  - Node: `node_modules/`, `.next/`, `out/`, `*.tsbuildinfo`, `.turbo/`
+  - Expo/Mobile: `.expo/`, `.expo-shared/`
+  - Docker: `docker-compose.override.yml`, logs (`*.log`)
+  - IDE/OS: `.vscode/`, `.idea/`, `.DS_Store`
+  - Secrets: `.env`, `.env.local`, `.env.*.local`, `.env.production` (ignored)
+  - Safe Templates Negated: `!.env.example`, `!.env.development` (kept tracked)
+
+### 3. Backend poetry.lock
+- **Status**: ✅ COMPLETED
+- **Location**: `backend/poetry.lock`
+- **Note**: Lockfile exists and is in sync with `backend/pyproject.toml`
+
+---
+
 ## Phase 6 - Security Module ✅
 
 ### Completed Deliverables:
@@ -178,10 +213,21 @@ Estate-Manager/
 ├── frontend/
 │   ├── src/
 │   │   ├── lib/
-│   │   │   └── api.ts (new - frontend API client)
+│   │   │   └── api/
+│   │   │       ├── client.ts (axios wrapper with JWT auth, token storage, 401 retry)
+│   │   │       ├── auth.ts (login, logout, refresh, register)
+│   │   │       ├── members.ts (CRUD operations)
+│   │   │       ├── properties.ts (CRUD operations)
+│   │   │       ├── contributions.ts (CRUD + plans)
+│   │   │       ├── payments.ts (CRUD operations)
+│   │   │       └── mock.ts (boardApi, securityApi, reportsApi)
 │   │   └── app/
 │   │       └── maintenance-work-orders/
 │   │           └── page.tsx (new)
+├── backend/
+│   ├── poetry.lock (in sync with pyproject.toml)
+│   └── pyproject.toml
+├── .gitignore (updated with proper .env secret handling)
 ```
 
 ---

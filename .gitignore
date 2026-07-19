@@ -90,6 +90,10 @@ Thumbs.db
 .env.*.local
 .env.production
 
+# Negate safe template files (placeholder/dummy values only, no real secrets)
+!.env.example
+!.env.development
+
 # Testing
 .cypress/
 
@@ -117,7 +121,3 @@ secrets/
 
 # Security scan output
 bandit-report.json
-
-# Keep tracked environment files (safe-to-track defaults only)
-!.env.example
-!.env.development
