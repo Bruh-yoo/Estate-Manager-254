@@ -20,13 +20,25 @@ The system context diagram shows Estate Manager at the center, integrating with 
 
 The application is organized into the following containers:
 
-- **Web Application** (Next.js 15) - Member, Admin, and Board portals
-- **Mobile Application** (React Native) - Mobile app for members
-- **API Application** (FastAPI) - Core REST API
-- **AI Services** (Python) - AI agents and RAG system
-- **PostgreSQL 15** - Primary database
-- **Redis 7** - Cache and message queue
-- **Object Storage** (MinIO/S3) - Document storage
+- **Web Application** (Next.js 15) - Member, Admin, and Board portals *(Planned - Phase 4)*
+- **Mobile Application** (React Native) - Mobile app for members *(Planned - Phase 5)*
+- **API Application** (FastAPI) - Core REST API *(Implemented - Backend/)*
+- **AI Services** (Python) - AI agents and RAG system *(Planned - AI/)*
+- **PostgreSQL 15** - Primary database *(Implemented - Database/)*
+- **Redis 7** - Cache and message queue *(Implemented - docker-compose.yml)*
+- **Object Storage** (MinIO/S3) - Document storage *(Implemented - docker-compose.yml)*
+
+### C4 Container Implementation Status
+
+| Container | Status | Notes |
+|-----------|--------|-------|
+| Web Application (Next.js) | Planned | Phase 4 - Frontend placeholder exists |
+| Mobile Application (React Native) | Planned | Phase 5 - Mobile placeholder exists |
+| API Application (FastAPI) | Implemented | Backend/ with full implementation |
+| AI Services (Python) | Planned | AI/ placeholder exists |
+| PostgreSQL | Implemented | Database/ with init scripts |
+| Redis | Implemented | CacheService in backend/app/core/cache.py, configured in docker-compose.yml |
+| Object Storage (MinIO/S3) | Implemented | MinIO configuration in config.py, service in docker-compose.yml |
 
 ### Component Diagram
 
