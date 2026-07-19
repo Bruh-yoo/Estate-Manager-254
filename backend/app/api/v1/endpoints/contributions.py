@@ -8,24 +8,24 @@ This module provides the Contribution API endpoints:
 - PUT /contributions/{id} - Update contribution data
 - DELETE /contributions/{id} - Delete a contribution
 
-All endpoints require authentication via JWT token.
+All endpoints require authentication via JWT token and appropriate permissions.
 """
 
 from typing import Any, List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import oauth2_scheme
+from app.core.deps import get_current_user, require_permissions
 from app.db.session import get_db
-from app.models.finance import Contribution, ContributionPlan
+from app.models.user import User
 from app.schemas.finance import (
     ContributionCreate,
     ContributionUpdate,
     ContributionResponse,
 )
+from app.services.contribution import ContributionService
 
 # Create router for contribution endpoints
 router = APIRouter()
@@ -36,24 +36,26 @@ async def get_contributions(
     skip: int = 0,
     limit: int = 100,
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("contributions:read")),
 ) -> Any:
     """
     Get all contributions.
     
     Returns a paginated list of all contribution records.
+    Requires 'contributions:read' permission.
     
     Args:
         skip: Number of records to skip (for pagination)
         limit: Maximum number of records to return
         db: Database session
-        token: JWT token (validated but not used)
+        current_user: Authenticated user (loaded from JWT token)
         
     Returns:
         List of ContributionResponse objects
     """
-    result = await db.execute(select(Contribution).offset(skip).limit(limit))
-    contributions = result.scalars().all()
+    service = ContributionService(db)
+    contributions = await service.get_all(skip=skip, limit=limit)
     return [ContributionResponse.model_validate(c) for c in contributions]
 
 
@@ -61,17 +63,19 @@ async def get_contributions(
 async def get_contribution(
     contribution_id: int,
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("contributions:read")),
 ) -> Any:
     """
     Get contribution by ID.
     
     Returns details about a specific contribution.
+    Requires 'contributions:read' permission.
     
     Args:
         contribution_id: Integer ID of the contribution
         db: Database session
-        token: JWT token (validated but not used)
+        current_user: Authenticated user (loaded from JWT token)
         
     Returns:
         ContributionResponse with contribution details
@@ -79,10 +83,8 @@ async def get_contribution(
     Raises:
         HTTPException: 404 if contribution not found
     """
-    result = await db.execute(
-        select(Contribution).where(Contribution.id == contribution_id)
-    )
-    contribution = result.scalar_one_or_none()
+    service = ContributionService(db)
+    contribution = await service.get_by_id(contribution_id)
 
     if not contribution:
         raise HTTPException(
@@ -97,38 +99,34 @@ async def get_contribution(
 async def create_contribution(
     contribution_data: ContributionCreate,
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("contributions:manage")),
 ) -> Any:
     """
     Create a new contribution.
     
     Creates a contribution record for a member.
     Contributions represent amounts owed by members.
+    Requires 'contributions:manage' permission.
     
     Args:
         contribution_data: Contribution creation data
         db: Database session
-        token: JWT token (validated but not used)
+        current_user: Authenticated user (loaded from JWT token)
         
     Returns:
         ContributionResponse with created contribution
     """
-    contribution = Contribution(
-        plan_id=contribution_data.plan_id,
-        plot_id=contribution_data.plot_id,
-        member_id=contribution_data.member_id,
-        due_date=contribution_data.due_date,
-        amount_due=contribution_data.amount_due,
-        amount_paid=contribution_data.amount_paid,
-        status=contribution_data.status,
-        reference_number=contribution_data.reference_number,
-    )
-
-    db.add(contribution)
-    await db.commit()
-    await db.refresh(contribution)
-
-    return ContributionResponse.model_validate(contribution)
+    service = ContributionService(db)
+    
+    try:
+        contribution = await service.create(contribution_data)
+        return ContributionResponse.model_validate(contribution)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
 
 
 @router.put("/{contribution_id}", response_model=ContributionResponse)
@@ -136,18 +134,20 @@ async def update_contribution(
     contribution_id: int,
     contribution_data: ContributionUpdate,
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("contributions:manage")),
 ) -> Any:
     """
     Update contribution data.
     
     Updates only the fields provided in the request.
+    Requires 'contributions:manage' permission.
     
     Args:
         contribution_id: Integer ID of the contribution
         contribution_data: Contribution update data
         db: Database session
-        token: JWT token (validated but not used)
+        current_user: Authenticated user (loaded from JWT token)
         
     Returns:
         ContributionResponse with updated contribution
@@ -155,24 +155,14 @@ async def update_contribution(
     Raises:
         HTTPException: 404 if contribution not found
     """
-    result = await db.execute(
-        select(Contribution).where(Contribution.id == contribution_id)
-    )
-    contribution = result.scalar_one_or_none()
+    service = ContributionService(db)
+    contribution = await service.update(contribution_id, contribution_data)
 
     if not contribution:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Contribution not found",
         )
-
-    # Update fields that were set in the request
-    for field, value in contribution_data.model_dump(exclude_unset=True).items():
-        if hasattr(contribution, field):
-            setattr(contribution, field, value)
-
-    await db.commit()
-    await db.refresh(contribution)
 
     return ContributionResponse.model_validate(contribution)
 
@@ -181,31 +171,28 @@ async def update_contribution(
 async def delete_contribution(
     contribution_id: int,
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("contributions:manage")),
 ) -> None:
     """
     Delete a contribution.
     
     Removes the contribution record from the system.
+    Requires 'contributions:manage' permission.
     
     Args:
         contribution_id: Integer ID of the contribution
         db: Database session
-        token: JWT token (validated but not used)
+        current_user: Authenticated user (loaded from JWT token)
         
     Raises:
         HTTPException: 404 if contribution not found
     """
-    result = await db.execute(
-        select(Contribution).where(Contribution.id == contribution_id)
-    )
-    contribution = result.scalar_one_or_none()
+    service = ContributionService(db)
+    deleted = await service.delete(contribution_id)
 
-    if not contribution:
+    if not deleted:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Contribution not found",
         )
-
-    await db.delete(contribution)
-    await db.commit()

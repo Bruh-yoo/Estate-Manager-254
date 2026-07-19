@@ -8,25 +8,25 @@ This module provides the Property API endpoints:
 - PUT /properties/{id} - Update plot data
 - DELETE /properties/{id} - Delete a plot
 
-All endpoints require authentication via JWT token.
+All endpoints require authentication via JWT token and appropriate permissions.
 """
 
 from typing import Any, List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import oauth2_scheme
+from app.core.deps import get_current_user, require_permissions
 from app.db.session import get_db
-from app.models.property import Plot, PlotOwner
+from app.models.user import User
 from app.schemas.property import (
     PlotCreate,
     PlotUpdate,
     PlotResponse,
     PlotDetailResponse,
 )
+from app.services.property import PropertyService
 
 # Create router for property endpoints
 router = APIRouter()
@@ -37,24 +37,26 @@ async def get_plots(
     skip: int = 0,
     limit: int = 100,
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("properties:read")),
 ) -> Any:
     """
     Get all plots.
     
     Returns a paginated list of all properties in the estate.
+    Requires 'properties:read' permission.
     
     Args:
         skip: Number of records to skip (for pagination)
         limit: Maximum number of records to return
         db: Database session
-        token: JWT token (validated but not used)
+        current_user: Authenticated user (loaded from JWT token)
         
     Returns:
         List of PlotResponse objects
     """
-    result = await db.execute(select(Plot).offset(skip).limit(limit))
-    plots = result.scalars().all()
+    service = PropertyService(db)
+    plots = await service.get_all_plots(skip=skip, limit=limit)
     return [PlotResponse.model_validate(p) for p in plots]
 
 
@@ -62,17 +64,19 @@ async def get_plots(
 async def get_plot(
     plot_id: int,
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("properties:read")),
 ) -> Any:
     """
     Get plot by ID.
     
     Returns detailed information about a specific property.
+    Requires 'properties:read' permission.
     
     Args:
         plot_id: Integer ID of the plot to retrieve
         db: Database session
-        token: JWT token (validated but not used)
+        current_user: Authenticated user (loaded from JWT token)
         
     Returns:
         PlotDetailResponse with plot details
@@ -80,8 +84,8 @@ async def get_plot(
     Raises:
         HTTPException: 404 if plot not found
     """
-    result = await db.execute(select(Plot).where(Plot.id == plot_id))
-    plot = result.scalar_one_or_none()
+    service = PropertyService(db)
+    plot = await service.get_plot_by_id(plot_id)
 
     if not plot:
         raise HTTPException(
@@ -96,38 +100,33 @@ async def get_plot(
 async def create_plot(
     plot_data: PlotCreate,
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("properties:manage")),
 ) -> Any:
     """
     Create a new plot.
     
     Creates a new property record in the system.
+    Requires 'properties:manage' permission.
     
     Args:
         plot_data: Plot creation data
         db: Database session
-        token: JWT token (validated but not used)
+        current_user: Authenticated user (loaded from JWT token)
         
     Returns:
         PlotResponse with created plot
     """
-    plot = Plot(
-        plot_number=plot_data.plot_number,
-        block=plot_data.block,
-        size_sq_m=plot_data.size_sq_m,
-        size_sq_f=plot_data.size_sq_f,
-        category=plot_data.category,
-        type=plot_data.type,
-        status=plot_data.status,
-        coordinates=plot_data.coordinates,
-        amenities=plot_data.amenities,
-    )
-
-    db.add(plot)
-    await db.commit()
-    await db.refresh(plot)
-
-    return PlotResponse.model_validate(plot)
+    service = PropertyService(db)
+    
+    try:
+        plot = await service.create_plot(plot_data)
+        return PlotResponse.model_validate(plot)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
 
 
 @router.put("/{plot_id}", response_model=PlotResponse)
@@ -135,18 +134,20 @@ async def update_plot(
     plot_id: int,
     plot_data: PlotUpdate,
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("properties:manage")),
 ) -> Any:
     """
     Update plot data.
     
     Updates only the fields provided in the request.
+    Requires 'properties:manage' permission.
     
     Args:
         plot_id: Integer ID of the plot to update
         plot_data: Plot update data
         db: Database session
-        token: JWT token (validated but not used)
+        current_user: Authenticated user (loaded from JWT token)
         
     Returns:
         PlotResponse with updated plot
@@ -154,22 +155,14 @@ async def update_plot(
     Raises:
         HTTPException: 404 if plot not found
     """
-    result = await db.execute(select(Plot).where(Plot.id == plot_id))
-    plot = result.scalar_one_or_none()
+    service = PropertyService(db)
+    plot = await service.update_plot(plot_id, plot_data)
 
     if not plot:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Plot not found",
         )
-
-    # Update fields that were set in the request
-    for field, value in plot_data.model_dump(exclude_unset=True).items():
-        if hasattr(plot, field):
-            setattr(plot, field, value)
-
-    await db.commit()
-    await db.refresh(plot)
 
     return PlotResponse.model_validate(plot)
 
@@ -178,29 +171,28 @@ async def update_plot(
 async def delete_plot(
     plot_id: int,
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("properties:manage")),
 ) -> None:
     """
     Delete a plot.
     
     Removes the property record from the system.
+    Requires 'properties:manage' permission.
     
     Args:
         plot_id: Integer ID of the plot to delete
         db: Database session
-        token: JWT token (validated but not used)
+        current_user: Authenticated user (loaded from JWT token)
         
     Raises:
         HTTPException: 404 if plot not found
     """
-    result = await db.execute(select(Plot).where(Plot.id == plot_id))
-    plot = result.scalar_one_or_none()
+    service = PropertyService(db)
+    deleted = await service.delete_plot(plot_id)
 
-    if not plot:
+    if not deleted:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Plot not found",
         )
-
-    await db.delete(plot)
-    await db.commit()

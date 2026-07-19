@@ -13,8 +13,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN pip install --no-cache-dir poetry
 
 # Copy dependency files
-COPY backend/pyproject.toml ./
-COPY backend/poetry.lock* ./
+COPY pyproject.toml ./
+COPY poetry.lock* ./
 
 # Install dependencies
 RUN poetry export -f requirements.txt --output requirements.txt --without-hashes
@@ -35,9 +35,9 @@ COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/pytho
 COPY --from=builder /usr/local/bin /usr/local/bin
 
 # Copy application code
-COPY backend/app ./app
-COPY backend/alembic ./alembic
-COPY backend/alembic.ini ./
+COPY app ./app
+COPY alembic ./alembic
+COPY alembic.ini ./
 
 # Create non-root user
 RUN useradd -m -u 1000 appuser && chown -R appuser /app

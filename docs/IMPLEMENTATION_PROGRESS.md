@@ -16,6 +16,10 @@
 - **UI Standards** - Design system with SilverBirch branding
 - **AI Standards** - Model management, data privacy, quality assurance
 - **All documents reviewed and approved** - ✅ COMPLETED
+- **Phase 0 Directory Scaffold** - Created ai/agents/, ai/services/, docker/, kubernetes/, terraform/
+- **Frontend/Mobile Placeholders** - Created frontend/ and mobile/ with README.md and package.json
+- **CD Workflow** - Created .github/workflows/cd.yml
+- **Security Workflow** - Created .github/workflows/security.yml
 
 ---
 
@@ -33,6 +37,8 @@
 - **Architecture Review** - All diagrams validated and reviewed
 - **Code Quality Tools** - ESLint, Prettier, commitlint configuration
 - **Documentation** - Architecture, API, and deployment documentation
+- **RBAC Endpoints** - All resource endpoints now use get_current_user and require_permissions
+- **Service Layer Integration** - Endpoints delegate to MemberService, PropertyService, ContributionService, PaymentService
 
 ---
 
@@ -82,6 +88,8 @@
 - **Database Init Scripts** - Seed data for roles, categories, plans
 - **Test Suite** - Test configuration and auth tests
 - **Requirements Files** - requirements.txt and requirements-dev.txt
+- **RBAC-Protected Endpoints** - All endpoints use get_current_user and require_permissions
+- **Service Layer Integration** - Endpoints delegate to services which use repositories
 
 ---
 
@@ -91,7 +99,9 @@
 Estate-Manager/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml
+│       ├── ci.yml
+│       ├── cd.yml
+│       └── security.yml
 ├── docs/
 │   ├── requirements/
 │   │   └── PHASE_0_FOUNDATION.md
@@ -166,7 +176,9 @@ Estate-Manager/
 │   ├── tests/
 │   │   ├── __init__.py
 │   │   ├── conftest.py
-│   │   └── test_auth.py
+│   │   ├── test_auth.py
+│   │   ├── test_rbac.py
+│   │   └── test_repository.py
 │   ├── alembic/
 │   │   ├── __init__.py
 │   │   ├── env.py
@@ -180,6 +192,28 @@ Estate-Manager/
 ├── database/
 │   └── init/
 │       └── 01_init.sql
+├── ai/
+│   ├── agents/
+│   │   ├── .gitkeep
+│   │   └── README.md
+│   └── services/
+│       ├── .gitkeep
+│       └── README.md
+├── docker/
+│   ├── .gitkeep
+│   └── README.md
+├── kubernetes/
+│   ├── .gitkeep
+│   └── README.md
+├── terraform/
+│   ├── .gitkeep
+│   └── README.md
+├── frontend/
+│   ├── README.md
+│   └── package.json
+├── mobile/
+│   ├── README.md
+│   └── package.json
 ├── scripts/
 │   └── setup.sh
 ├── docker-compose.yml

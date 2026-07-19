@@ -699,6 +699,16 @@ graph TD
 - [x] Module dependency diagram created
 - [x] Architecture review completed
 - [x] All diagrams validated
+- [x] RBAC endpoints implemented - All resource endpoints use get_current_user and require_permissions
+- [x] Service layer integration - Endpoints delegate to MemberService, PropertyService, ContributionService, PaymentService
+- [x] Phase 0 directory scaffold - Created ai/agents/, ai/services/, docker/, kubernetes/, terraform/
+- [x] Frontend/mobile placeholders - Created frontend/ and mobile/ with README.md and package.json
+- [x] CD workflow - Created .github/workflows/cd.yml
+- [x] Security workflow - Created .github/workflows/security.yml
+- [x] CI backend-only - Removed frontend-test job, updated build-and-push to only build backend
+- [x] Docker compose updated - Commented out frontend service for backend-only operation
+- [x] Dockerfile fixed - Corrected build context paths for ./backend
+- [x] RBAC tests - Extended test_rbac.py with 401/403 verification for all endpoints
 
 ---
 

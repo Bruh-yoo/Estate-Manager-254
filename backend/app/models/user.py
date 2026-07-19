@@ -15,6 +15,7 @@ from typing import Optional, TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import String, Boolean, DateTime, ForeignKey, func
+from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -164,7 +165,7 @@ class Role(Base):
     
     # Permissions stored as JSON: {"resource": "action", ...}
     # Example: {"members": "read", "payments": "create"}
-    permissions: Mapped[dict] = mapped_column(default={})
+    permissions: Mapped[dict] = mapped_column(JSON, default={})
     
     # System roles are created during initialization
     is_system_role: Mapped[bool] = mapped_column(Boolean, default=False)

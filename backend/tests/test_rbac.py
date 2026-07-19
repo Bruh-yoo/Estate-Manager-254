@@ -72,3 +72,143 @@ async def test_permission_check_for_different_endpoints(client: AsyncClient):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_properties_endpoint_requires_auth(client: AsyncClient):
+    """Test that properties endpoint requires authentication."""
+    response = await client.get("/api/v1/properties")
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_properties_endpoint_requires_permission(client: AsyncClient, test_token: str):
+    """Test that properties endpoint requires properties:read permission."""
+    response = await client.get(
+        "/api/v1/properties",
+        headers={"Authorization": f"Bearer {test_token}"},
+    )
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_properties_endpoint_with_permission(client: AsyncClient, test_token_with_permissions: str):
+    """Test that properties endpoint works with correct permission."""
+    response = await client.get(
+        "/api/v1/properties",
+        headers={"Authorization": f"Bearer {test_token_with_permissions}"},
+    )
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_contributions_endpoint_requires_auth(client: AsyncClient):
+    """Test that contributions endpoint requires authentication."""
+    response = await client.get("/api/v1/contributions")
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_contributions_endpoint_requires_permission(client: AsyncClient, test_token: str):
+    """Test that contributions endpoint requires contributions:read permission."""
+    response = await client.get(
+        "/api/v1/contributions",
+        headers={"Authorization": f"Bearer {test_token}"},
+    )
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_contributions_endpoint_with_permission(client: AsyncClient, test_token_with_permissions: str):
+    """Test that contributions endpoint works with correct permission."""
+    response = await client.get(
+        "/api/v1/contributions",
+        headers={"Authorization": f"Bearer {test_token_with_permissions}"},
+    )
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_payments_endpoint_requires_auth(client: AsyncClient):
+    """Test that payments endpoint requires authentication."""
+    response = await client.get("/api/v1/payments")
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_payments_endpoint_requires_permission(client: AsyncClient, test_token: str):
+    """Test that payments endpoint requires payments:read permission."""
+    response = await client.get(
+        "/api/v1/payments",
+        headers={"Authorization": f"Bearer {test_token}"},
+    )
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_payments_endpoint_with_permission(client: AsyncClient, test_token_with_permissions: str):
+    """Test that payments endpoint works with correct permission."""
+    response = await client.get(
+        "/api/v1/payments",
+        headers={"Authorization": f"Bearer {test_token_with_permissions}"},
+    )
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_create_member_requires_manage_permission(client: AsyncClient, test_token: str):
+    """Test that create member endpoint requires members:manage permission."""
+    response = await client.post(
+        "/api/v1/members",
+        headers={"Authorization": f"Bearer {test_token}"},
+        json={
+            "id": "00000000-0000-0000-0000-000000000000",
+            "member_number": "M001",
+        },
+    )
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_create_property_requires_manage_permission(client: AsyncClient, test_token: str):
+    """Test that create property endpoint requires properties:manage permission."""
+    response = await client.post(
+        "/api/v1/properties",
+        headers={"Authorization": f"Bearer {test_token}"},
+        json={
+            "plot_number": "P001",
+            "block": "A",
+        },
+    )
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_create_contribution_requires_manage_permission(client: AsyncClient, test_token: str):
+    """Test that create contribution endpoint requires contributions:manage permission."""
+    response = await client.post(
+        "/api/v1/contributions",
+        headers={"Authorization": f"Bearer {test_token}"},
+        json={
+            "member_id": "00000000-0000-0000-0000-000000000000",
+            "amount_due": 5000.00,
+            "due_date": "2024-12-31",
+        },
+    )
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_create_payment_requires_manage_permission(client: AsyncClient, test_token: str):
+    """Test that create payment endpoint requires payments:manage permission."""
+    response = await client.post(
+        "/api/v1/payments",
+        headers={"Authorization": f"Bearer {test_token}"},
+        json={
+            "member_id": "00000000-0000-0000-0000-000000000000",
+            "amount": 1000.00,
+            "payment_date": "2024-01-01",
+            "payment_method": "cash",
+        },
+    )
+    assert response.status_code == 403

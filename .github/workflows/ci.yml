@@ -27,30 +27,8 @@ jobs:
       - name: Upload coverage
         uses: codecov/codecov-action@v3
 
-  frontend-test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-      - name: Install dependencies
-        run: |
-          cd frontend
-          npm ci
-      - name: Run tests
-        run: |
-          cd frontend
-          npm test
-      - name: Run linting
-        run: |
-          cd frontend
-          npm run lint
-
   build-and-push:
-    needs: [backend-test, frontend-test]
+    needs: [backend-test]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
@@ -65,9 +43,7 @@ jobs:
       - name: Build and push
         run: |
           docker build -t estate-manager/backend ./backend
-          docker build -t estate-manager/frontend ./frontend
           docker push estate-manager/backend
-          docker push estate-manager/frontend
 
   deploy:
     needs: build-and-push

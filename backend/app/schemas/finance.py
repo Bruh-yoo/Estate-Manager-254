@@ -200,6 +200,22 @@ class PaymentCreate(PaymentBase):
     pass
 
 
+class PaymentUpdate(BaseModel):
+    """
+    Payment update schema.
+    
+    All fields are optional for partial updates.
+    """
+    
+    member_id: Optional[UUID] = None
+    contribution_id: Optional[int] = None
+    amount: Optional[float] = None
+    payment_date: Optional[date] = None
+    payment_method: Optional[str] = None
+    reference: Optional[str] = None
+    status: Optional[str] = None
+
+
 class PaymentResponse(BaseModel):
     """
     Payment response schema.
