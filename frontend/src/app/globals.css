@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom CSS variables for shadcn/ui */
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 47.4% 11.2%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 47.4% 11.2%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 47.4% 11.2%;
+    --primary: 222.2 47.4% 11.2%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 1.3% 91.2%;
+    --secondary-foreground: 220 1.3% 14.9%;
+    --muted: 220 1.3% 91.2%;
+    --muted-foreground: 220 1.3% 44.9%;
+    --accent: 220 1.3% 91.2%;
+    --accent-foreground: 220 1.3% 14.9%;
+    --destructive: 0 84.2% 61.6%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 1.3% 89.8%;
+    --input: 220 1.3% 89.8%;
+    --ring: 222.2 47.4% 11.2%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 222.2 47.4% 11.2%;
+    --foreground: 0 0% 100%;
+    --card: 222.2 47.4% 11.2%;
+    --card-foreground: 0 0% 100%;
+    --popover: 222.2 47.4% 11.2%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 217.2 91.2% 59.8%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 1.3% 14.9%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 220 1.3% 14.9%;
+    --muted-foreground: 220 1.3% 64.9%;
+    --accent: 220 1.3% 14.9%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 1.3% 24.9%;
+    --input: 220 1.3% 24.9%;
+    --ring: 217.2 91.2% 59.8%;
+  }
+}

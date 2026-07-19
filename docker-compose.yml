@@ -56,51 +56,49 @@ services:
       - ./backend:/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
-  # Frontend (commented out - not yet implemented)
-  # The frontend service will be re-enabled once the Next.js application
-  # and Dockerfile are created. See frontend/README.md for details.
-  # frontend:
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #   container_name: estate-frontend
-  #   environment:
-  #     - NEXT_PUBLIC_API_URL=http://localhost:8000
-  #   ports:
-  #     - "3000:3000"
-  #   depends_on:
-  #     - backend
-  #   volumes:
-  #     - ./frontend:/app
-  #     - /app/node_modules
-  #     - /app/.next
-
-  # Celery Worker
-  celery:
+  # Frontend
+  frontend:
     build:
-      context: ./backend
+      context: ./frontend
       dockerfile: Dockerfile
-    container_name: estate-celery
+    container_name: estate-frontend
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
-      - REDIS_URL=redis://redis:6379
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    ports:
+      - "4028:4028"
     depends_on:
       - backend
-      - redis
     volumes:
-      - ./backend:/app
-    command: celery -A app.celery worker --loglevel=info
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
 
-  # Flower (Celery Monitoring)
-  flower:
-    image: mher/flower:1.2
-    container_name: estate-flower
-    environment:
-      - CELERY_BROKER_URL=redis://redis:6379
-    ports:
-      - "5555:5555"
-    depends_on:
-      - redis
+  # Celery Worker (DEFERRED until Phase 2 — backend/app/celery.py does not exist yet)
+  # celery:
+  #   build:
+  #     context: ./backend
+  #     dockerfile: Dockerfile
+  #   container_name: estate-celery
+  #   environment:
+  #     - DATABASE_URL=postgresql://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
+  #     - REDIS_URL=redis://redis:6379
+  #   depends_on:
+  #     - backend
+  #     - redis
+  #   volumes:
+  #     - ./backend:/app
+  #   command: celery -A app.celery worker --loglevel=info
+
+  # Flower (Celery Monitoring) — DEFERRED alongside celery worker
+  # flower:
+  #   image: mher/flower:1.2
+  #   container_name: estate-flower
+  #   environment:
+  #     - CELERY_BROKER_URL=redis://redis:6379
+  #   ports:
+  #     - "5555:5555"
+  #   depends_on:
+  #     - redis
 
   # MinIO (S3-compatible storage)
   minio:

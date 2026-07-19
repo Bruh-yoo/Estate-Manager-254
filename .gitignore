@@ -20,7 +20,7 @@ wheels/
 .installed.cfg
 *.egg
 
-# Python cache
+# Python test/cache
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
@@ -84,7 +84,7 @@ Thumbs.db
 *.swo
 *~
 
-# Environment
+# Environment (secrets must never be committed)
 .env
 .env.local
 .env.*.local
@@ -115,6 +115,9 @@ secrets/
 .expo/
 .expo-shared/
 
-# Keep tracked environment files
+# Security scan output
+bandit-report.json
+
+# Keep tracked environment files (safe-to-track defaults only)
 !.env.example
 !.env.development

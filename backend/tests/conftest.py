@@ -14,7 +14,7 @@ import asyncio
 from typing import AsyncGenerator
 
 import pytest
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy.orm import sessionmaker
 
@@ -30,10 +30,17 @@ from app.main import app
 # Create test database engine
 # Uses a separate test database to avoid affecting development data
 # Falls back to in-memory SQLite if no database URL is configured
+# Note: PostgresDsn.build() produces //dbname (double slash), so we
+# strip the leading slash from the path to get a clean database name.
+_test_url = str(settings.DATABASE_URL) if settings.DATABASE_URL else ""
+if _test_url:
+    # Replace estate_db with test_estate_db, then strip any leading slash
+    # from the path component so asyncpg gets a clean database name
+    _test_url = _test_url.replace("estate_db", "test_estate_db")
+    # Fix double-slash path issue from PostgresDsn.build()
+    _test_url = _test_url.replace("//test_estate_db", "/test_estate_db")
 test_engine = create_async_engine(
-    str(settings.DATABASE_URL).replace("estate_db", "test_estate_db") 
-    if settings.DATABASE_URL 
-    else "sqlite+aiosqlite:///:memory:",
+    _test_url if _test_url else "sqlite+aiosqlite:///:memory:",
     echo=True,  # Log SQL for debugging
 )
 
@@ -143,7 +150,7 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
     Yields:
         AsyncClient: HTTPX async client
     """
-    async with AsyncClient(app=app, base_url="http://test") as c:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
 
 

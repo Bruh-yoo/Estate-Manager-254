@@ -39,7 +39,7 @@ docker-compose exec backend alembic upgrade head
 # Backend API: http://localhost:8000
 # Frontend: http://localhost:3000
 # MinIO Console: http://localhost:9001
-# Flower: http://localhost:5555
+# Flower: http://localhost:5555 (deferred — see note below)
 ```
 
 ### Services
@@ -50,8 +50,8 @@ docker-compose exec backend alembic upgrade head
 | redis | 6379 | Redis cache and queue |
 | backend | 8000 | FastAPI backend |
 | frontend | 3000 | Next.js frontend |
-| celery | - | Background worker |
-| flower | 5555 | Celery monitoring |
+| celery | - | Background worker (deferred until Phase 2) |
+| flower | 5555 | Celery monitoring (deferred until Phase 2) |
 | minio | 9000/9001 | Object storage |
 
 ### Environment Variables
@@ -308,7 +308,7 @@ MinIO provides S3-compatible storage for documents. Configure lifecycle policies
 docker-compose up -d --scale backend=3
 
 # Scale workers
-docker-compose up -d --scale celery=2
+# docker-compose up -d --scale celery=2  # Celery deferred until Phase 2
 ```
 
 ### Database
