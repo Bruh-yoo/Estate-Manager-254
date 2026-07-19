@@ -53,6 +53,9 @@ out/
 .docker/
 docker-compose.override.yml
 
+# Build artifacts
+*.pid
+
 # Database
 *.sqlite3
 *.db
@@ -110,6 +113,7 @@ secrets/
 
 # Expo
 .expo/
+.expo-shared/
 
 # Keep tracked environment files
 !.env.example
