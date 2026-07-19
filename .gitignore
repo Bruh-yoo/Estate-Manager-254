@@ -19,17 +19,16 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-.env
-.env.local
-.venv
+
+# Python cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.venv/
 venv/
 ENV/
 env/
-.idea/
-.vscode/
-*.swp
-*.swo
-*~
 
 # Node.js
 node_modules/
@@ -45,7 +44,6 @@ coverage/
 .out/
 .cache/
 .parcel-cache/
-.vscode/
 
 # Docker
 .docker/
@@ -54,6 +52,11 @@ docker-compose.override.yml
 # Database
 *.sqlite3
 *.db
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
 
 # Logs
 logs/
@@ -68,6 +71,7 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+*~
 
 # Environment
 .env
@@ -83,9 +87,7 @@ out/
 # Testing
 .coverage/
 htmlcov/
-.pytest_cache/
 .cypress/
-.nyc_output/
 
 # Documentation
 docs/.docusaurus/

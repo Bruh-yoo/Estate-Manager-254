@@ -138,6 +138,25 @@ cd frontend
 npm run dev
 ```
 
+## Documentation
+
+### Governance Documents
+- [Project Charter](docs/governance/PROJECT_CHARTER.md)
+- [Risk Register](docs/governance/RISK_REGISTER.md)
+- [Privacy Policy](docs/governance/PRIVACY_POLICY.md)
+- [Data Governance](docs/governance/DATA_GOVERNANCE.md)
+
+### Standards
+- [Coding Standards](docs/standards/CODING_STANDARDS.md)
+- [API Standards](docs/standards/API_STANDARDS.md)
+- [Security Standards](docs/standards/SECURITY_STANDARDS.md)
+- [Testing Standards](docs/standards/TESTING_STANDARDS.md)
+
+### Architecture
+- [Phase 1 Architecture](docs/architecture/PHASE_1_ARCHITECTURE.md)
+- [Additional Diagrams](docs/architecture/ADDITIONAL_DIAGRAMS.md)
+- [Architecture Decision Records](docs/architecture/adr/)
+
 ## License
 
 MIT License - See [LICENSE](LICENSE) for details.

@@ -762,8 +762,14 @@ graph TD
    - No circular dependencies
    - Clear data flow
 
+### Additional Documentation
+
+- [Additional Architecture Diagrams](ADDITIONAL_DIAGRAMS.md) - Deployment, Infrastructure, Network, Data-Flow, Sequence, Domain Model, Business Capability Map
+- [Architecture Decision Records](adr/) - Detailed architectural decisions
+- [Security Standards](../standards/SECURITY_STANDARDS.md) - Security implementation details
+- [Coding Standards](../standards/CODING_STANDARDS.md) - Code implementation patterns
+
 ### Recommendations
 
 - Consider adding API versioning documentation
 - Add more detailed error codes documentation
-- Implement health check endpoints for all services

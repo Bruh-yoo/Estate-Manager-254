@@ -1,0 +1,32 @@
+# CODEOWNERS - Define code owners for repository paths
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owners for everything in the repository
+* @Bryan-LABS/maintainers
+
+# Backend code and infrastructure
+backend/ @Bryan-LABS/maintainers
+database/ @Bryan-LABS/maintainers
+alembic/ @Bryan-LABS/maintainers
+
+# Documentation
+docs/ @Bryan-LABS/maintainers
+*.md @Bryan-LABS/maintainers
+
+# GitHub workflows and configuration
+.github/ @Bryan-LABS/maintainers
+.github/workflows/ @Bryan-LABS/maintainers
+
+# Infrastructure as Code
+terraform/ @Bryan-LABS/maintainers
+kubernetes/ @Bryan-LABS/maintainers
+docker/ @Bryan-LABS/maintainers
+
+# AI services
+ai/ @Bryan-LABS/maintainers
+
+# Security module
+security/ @Bryan-LABS/maintainers
+
+# Governance module
+governance/ @Bryan-LABS/maintainers
