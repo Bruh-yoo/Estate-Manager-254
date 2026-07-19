@@ -13,6 +13,20 @@ env:
 jobs:
   backend-test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: test_estate_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
     steps:
       - uses: actions/checkout@v4
 
@@ -48,7 +62,9 @@ jobs:
           cd backend
           mypy app/ --ignore-missing-imports || true
 
-      - name: Run tests with coverage
+      - name: Run tests with coverage (against Postgres)
+        env:
+          DATABASE_URL: postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db
         run: |
           cd backend
           pytest --cov=app --cov-report=xml --cov-report=term-missing -v tests/

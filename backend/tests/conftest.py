@@ -2,15 +2,20 @@
 Test configuration and fixtures.
 
 This module provides pytest fixtures for testing the Estate Manager application:
-- Database setup and teardown
+- Database setup and teardown (REQUIRES Postgres test DB in CI)
 - Test client for API testing
 - Test user and token fixtures
 
 Fixtures are used to provide test dependencies to test functions.
 The async fixtures are configured for pytest-asyncio.
+
+DATABASE_URL is REQUIRED for tests - it must point to a Postgres test database.
+In CI, a Postgres service container is provided.
+Locally, either set DATABASE_URL or use PYTEST_ALLOW_SQLITE=1 for quick iteration (not recommended).
 """
 
 import asyncio
+import os
 from typing import AsyncGenerator
 
 import pytest
@@ -28,19 +33,35 @@ from app.main import app
 # =========================================================================
 
 # Create test database engine
-# Uses a separate test database to avoid affecting development data
-# Falls back to in-memory SQLite if no database URL is configured
-# Note: PostgresDsn.build() produces //dbname (double slash), so we
-# strip the leading slash from the path to get a clean database name.
+# REQUIRES: Explicit DATABASE_URL pointing to a test Postgres instance
+# IN CI: Postgres service container provides postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db
+# LOCALLY: Set DATABASE_URL to a test Postgres DB, or use PYTEST_ALLOW_SQLITE=1 for quick local iteration
+# 
+# This ensures tests use actual Postgres (matching production DB) not in-memory SQLite
+# which can mask Postgres-specific issues like transaction handling.
+
 _test_url = str(settings.DATABASE_URL) if settings.DATABASE_URL else ""
+allow_sqlite = os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1"
+
+if not _test_url and not allow_sqlite:
+    raise ValueError(
+        "DATABASE_URL environment variable is required for tests. "
+        "Set it to your test Postgres database, or set PYTEST_ALLOW_SQLITE=1 "
+        "to allow in-memory SQLite for quick local iteration (NOT RECOMMENDED for CI)."
+    )
+
 if _test_url:
-    # Replace estate_db with test_estate_db, then strip any leading slash
-    # from the path component so asyncpg gets a clean database name
+    # Replace estate_db with test_estate_db
     _test_url = _test_url.replace("estate_db", "test_estate_db")
     # Fix double-slash path issue from PostgresDsn.build()
     _test_url = _test_url.replace("//test_estate_db", "/test_estate_db")
+    test_url = _test_url
+else:
+    # Fallback to in-memory SQLite only if explicitly allowed
+    test_url = "sqlite+aiosqlite:///:memory:"
+
 test_engine = create_async_engine(
-    _test_url if _test_url else "sqlite+aiosqlite:///:memory:",
+    test_url,
     echo=True,  # Log SQL for debugging
 )
 
@@ -108,6 +129,7 @@ async def setup_database():
     2. Drops all tables after tests complete
     
     The autouse=True means it's automatically applied to all tests.
+    Uses the Postgres test database configured via DATABASE_URL in CI.
     """
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
