@@ -37,7 +37,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-.package-lock.json
+package-lock.json
 *.npmrc
 .nyc_output/
 coverage/
