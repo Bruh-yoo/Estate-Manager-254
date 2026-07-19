@@ -1,0 +1,13 @@
+{
+  "name": "estate-manager-frontend",
+  "version": "1.0.0",
+  "description": "Frontend application for Estate Manager (not yet implemented)",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"frontend not yet implemented\"",
+    "build": "echo \"frontend not yet implemented\"",
+    "start": "echo \"frontend not yet implemented\"",
+    "lint": "echo \"frontend not yet implemented\"",
+    "test": "echo \"frontend not yet implemented\""
+  }
+}

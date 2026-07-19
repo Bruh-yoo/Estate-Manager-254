@@ -1,0 +1,13 @@
+{
+  "name": "estate-manager-mobile",
+  "version": "1.0.0",
+  "description": "Mobile application for Estate Manager (not yet implemented)",
+  "private": true,
+  "scripts": {
+    "android": "echo \"mobile not yet implemented\"",
+    "ios": "echo \"mobile not yet implemented\"",
+    "web": "echo \"mobile not yet implemented\"",
+    "build": "echo \"mobile not yet implemented\"",
+    "test": "echo \"mobile not yet implemented\""
+  }
+}

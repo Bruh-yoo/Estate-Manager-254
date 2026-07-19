@@ -1,0 +1,25 @@
+name: CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to production
+        run: |
+          echo "Deploy to production environment"
+          # Add deployment steps here:
+          # - SSH to production server
+          # - Pull latest images
+          # - Run database migrations
+          # - Restart services
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}

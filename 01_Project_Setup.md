@@ -7,7 +7,7 @@ Initialize the Estate Manager enterprise monorepo with proper project structure,
 
 ### 1. Repository Initialization
 - [ ] Initialize Git repository
-- [ ] Create `.gitignore` for Python, Node.js, Docker, and IDE files
+- [x] Create `.gitignore` for Python, Node.js, Docker, and IDE files
 - [ ] Create `README.md` with project overview
 - [ ] Create `LICENSE` file (MIT or Apache 2.0)
 - [ ] Create `CONTRIBUTING.md` guidelines
