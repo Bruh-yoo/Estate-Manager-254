@@ -42,7 +42,7 @@ yarn-error.log*
 coverage/
 .nx/
 .next/
-.out/
+out/
 .cache/
 .parcel-cache/
 *.tsbuildinfo
@@ -81,11 +81,6 @@ Thumbs.db
 .env.local
 .env.*.local
 .env.production
-
-# Build
-dist/
-build/
-out/
 
 # Testing
 .coverage/
