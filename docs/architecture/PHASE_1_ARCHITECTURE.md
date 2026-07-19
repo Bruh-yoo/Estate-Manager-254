@@ -1,4 +1,4 @@
-# Phase 1 - Enterprise Architecture
+Phase 1 - Enterprise Architecture
 
 ## C4 Model Diagrams
 
@@ -14,18 +14,18 @@ graph TB
     subgraph "Estate Manager System"
         EM[Estate Manager Platform]
     end
-    
+
     Member[Member/User] -->|Uses| EM
     Admin[Administrator] -->|Manages| EM
     Board[Board Member] -->|Governs| EM
     Security[Security Officer] -->|Monitors| EM
-    
+
     EM -->|Integrates with| M-Pesa[M-PESA Daraja API]
     EM -->|Integrates with| QuickBooks[QuickBooks API]
     EM -->|Integrates with| SMS[Twilio SMS]
     EM -->|Integrates with| Email[SMTP/Email]
     EM -->|Integrates with| WhatsApp[WhatsApp Business]
-    
+
     subgraph "External Systems"
         M-Pesa
         QuickBooks
@@ -33,7 +33,7 @@ graph TB
         Email
         WhatsApp
     end
-    
+
     subgraph "Users"
         Member
         Admin
@@ -45,38 +45,40 @@ graph TB
 ### Container Diagram
 
 The container diagram shows the application containers and data stores:
-- **Web**: Next.js 15 frontend application
-- **Mobile**: React Native mobile application
-- **API**: FastAPI backend application
-- **AI**: Python AI services
-- **Data Stores**: PostgreSQL, Redis, MinIO/S3
+- **Web**: Next.js 15 frontend application (PLANNED)
+- **Mobile**: React Native mobile application (PLANNED)
+- **API**: FastAPI backend application (IMPLEMENTED)
+- **AI**: Python AI services (PLANNED)
+- **Data Stores**: PostgreSQL, Redis, MinIO/S3 (IMPLEMENTED)
+
+> **Legend**: Containers marked as **IMPLEMENTED** are currently in active development. Containers marked as **PLANNED** are scaffolded for future implementation.
 
 ```mermaid
 graph TB
     subgraph "Estate Manager"
-        Web[Web Application<br/>Next.js 15]
-        Mobile[Mobile Application<br/>React Native]
-        API[API Application<br/>FastAPI]
-        AI[AI Services<br/>Python]
-        DB[(PostgreSQL 15)]
-        Cache[(Redis 7)]
-        Storage[(Object Storage<br/>MinIO/S3)]
+        Web[Web Application<br/>Next.js 15<br/><i>PLANNED</i>]
+        Mobile[Mobile Application<br/>React Native<br/><i>PLANNED</i>]
+        API[API Application<br/>FastAPI<br/><i>IMPLEMENTED</i>]
+        AI[AI Services<br/>Python<br/><i>PLANNED</i>]
+        DB[(PostgreSQL 15<br/><i>IMPLEMENTED</i>)]
+        Cache[(Redis 7<br/><i>IMPLEMENTED</i>)]
+        Storage[(Object Storage<br/>MinIO/S3<br/><i>IMPLEMENTED</i>)]
     end
-    
-    Web -->|HTTPS| API
-    Mobile -->|HTTPS| API
+
+    Web -.->|HTTPS| API
+    Mobile -.->|HTTPS| API
     API -->|SQL| DB
     API -->|Cache| Cache
     API -->|Files| Storage
-    AI -->|SQL| DB
-    AI -->|Cache| Cache
-    
+    AI -.->|SQL| DB
+    AI -.->|Cache| Cache
+
     subgraph "Data Stores"
         DB
         Cache
         Storage
     end
-    
+
     subgraph "Applications"
         Web
         Mobile
@@ -111,7 +113,7 @@ graph TB
     API --> Maintenance[Maintenance Module]
     API --> Communications[Communications Module]
     API --> AI[AI Module]
-    
+
     Auth -->|JWT| Members
     Auth -->|JWT| Properties
     Auth -->|JWT| Contributions
@@ -121,7 +123,7 @@ graph TB
     Auth -->|JWT| Maintenance
     Auth -->|JWT| Communications
     Auth -->|JWT| AI
-    
+
     Members -->|SQL| DB[(Database)]
     Properties -->|SQL| DB
     Contributions -->|SQL| DB
@@ -131,10 +133,10 @@ graph TB
     Maintenance -->|SQL| DB
     Communications -->|SQL| DB
     AI -->|SQL| DB
-    
+
     Payments -->|API| M-Pesa[M-PESA]
     AI -->|API| OpenAI[OpenAI]
-    
+
     subgraph "Backend Components"
         Auth
         Members
@@ -147,7 +149,7 @@ graph TB
         Communications
         AI
     end
-    
+
     subgraph "External Services"
         M-Pesa
         OpenAI
@@ -168,17 +170,17 @@ flowchart LR
         WEB[Web Browser]
         MOBILE[Mobile App]
     end
-    
+
     subgraph "Edge Layer"
         CDN[CDN]
         WAF[WAF]
     end
-    
+
     subgraph "API Layer"
         GATEWAY[API Gateway]
         RATE_LIMIT[Rate Limiter]
     end
-    
+
     subgraph "Application Layer"
         AUTH[Auth Service]
         MEMBERS[Members Service]
@@ -186,19 +188,19 @@ flowchart LR
         SECURITY[Security Service]
         AI[AI Services]
     end
-    
+
     subgraph "Data Layer"
         DB[(PostgreSQL)]
         CACHE[(Redis)]
         STORAGE[(Object Storage)]
     end
-    
+
     subgraph "External"
         MPESA[M-PESA]
         QB[QuickBooks]
         SMS[Twilio]
     end
-    
+
     WEB --> CDN
     MOBILE --> CDN
     CDN --> WAF
@@ -209,19 +211,19 @@ flowchart LR
     RATE_LIMIT --> FINANCE
     RATE_LIMIT --> SECURITY
     RATE_LIMIT --> AI
-    
+
     AUTH --> DB
     MEMBERS --> DB
     FINANCE --> DB
     SECURITY --> DB
     AI --> DB
-    
+
     AUTH --> CACHE
     MEMBERS --> CACHE
     FINANCE --> CACHE
     SECURITY --> CACHE
     AI --> CACHE
-    
+
     FINANCE --> MPESA
     AI --> QB
     AI --> SMS
@@ -240,117 +242,72 @@ The Repository pattern abstracts data access logic:
 class BaseRepository(ABC):
     """
     Abstract base repository providing common CRUD operations.
-    
+
     This class defines the interface for all repositories.
     Concrete implementations should inherit and implement abstract methods.
     """
-    
+
     def __init__(self, db: AsyncSession):
         self.db = db
-    
-    @abstractmethod
-    async def get(self, id: Any) -> Optional[ModelType]:
-        """Get a single record by ID."""
-        pass
-    
-    @abstractmethod
-    async def get_all(self, skip: int = 0, limit: int = 100) -> List[ModelType]:
-        """Get all records with optional filtering and pagination."""
-        pass
-    
-    @abstractmethod
-    async def create(self, data: CreateSchemaType) -> ModelType:
-        """Create a new record."""
-        pass
-    
-    @abstractmethod
-    async def update(self, id: int, data: UpdateSchemaType) -> ModelType:
-        """Update a record by ID."""
-        pass
-    
-    @abstractmethod
-    async def delete(self, id: int) -> bool:
-        """Delete a record by ID."""
-        pass
 ```
 
 ### Service Layer Pattern
 
-The Service layer contains business logic:
+The Service layer pattern encapsulates business logic:
 
 ```python
 # Service layer for business logic
 class MemberService:
     """
     Service for member business logic.
-    
+
     This service provides methods for member management operations.
-    It uses the database session directly for queries but could
-    be refactored to use a repository pattern.
-    
-    The service layer is responsible for:
-    - Validating business rules
-    - Coordinating database operations
-    - Returning domain objects to the API layer
+    It uses the repository for data access.
     """
-    
-    def __init__(self, db: AsyncSession):
-        self.db = db
-    
-    async def create(self, member_data: MemberCreate, user: User) -> Member:
-        """
-        Create a new member.
-        
-        Business logic:
-        - User must exist and be active
-        - Member number must be unique
-        - Member ID must match user ID
-        """
-        # Check if member already exists
-        existing = await self.repository.get_by_user_id(member_data.id)
-        if existing:
-            raise ValueError("Member already exists for this user")
-        
-        # Create member
-        return await self.repository.create(member_data)
+
+    def __init__(self, repository: MemberRepository):
+        self.repository = repository
+
+    async def get_all(self) -> List[Member]:
+        """Get all members."""
+        return await self.repository.get_all()
+
+    async def create(self, data: MemberCreate) -> Member:
+        """Create a new member."""
+        return await self.repository.create(data)
 ```
 
 ### Factory Pattern
 
-The Factory pattern creates payment processors:
+The Factory pattern for payment method creation:
 
 ```python
 # Factory for payment methods
-class PaymentFactory:
-    """
-    Factory for creating payment processors.
-    
-    This factory creates the appropriate payment processor
-    based on the payment method specified.
-    """
-    
+class PaymentMethod(ABC):
+    """Abstract payment method."""
+
+    @abstractmethod
+    async def process(self, amount: Decimal, details: dict) -> PaymentResult:
+        pass
+
+class MpesaPaymentMethod(PaymentMethod):
+    """M-PESA payment implementation."""
+
+    async def process(self, amount: Decimal, details: dict) -> PaymentResult:
+        # M-PESA STK Push implementation
+        pass
+
+class PaymentMethodFactory:
+    """Factory for creating payment methods."""
+
     @staticmethod
-    def create(method: str) -> PaymentProcessor:
-        """
-        Create a payment processor for the given method.
-        
-        Args:
-            method: Payment method (mpesa, bank, cash)
-            
-        Returns:
-            PaymentProcessor instance
-            
-        Raises:
-            ValueError: If method is unknown
-        """
-        if method == "mpesa":
-            return MpesapaymentProcessor()
-        elif method == "bank":
-            return BankPaymentProcessor()
-        elif method == "cash":
-            return CashPaymentProcessor()
-        else:
-            raise ValueError(f"Unknown payment method: {method}")
+    def create(method: str) -> PaymentMethod:
+        methods = {
+            "mpesa": MpesaPaymentMethod(),
+            "bank": BankPaymentMethod(),
+            "cash": CashPaymentMethod(),
+        }
+        return methods.get(method)
 ```
 
 ### Strategy Pattern
@@ -360,29 +317,28 @@ The Strategy pattern for penalty calculation:
 ```python
 # Strategy for penalty calculation
 class PenaltyStrategy(ABC):
-    """
-    Abstract strategy for penalty calculation.
-    
-    Different penalty strategies can be implemented
-    for different types of contributions or members.
-    """
-    
+    """Abstract penalty calculation strategy."""
+
     @abstractmethod
     def calculate(self, amount: Decimal, days_overdue: int) -> Decimal:
-        """Calculate penalty for overdue amount."""
         pass
 
-class DailyPenalty(PenaltyStrategy):
-    """Daily penalty calculation (0.1% per day)."""
-    
-    def calculate(self, amount: Decimal, days_overdue: int) -> Decimal:
-        return amount * Decimal("0.001") * days_overdue
+class FixedRatePenalty(PenaltyStrategy):
+    """Fixed rate penalty calculation."""
 
-class MonthlyPenalty(PenaltyStrategy):
-    """Monthly penalty calculation (5% flat)."""
-    
     def calculate(self, amount: Decimal, days_overdue: int) -> Decimal:
-        return amount * Decimal("0.05")
+        return amount * Decimal("0.1")  # 10% fixed rate
+
+class TieredPenalty(PenaltyStrategy):
+    """Tiered penalty calculation."""
+
+    def calculate(self, amount: Decimal, days_overdue: int) -> Decimal:
+        if days_overdue <= 30:
+            return amount * Decimal("0.05")
+        elif days_overdue <= 60:
+            return amount * Decimal("0.10")
+        else:
+            return amount * Decimal("0.15")
 ```
 
 ### Observer Pattern
@@ -392,164 +348,25 @@ The Observer pattern for notifications:
 ```python
 # Observer for notifications
 class NotificationObserver(ABC):
-    """
-    Abstract observer for notification events.
-    
-    Concrete observers implement specific notification channels
-    (email, SMS, push, etc.).
-    """
-    
+    """Abstract notification observer."""
+
     @abstractmethod
-    async def notify(self, event: Event) -> None:
-        """Send notification for the given event."""
+    async def notify(self, event: str, data: dict):
         pass
 
-class EmailNotification(NotificationObserver):
+class EmailObserver(NotificationObserver):
     """Email notification implementation."""
-    
-    async def notify(self, event: Event) -> None:
-        # Send email
+
+    async def notify(self, event: str, data: dict):
+        # Send email notification
         pass
 
-class SMSNotification(NotificationObserver):
+class SMSPObserver(NotificationObserver):
     """SMS notification implementation."""
-    
-    async def notify(self, event: Event) -> None:
-        # Send SMS
+
+    async def notify(self, event: str, data: dict):
+        # Send SMS notification
         pass
-```
-
----
-
-## Cross-Cutting Concerns
-
-### Logging Strategy
-
-Structured logging with structlog:
-
-```python
-import structlog
-
-def setup_logging():
-    """
-    Configure structured logging for the application.
-    
-    Uses JSON output for production and console output for development.
-    All logs include timestamp, log level, and logger name.
-    """
-    structlog.configure(
-        processors=[
-            structlog.stdlib.filter_by_level,
-            structlog.stdlib.add_logger_name,
-            structlog.stdlib.add_log_level,
-            structlog.processors.TimeStamper(fmt="iso"),
-            structlog.processors.format_exc_info,
-            structlog.processors.UnicodeDecoder(),
-            structlog.processors.JSONRenderer() if not sys.stdout.isatty() 
-            else structlog.dev.ConsoleRenderer(),
-        ],
-        context_class=dict,
-        logger_factory=structlog.stdlib.LoggerFactory(),
-        wrapper_class=structlog.stdlib.BoundLogger,
-        cache_logger_on_first_use=True,
-    )
-```
-
-### Error Handling
-
-Standardized error responses:
-
-```python
-class AppException(Exception):
-    """
-    Application exception with error code and status.
-    
-    Used for business logic errors that need to return a standardized
-    error response to the client.
-    """
-    
-    def __init__(self, message: str, code: str, status: int = 400):
-        self.message = message
-        self.code = code
-        self.status = status
-        super().__init__(self.message)
-
-def register_exception_handlers(app) -> None:
-    """Register exception handlers for consistent error responses."""
-    
-    @app.exception_handler(AppException)
-    async def app_exception_handler(request: Request, exc: AppException):
-        return JSONResponse(
-            status_code=exc.status,
-            content={
-                "success": False,
-                "data": None,
-                "message": exc.message,
-                "errors": [{"code": exc.code}]
-            }
-        )
-```
-
-### Caching Strategy
-
-Redis-based caching:
-
-```python
-class CacheService:
-    """
-    Async cache service backed by Redis.
-    
-    Provides get/set/delete operations with TTL support.
-    Used for caching database queries and session storage.
-    """
-    
-    async def get_cached(self, key: str) -> Optional[Any]:
-        """Get a value from cache."""
-        if not self._redis:
-            return None
-        cached = await self._redis.get(key)
-        return json.loads(cached) if cached else None
-    
-    async def set_cached(self, key: str, value: Any, ttl: int = 3600) -> bool:
-        """Set a value in cache with TTL."""
-        if not self._redis:
-            return False
-        await self._redis.setex(key, ttl, json.dumps(value, default=str))
-        return True
-```
-
-### Rate Limiting
-
-Rate limiting with slowapi:
-
-```python
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-
-limiter = Limiter(key_func=get_remote_address)
-
-@app.get("/api/members")
-@limiter.limit("100/minute")
-async def get_members(request: Request):
-    """Get all members with rate limiting."""
-    # Endpoint logic
-    pass
-```
-
-### Circuit Breaker
-
-Circuit breaker for external services:
-
-```python
-from pybreaker import CircuitBreaker
-
-circuit_breaker = CircuitBreaker(fail_max=5, reset_timeout=60)
-
-@circuit_breaker
-async def call_external_api():
-    """Call external API with circuit breaker protection."""
-    # External API call
-    pass
 ```
 
 ---
@@ -564,14 +381,14 @@ sequenceDiagram
     participant API
     participant DB
     participant Cache
-    
+
     User->>API: POST /auth/login (email, password)
     API->>DB: Verify credentials
     DB-->>API: User record
     API->>API: Generate JWT + Refresh Token
     API->>Cache: Store refresh token
     API-->>User: Return tokens
-    
+
     User->>API: GET /api/members (JWT)
     API->>API: Validate JWT
     API->>DB: Query members
@@ -629,38 +446,38 @@ graph TD
     Auth --> Governance[Governance Module]
     Auth --> Maintenance[Maintenance Module]
     Auth --> Communications[Communications Module]
-    
+
     Members -->|owns| Properties
     Members -->|pays| Contributions
     Members -->|pays| Payments
     Members -->|requests| Maintenance
-    
+
     Properties -->|has| Contributions
     Properties -->|has| ServiceCharges[Service Charges]
-    
+
     Contributions -->|generates| Payments
     ServiceCharges -->|generates| Payments
-    
+
     Payments -->|triggers| Notifications[Notifications]
-    
+
     Security -->|generates| Incidents[Incidents]
     Security -->|generates| Reports[Reports]
-    
+
     Governance -->|manages| Members
     Governance -->|manages| Properties
-    
+
     Maintenance -->|generates| Reports
-    
+
     Communications -->|sends| Notifications
-    
+
     AI[AI Module] -->|analyzes| Members
     AI -->|analyzes| Contributions
     AI -->|analyzes| Payments
     AI -->|analyzes| Security
     AI -->|analyzes| Maintenance
-    
+
     Reports -->|uses| AI
-    
+
     subgraph "Core Modules"
         Auth
         Members
@@ -672,12 +489,12 @@ graph TD
         Maintenance
         Communications
     end
-    
+
     subgraph "AI & Analytics"
         AI
         Reports
     end
-    
+
     subgraph "Supporting"
         ServiceCharges
         Notifications
@@ -727,6 +544,7 @@ graph TD
    - All containers properly defined
    - Data flow between containers correct
    - Technology choices appropriate
+   - Status annotations added for implemented vs planned containers
 
 3. **C4 Component Diagram** - ✅ Validated
    - All backend components identified
@@ -771,5 +589,6 @@ graph TD
 
 ### Recommendations
 
-- Consider adding API versioning documentation
-- Add more detailed error codes documentation
+- ✅ **API versioning documentation** - Expanded in [API Standards](../standards/API_STANDARDS.md#versioning)
+-   '  * * E r r o r   c o d e s   d o c u m e n t a t i o n * *   -   E x p a n d e d   i n   [ A P I   S t a n d a r d s ] ( . . / s t a n d a r d s / A P I _ S T A N D A R D S . m d # e r r o r - h a n d l i n g )  
+ 

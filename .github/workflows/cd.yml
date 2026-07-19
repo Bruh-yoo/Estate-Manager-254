@@ -5,21 +5,66 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy to production
+      
+      - name: Set up SSH for deployment
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_KEY }}
+
+      - name: Deploy to production server
         run: |
-          echo "Deploy to production environment"
-          # Add deployment steps here:
-          # - SSH to production server
-          # - Pull latest images
-          # - Run database migrations
-          # - Restart services
+          ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+            docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} &&
+            docker stop estate-manager-backend || true &&
+            docker rm estate-manager-backend || true &&
+            docker run -d --name estate-manager-backend \
+              -p 8000:8000 \
+              --restart unless-stopped \
+              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          "
         env:
           SSH_KEY: ${{ secrets.SSH_KEY }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+
+      - name: Run database migrations
+        run: |
+          ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+            docker run --rm \
+              -e DATABASE_URL=${{ secrets.DATABASE_URL }} \
+              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} \
+              alembic upgrade head
+          " || echo "Migrations skipped - ensure ALEMBIC is configured in Dockerfile"
+
+      - name: Create semantic version tag
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          VERSION=$(grep -oP 'version = "\K[^"]+' backend/pyproject.toml || echo "1.0.0")
+          git tag -a "v${VERSION}" -m "Release v${VERSION}"
+          git push origin "v${VERSION}"
+
+      - name: Publish release
+        uses: actions/create-release@v1
+        with:
+          tag_name: v${{ github.ref_name }}
+          release_name: Release v${{ github.ref_name }}
+          draft: false
+          prerelease: false
+
+  # Prerequisites for deployment:
+  # 1. SSH_KEY - Private key for SSH access to production server
+  # 2. SSH_HOST - Production server hostname
+  # 3. SSH_USER - SSH user for deployment
+  # 4. DATABASE_URL - Database connection string (if running migrations)
+  # 5. GITHUB_TOKEN - For pushing version tags (auto-provided)

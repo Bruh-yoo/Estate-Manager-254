@@ -12,6 +12,14 @@ related_documents:
 
 # Additional Architecture Diagrams
 
+## Legend
+
+| Status | Description |
+|--------|-------------|
+| **IMPLEMENTED** | Container is in active development with real code |
+| **PLANNED** | Container is scaffolded for future implementation |
+| **STUB** | Container exists as placeholder only |
+
 ## Deployment Diagram
 
 The deployment diagram shows the physical deployment of the system:
@@ -21,16 +29,16 @@ graph TB
     subgraph "Production Environment"
         subgraph "Kubernetes Cluster"
             subgraph "Frontend Namespace"
-                Web[Web Application<br/>Next.js]
+                Web[Web Application<br/>Next.js<br/><i>PLANNED</i>]
             end
             subgraph "Backend Namespace"
-                API[API Application<br/>FastAPI]
-                AI[AI Services<br/>Python]
+                API[API Application<br/>FastAPI<br/><i>IMPLEMENTED</i>]
+                AI[AI Services<br/>Python<br/><i>PLANNED</i>]
             end
             subgraph "Data Namespace"
-                DB[(PostgreSQL)]
-                Cache[(Redis)]
-                Storage[(MinIO/S3)]
+                DB[(PostgreSQL<br/><i>IMPLEMENTED</i>)]
+                Cache[(Redis<br/><i>IMPLEMENTED</i>)]
+                Storage[(MinIO/S3<br/><i>IMPLEMENTED</i>)]
             end
         end
         subgraph "External Services"
@@ -40,20 +48,20 @@ graph TB
             QuickBooks[QuickBooks API]
         end
     end
-    
-    Web -->|HTTPS| API
+
+    Web -.->|HTTPS| API
     API -->|SQL| DB
     API -->|Cache| Cache
     API -->|Files| Storage
     API -->|API| M-Pesa
     API -->|API| Twilio
-    AI -->|SQL| DB
-    AI -->|Cache| Cache
-    AI -->|API| OpenAI
-    AI -->|API| QuickBooks
+    AI -.->|SQL| DB
+    AI -.->|Cache| Cache
+    AI -.->|API| OpenAI
+    AI -.->|API| QuickBooks
 ```
 
-**Note**: Web Application is planned (Phase 4). Currently only Backend and Data namespaces are implemented.
+**Note**: Web Application and AI Services are planned (Phase 4/7). Currently only Backend and Data namespaces are implemented.
 
 ## Infrastructure Diagram
 
@@ -86,7 +94,7 @@ graph TB
             DNS[DNS]
         end
     end
-    
+
     Users -->|HTTPS| DNS
     DNS --> ALB
     ALB --> WAF
@@ -107,23 +115,23 @@ flowchart LR
     subgraph "Internet"
         Users[Users]
     end
-    
+
     subgraph "Edge"
         CDN[CDN]
         WAF[WAF]
     end
-    
+
     subgraph "Platform"
         API[API Gateway]
         Auth[Auth Service]
         Services[Backend Services]
     end
-    
+
     subgraph "Data"
         DB[(Database)]
         Cache[(Cache)]
     end
-    
+
     Users -->|HTTPS| CDN
     CDN -->|HTTPS| WAF
     WAF -->|HTTPS| API
@@ -144,37 +152,37 @@ flowchart LR
         M-Pesa[M-PESA Callback]
         Email[Email]
     end
-    
+
     subgraph "Processing"
         API[API Layer]
         Service[Service Layer]
         AI[AI Processing]
     end
-    
+
     subgraph "Storage"
         DB[(Database)]
         Cache[(Cache)]
         Files[(File Storage)]
     end
-    
+
     subgraph "Output"
         Web[Web UI]
         Mobile[Mobile UI]
         Report[Reports]
     end
-    
+
     User -->|API Request| API
     M-Pesa -->|Webhook| API
     Email -->|SMTP| API
-    
+
     API --> Service
     Service -->|Read/Write| DB
     Service -->|Cache| Cache
     Service -->|Files| Files
-    
+
     AI -->|Analyze| DB
     AI -->|Cache| Cache
-    
+
     Service -->|Response| Web
     Service -->|Response| Mobile
     AI -->|Generate| Report
@@ -189,7 +197,7 @@ sequenceDiagram
     participant API
     participant Database
     participant Cache
-    
+
     User->>Frontend: Enter credentials
     Frontend->>API: POST /auth/login
     API->>Database: SELECT user WHERE email
@@ -210,7 +218,7 @@ sequenceDiagram
     participant API
     participant Database
     participant M-Pesa
-    
+
     User->>Frontend: Create payment
     Frontend->>API: POST /api/payments
     API->>Database: INSERT payment record
@@ -219,7 +227,7 @@ sequenceDiagram
     M-Pesa-->>API: Request accepted
     API-->>Frontend: Return payment status
     Frontend-->>User: Show confirmation
-    
+
     M-Pesa->>API: Callback (payment result)
     API->>Database: UPDATE payment status
     API->>Database: INSERT notification
@@ -236,7 +244,7 @@ classDiagram
         +string role
         +datetime created_at
     }
-    
+
     class Member {
         +int id
         +int user_id
@@ -244,14 +252,14 @@ classDiagram
         +string phone
         +string status
     }
-    
+
     class Property {
         +int id
         +string plot_number
         +string type
         +int member_id
     }
-    
+
     class Contribution {
         +int id
         +int property_id
@@ -259,7 +267,7 @@ classDiagram
         +date due_date
         +string status
     }
-    
+
     class Payment {
         +int id
         +int contribution_id
@@ -268,7 +276,7 @@ classDiagram
         +string status
         +string reference
     }
-    
+
     class SecurityIncident {
         +int id
         +string type
@@ -276,7 +284,7 @@ classDiagram
         +datetime timestamp
         +string status
     }
-    
+
     User "1" --> "1" Member : has
     Member "1" --> "*" Property : owns
     Property "1" --> "*" Contribution : has
