@@ -1,40 +1,113 @@
-"""User service for business logic."""
+"""
+User service for business logic.
+
+This module provides the service layer for User operations.
+The service layer contains business logic and coordinates between
+the API layer and the data access layer (repositories).
+
+The UserService handles:
+- User CRUD operations
+- Permission management
+- Role assignment and removal
+- User authentication support
+"""
 
 from typing import Optional, List
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
-from app.models.user import User, Role
+from app.models.user import User, Role, UserRole
 from app.schemas.auth import RegisterRequest
 from app.core.security import get_password_hash
 
 
 class UserService:
-    """Service for user operations."""
-
+    """
+    Service for user business logic.
+    
+    This service provides methods for user management operations.
+    It uses the database session directly for queries but could
+    be refactored to use a repository pattern.
+    
+    The service layer is responsible for:
+    - Validating business rules
+    - Coordinating database operations
+    - Returning domain objects to the API layer
+    """
+    
     def __init__(self, db: AsyncSession):
-        """Initialize service with database session."""
+        """
+        Initialize service with database session.
+        
+        Args:
+            db: SQLAlchemy async session for database operations
+        """
         self.db = db
 
     async def get_by_id(self, user_id: UUID) -> Optional[User]:
-        """Get user by ID."""
+        """
+        Get user by ID.
+        
+        Args:
+            user_id: UUID of the user to retrieve
+            
+        Returns:
+            User object if found, None otherwise
+        """
         result = await self.db.execute(select(User).where(User.id == user_id))
         return result.scalar_one_or_none()
 
     async def get_by_email(self, email: str) -> Optional[User]:
-        """Get user by email."""
+        """
+        Get user by email address.
+        
+        Email is used as the primary login identifier.
+        
+        Args:
+            email: Email address to search for
+            
+        Returns:
+            User object if found, None otherwise
+        """
         result = await self.db.execute(select(User).where(User.email == email))
         return result.scalar_one_or_none()
 
     async def get_by_phone(self, phone: str) -> Optional[User]:
-        """Get user by phone number."""
+        """
+        Get user by phone number.
+        
+        Phone can be used as an alternative login identifier.
+        
+        Args:
+            phone: Phone number to search for
+            
+        Returns:
+            User object if found, None otherwise
+        """
         result = await self.db.execute(select(User).where(User.phone == phone))
         return result.scalar_one_or_none()
 
     async def get_user_permissions(self, user_id: UUID) -> List[str]:
-        """Get all permissions for a user based on their roles."""
+        """
+        Get all permissions for a user based on their roles.
+        
+        This method:
+        1. Loads the user with their roles
+        2. Extracts permissions from each role
+        3. Returns a unique list of all permissions
+        
+        Permissions are stored in the Role model as a JSON object
+        and are used for RBAC authorization.
+        
+        Args:
+            user_id: UUID of the user
+            
+        Returns:
+            List of unique permission strings
+        """
         result = await self.db.execute(
             select(User)
             .where(User.id == user_id)
@@ -53,7 +126,23 @@ class UserService:
         return list(set(permissions))
 
     async def create(self, user_data: RegisterRequest) -> User:
-        """Create a new user."""
+        """
+        Create a new user.
+        
+        This method:
+        1. Creates a new User object from the registration data
+        2. Hashes the password using bcrypt
+        3. Persists the user to the database
+        
+        Note: This method does not assign any roles. Roles should
+        be assigned separately using assign_role().
+        
+        Args:
+            user_data: Registration data from the request
+            
+        Returns:
+            The created User object
+        """
         user = User(
             email=user_data.email,
             phone=user_data.phone,
@@ -71,7 +160,19 @@ class UserService:
         return user
 
     async def update(self, user_id: UUID, user_data: dict) -> Optional[User]:
-        """Update user data."""
+        """
+        Update user data.
+        
+        Updates only the fields provided in user_data.
+        Fields that don't exist on the User model are ignored.
+        
+        Args:
+            user_id: UUID of the user to update
+            user_data: Dictionary of fields to update
+            
+        Returns:
+            Updated User object if found, None otherwise
+        """
         user = await self.get_by_id(user_id)
         
         if not user:
@@ -87,9 +188,19 @@ class UserService:
         return user
 
     async def assign_role(self, user_id: UUID, role_id: int) -> bool:
-        """Assign a role to a user."""
-        from app.models.user import UserRole
+        """
+        Assign a role to a user.
         
+        Creates a UserRole association record to link
+        the user to the specified role.
+        
+        Args:
+            user_id: UUID of the user
+            role_id: ID of the role to assign
+            
+        Returns:
+            True if role was assigned, False if user or role not found
+        """
         user = await self.get_by_id(user_id)
         if not user:
             return False
@@ -106,9 +217,18 @@ class UserService:
         return True
 
     async def remove_role(self, user_id: UUID, role_id: int) -> bool:
-        """Remove a role from a user."""
-        from app.models.user import UserRole
+        """
+        Remove a role from a user.
         
+        Deletes the UserRole association record.
+        
+        Args:
+            user_id: UUID of the user
+            role_id: ID of the role to remove
+            
+        Returns:
+            True if role was removed, False if association not found
+        """
         result = await self.db.execute(
             select(UserRole).where(
                 UserRole.user_id == user_id,
@@ -124,8 +244,3 @@ class UserService:
         await self.db.commit()
         
         return True
-
-
-# Import after class definition to avoid circular imports
-from sqlalchemy.orm import selectinload
-from app.models.user import UserRole

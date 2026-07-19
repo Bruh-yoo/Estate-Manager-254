@@ -1,4 +1,11 @@
-"""Property schemas."""
+"""
+Property schemas.
+
+This module defines Pydantic models for property/plot requests and responses.
+Pydantic provides automatic validation and serialization for API data.
+
+The schemas follow the standardized response envelope format.
+"""
 
 from typing import Optional
 
@@ -6,8 +13,23 @@ from pydantic import BaseModel, Field
 
 
 class PlotBase(BaseModel):
-    """Base plot schema."""
-
+    """
+    Base plot schema.
+    
+    Contains the common fields shared by PlotCreate and PlotUpdate.
+    
+    Attributes:
+        plot_number: Unique estate-issued plot number
+        block: Block or area identifier
+        size_sq_m: Size in square meters
+        size_sq_f: Size in square feet
+        category: Property category (residential, commercial)
+        type: Property type (detached, semi-detached, apartment)
+        status: Property status
+        coordinates: GPS coordinates
+        amenities: List of amenities
+    """
+    
     plot_number: str = Field(..., max_length=50)
     block: Optional[str] = Field(None, max_length=50)
     size_sq_m: Optional[float] = None
@@ -20,14 +42,24 @@ class PlotBase(BaseModel):
 
 
 class PlotCreate(PlotBase):
-    """Plot creation schema."""
-
+    """
+    Plot creation schema.
+    
+    Used when creating a new property record.
+    All fields are inherited from PlotBase.
+    """
+    
     pass
 
 
 class PlotUpdate(BaseModel):
-    """Plot update schema."""
-
+    """
+    Plot update schema.
+    
+    Used when updating an existing property record.
+    All fields are optional for partial updates.
+    """
+    
     plot_number: Optional[str] = Field(None, max_length=50)
     block: Optional[str] = Field(None, max_length=50)
     size_sq_m: Optional[float] = None
@@ -40,8 +72,23 @@ class PlotUpdate(BaseModel):
 
 
 class PlotResponse(BaseModel):
-    """Plot response schema."""
-
+    """
+    Plot response schema.
+    
+    Used for returning property data in API responses.
+    Contains the essential fields for property identification.
+    
+    Attributes:
+        id: Integer ID of the plot
+        plot_number: Unique estate-issued plot number
+        block: Block or area identifier
+        size_sq_m: Size in square meters
+        size_sq_f: Size in square feet
+        category: Property category
+        type: Property type
+        status: Property status
+    """
+    
     id: int
     plot_number: str
     block: Optional[str] = None
@@ -52,11 +99,22 @@ class PlotResponse(BaseModel):
     status: str
 
     class Config:
+        """Pydantic configuration for ORM mode."""
         from_attributes = True
 
 
 class PlotDetailResponse(PlotResponse):
-    """Detailed plot response schema."""
-
+    """
+    Detailed plot response schema.
+    
+    Used for returning full property data in API responses.
+    Inherits from PlotResponse and adds additional fields.
+    
+    Attributes:
+        All fields from PlotResponse, plus:
+        coordinates: GPS coordinates
+        amenities: List of amenities
+    """
+    
     coordinates: Optional[dict] = None
     amenities: Optional[list] = None

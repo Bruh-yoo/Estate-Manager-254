@@ -1,4 +1,14 @@
-"""Authentication endpoints."""
+"""
+Authentication endpoints.
+
+This module provides the authentication API endpoints:
+- POST /auth/login - Authenticate user and return tokens
+- POST /auth/register - Register a new user
+- POST /auth/refresh - Refresh access token using refresh token
+- POST /auth/logout - Logout user (invalidate token)
+
+All endpoints return responses in the standardized envelope format.
+"""
 
 from datetime import timedelta
 from typing import Any
@@ -27,6 +37,7 @@ from app.schemas.auth import (
     RegisterResponse,
 )
 
+# Create router for authentication endpoints
 router = APIRouter()
 
 
@@ -35,36 +46,62 @@ async def login(
     login_data: LoginRequest,
     db: AsyncSession = Depends(get_db),
 ) -> Any:
-    """Authenticate user and return tokens."""
+    """
+    Authenticate user and return tokens.
+    
+    This endpoint:
+    1. Finds the user by email
+    2. Verifies the password
+    3. Checks if the account is active
+    4. Gets the user's permissions from their roles
+    5. Creates access and refresh tokens
+    6. Returns the tokens in the response
+    
+    The access token is short-lived (30 minutes) and used for
+    authenticating API requests. The refresh token is longer-lived
+    (7 days) and used to obtain new access tokens.
+    
+    Args:
+        login_data: Login credentials (email and password)
+        db: Database session
+        
+    Returns:
+        LoginResponse with access token, refresh token, and expiry
+        
+    Raises:
+        HTTPException: 401 if credentials are invalid or account disabled
+    """
     # Find user by email
     result = await db.execute(select(User).where(User.email == login_data.email))
     user = result.scalar_one_or_none()
     
+    # Check if user exists
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
     
-    # Verify password
+    # Verify password using bcrypt
     if not verify_password(login_data.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
     
+    # Check if account is active
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account is disabled",
         )
     
-    # Get user permissions
+    # Get user permissions from their roles
     from app.services.user import UserService
     user_service = UserService(db)
     permissions = await user_service.get_user_permissions(user.id)
     
-    # Create tokens
+    # Create JWT tokens
     access_token = create_access_token(
         subject=str(user.id),
         permissions=permissions,
@@ -88,7 +125,27 @@ async def register(
     register_data: RegisterRequest,
     db: AsyncSession = Depends(get_db),
 ) -> Any:
-    """Register a new user."""
+    """
+    Register a new user.
+    
+    This endpoint:
+    1. Checks if the email is already registered
+    2. Creates a new user with hashed password
+    3. Returns the user ID and email
+    
+    Note: The user is created with is_active=True and is_verified=False.
+    Roles should be assigned separately by an administrator.
+    
+    Args:
+        register_data: Registration data (email, password, names)
+        db: Database session
+        
+    Returns:
+        RegisterResponse with user ID and email
+        
+    Raises:
+        HTTPException: 400 if email is already registered
+    """
     from app.services.user import UserService
     user_service = UserService(db)
     
@@ -115,12 +172,34 @@ async def refresh_token(
     refresh_data: RefreshTokenRequest,
     db: AsyncSession = Depends(get_db),
 ) -> Any:
-    """Refresh access token."""
+    """
+    Refresh access token.
+    
+    This endpoint:
+    1. Validates the refresh token
+    2. Checks that it's a refresh token (not access token)
+    3. Gets the user from the database
+    4. Creates a new access token with current permissions
+    
+    Note: The refresh token itself is not invalidated. In a production
+    system, you would want to implement token blacklisting.
+    
+    Args:
+        refresh_data: Refresh token from the request
+        db: Database session
+        
+    Returns:
+        RefreshTokenResponse with new access token
+        
+    Raises:
+        HTTPException: 401 if token is invalid or user not found
+    """
     from app.core.security import decode_token
     
     # Decode refresh token
     payload = decode_token(refresh_data.refresh_token)
     
+    # Verify it's a refresh token
     if payload.get("type") != "refresh":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -129,7 +208,7 @@ async def refresh_token(
     
     user_id = payload.get("sub")
     
-    # Get user
+    # Get user from database
     from app.services.user import UserService
     user_service = UserService(db)
     user = await user_service.get_by_id(user_id)
@@ -164,7 +243,23 @@ async def refresh_token(
 async def logout(
     token: str = Depends(oauth2_scheme),
 ) -> Any:
-    """Logout user (invalidate token)."""
+    """
+    Logout user (invalidate token).
+    
+    This endpoint marks the token as logged out.
+    In a production implementation, you would:
+    1. Add the token to a Redis blacklist
+    2. Check the blacklist in the auth dependency
+    3. Reject blacklisted tokens
+    
+    For now, this is a placeholder that returns success.
+    
+    Args:
+        token: Current access token (validated but not used)
+        
+    Returns:
+        Success response
+    """
     # In a real implementation, we would add the token to a blacklist
     # For now, we just return success
     return {

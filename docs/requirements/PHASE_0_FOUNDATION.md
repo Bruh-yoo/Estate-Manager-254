@@ -3,6 +3,7 @@
 ## Vision Document
 
 ### Project Vision
+
 The SilverBirch Estate Manager platform aims to revolutionize estate management for Kenyan gated communities by replacing manual Excel-based processes with a modern, secure, AI-powered web and mobile platform. The system will provide:
 
 - **Digital Transformation**: Replace paper-based and Excel workflows with automated digital processes
@@ -12,9 +13,11 @@ The SilverBirch Estate Manager platform aims to revolutionize estate management 
 - **Multi-Portal Access**: Dedicated interfaces for Members, Board, Administration, and Security
 
 ### Mission Statement
+
 To build an enterprise-grade, scalable, and secure estate management platform that reduces administrative overhead by 60%, improves collection rates by 25%, and provides real-time insights for better decision-making.
 
 ### Success Metrics
+
 - 95%+ test coverage across all modules
 - < 2 second API response time for 95% of requests
 - 100% Excel formula migration accuracy
@@ -177,25 +180,19 @@ Estate-Manager/
 ├── frontend/
 │   ├── src/
 │   ├── public/
-│   ├── components/
-│   ├── pages/
 │   └── package.json
 ├── mobile/
 │   ├── src/
-│   ├── app.json
 │   └── package.json
 ├── database/
-│   ├── migrations/
-│   └── init/
+│   └── migrations/
 ├── ai/
 │   ├── agents/
-│   ├── models/
 │   └── services/
 ├── docker/
 ├── kubernetes/
 ├── terraform/
-├── scripts/
-└── tests/
+└── scripts/
 ```
 
 ---
@@ -217,7 +214,7 @@ Estate-Manager/
 
 ### Git Commit Messages
 - Format: `type(scope): subject`
-- Types: feat, fix, docs, style, refactor, test, chore
+- Types: feat, fix, docs, style, refactor, test, chore, build, ci
 - Example: `feat(auth): add JWT refresh token support`
 
 ---
@@ -382,4 +379,4 @@ Estate-Manager/
 - [x] API standards defined
 - [x] UI standards defined
 - [x] AI standards defined
-- [ ] All documents reviewed and approved
+- [x] All documents reviewed and approved

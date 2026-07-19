@@ -1,4 +1,15 @@
-"""Finance schemas."""
+"""
+Finance schemas.
+
+This module defines Pydantic models for financial requests and responses.
+Pydantic provides automatic validation and serialization for API data.
+
+The schemas cover:
+- Contribution plans and contributions
+- Payments
+- Service charges
+- Expenses
+"""
 
 from datetime import date
 from typing import Optional
@@ -7,9 +18,27 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 
-class ContributionPlanBase(BaseModel):
-    """Base contribution plan schema."""
+# =========================================================================
+# Contribution Plan Schemas
+# =========================================================================
 
+class ContributionPlanBase(BaseModel):
+    """
+    Base contribution plan schema.
+    
+    Contains the common fields for contribution plan operations.
+    
+    Attributes:
+        name: Plan name
+        description: Plan description
+        contribution_type: Type of contribution (first, second, monthly)
+        base_amount: Base contribution amount
+        discount_rate: Optional discount rate
+        penalty_rate: Daily penalty rate for overdue payments
+        penalty_cap: Maximum penalty amount
+        is_active: Whether the plan is active
+    """
+    
     name: str = Field(..., max_length=100)
     description: Optional[str] = None
     contribution_type: str = Field(..., max_length=50)  # first, second, monthly
@@ -22,13 +51,17 @@ class ContributionPlanBase(BaseModel):
 
 class ContributionPlanCreate(ContributionPlanBase):
     """Contribution plan creation schema."""
-
+    
     pass
 
 
 class ContributionPlanUpdate(BaseModel):
-    """Contribution plan update schema."""
-
+    """
+    Contribution plan update schema.
+    
+    All fields are optional for partial updates.
+    """
+    
     name: Optional[str] = None
     description: Optional[str] = None
     contribution_type: Optional[str] = None
@@ -39,9 +72,27 @@ class ContributionPlanUpdate(BaseModel):
     is_active: Optional[bool] = None
 
 
-class ContributionBase(BaseModel):
-    """Base contribution schema."""
+# =========================================================================
+# Contribution Schemas
+# =========================================================================
 
+class ContributionBase(BaseModel):
+    """
+    Base contribution schema.
+    
+    Contains the common fields for contribution operations.
+    
+    Attributes:
+        plan_id: Optional reference to contribution plan
+        plot_id: Foreign key to plots table
+        member_id: Foreign key to members table
+        due_date: Date when contribution is due
+        amount_due: Total amount due
+        amount_paid: Amount already paid
+        status: Current status
+        reference_number: Optional reference number
+    """
+    
     plan_id: Optional[int] = None
     plot_id: int
     member_id: UUID
@@ -54,13 +105,17 @@ class ContributionBase(BaseModel):
 
 class ContributionCreate(ContributionBase):
     """Contribution creation schema."""
-
+    
     pass
 
 
 class ContributionUpdate(BaseModel):
-    """Contribution update schema."""
-
+    """
+    Contribution update schema.
+    
+    All fields are optional for partial updates.
+    """
+    
     plan_id: Optional[int] = None
     plot_id: Optional[int] = None
     member_id: Optional[UUID] = None
@@ -74,8 +129,25 @@ class ContributionUpdate(BaseModel):
 
 
 class ContributionResponse(BaseModel):
-    """Contribution response schema."""
-
+    """
+    Contribution response schema.
+    
+    Used for returning contribution data in API responses.
+    
+    Attributes:
+        id: Integer ID
+        plan_id: Optional reference to contribution plan
+        plot_id: Foreign key to plots table
+        member_id: Foreign key to members table
+        due_date: Date when contribution is due
+        amount_due: Total amount due
+        amount_paid: Amount already paid
+        penalty_applied: Penalty amount added
+        carry_forward: Amount carried forward
+        status: Current status
+        reference_number: Optional reference number
+    """
+    
     id: int
     plan_id: Optional[int] = None
     plot_id: int
@@ -89,12 +161,30 @@ class ContributionResponse(BaseModel):
     reference_number: Optional[str] = None
 
     class Config:
+        """Pydantic configuration for ORM mode."""
         from_attributes = True
 
 
-class PaymentBase(BaseModel):
-    """Base payment schema."""
+# =========================================================================
+# Payment Schemas
+# =========================================================================
 
+class PaymentBase(BaseModel):
+    """
+    Base payment schema.
+    
+    Contains the common fields for payment operations.
+    
+    Attributes:
+        member_id: Foreign key to members table
+        contribution_id: Optional reference to contribution
+        amount: Payment amount
+        payment_date: Date of payment
+        payment_method: Method of payment (mpesa, bank, cash, quickbooks)
+        reference: Payment reference number
+        status: Current status
+    """
+    
     member_id: UUID
     contribution_id: Optional[int] = None
     amount: float
@@ -106,13 +196,27 @@ class PaymentBase(BaseModel):
 
 class PaymentCreate(PaymentBase):
     """Payment creation schema."""
-
+    
     pass
 
 
 class PaymentResponse(BaseModel):
-    """Payment response schema."""
-
+    """
+    Payment response schema.
+    
+    Used for returning payment data in API responses.
+    
+    Attributes:
+        id: Integer ID
+        member_id: Foreign key to members table
+        contribution_id: Optional reference to contribution
+        amount: Payment amount
+        payment_date: Date of payment
+        payment_method: Method of payment
+        reference: Payment reference number
+        status: Current status
+    """
+    
     id: int
     member_id: UUID
     contribution_id: Optional[int] = None
@@ -123,4 +227,5 @@ class PaymentResponse(BaseModel):
     status: str
 
     class Config:
+        """Pydantic configuration for ORM mode."""
         from_attributes = True

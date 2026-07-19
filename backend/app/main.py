@@ -1,22 +1,51 @@
-"""Estate Manager Backend Application."""
+"""
+Estate Manager Backend Application.
+
+This is the main entry point for the Estate Manager FastAPI application.
+It initializes all core components:
+- Logging system
+- FastAPI application
+- Security middleware
+- Request middleware
+- Exception handlers
+- API routes
+
+The application follows a modular architecture with:
+- Core: Configuration, security, logging, middleware
+- DB: Database connection and models
+- Models: SQLAlchemy ORM models
+- Schemas: Pydantic models for request/response validation
+- Services: Business logic layer
+- Repositories: Data access layer
+- API: Route handlers and endpoints
+"""
 
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.core.middleware import setup_middleware
 from app.core.security import setup_security
+from app.core.exceptions import register_exception_handlers
 from app.api.v1.api import api_router
 from app.db.session import engine
 from app.db.base import Base
 from fastapi import FastAPI
-from starlette.middleware.cors import CORSMiddleware
 
-# Setup logging
+
+# =========================================================================
+# Application Initialization
+# =========================================================================
+
+# Setup structured logging first, before any other initialization
+# This ensures all components can log properly from the start
 setup_logging()
 
-# Create database tables
-Base.metadata.create_all(bind=engine)
-
-# Create FastAPI app
+# Create FastAPI application with configuration
+# - title: Application name shown in docs
+# - description: API description
+# - version: API version
+# - openapi_url: Path to OpenAPI schema
+# - docs_url: Path to Swagger UI
+# - redoc_url: Path to ReDoc documentation
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description="Enterprise estate management platform for Kenyan gated communities",
@@ -26,19 +55,36 @@ app = FastAPI(
     redoc_url=f"{settings.API_V1_STR}/redoc",
 )
 
-# Setup security
+# Setup security middleware (adds security headers to all responses)
 setup_security(app)
 
-# Setup middleware
+# Setup request middleware (CORS, rate limiting, logging)
 setup_middleware(app)
 
-# Include API router
+# Register exception handlers for consistent error responses
+register_exception_handlers(app)
+
+# Include API router with versioned prefix
+# All routes in api_router will be prefixed with /api/v1
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
 
+# =========================================================================
+# Health Check Endpoints
+# =========================================================================
+
 @app.get("/")
 async def root():
-    """Root endpoint."""
+    """
+    Root endpoint.
+    
+    Returns basic application information.
+    This endpoint is not versioned and provides a simple
+    entry point for health checks and API discovery.
+    
+    Returns:
+        dict: Application welcome message and version info
+    """
     return {
         "message": "Welcome to Estate Manager API",
         "version": settings.VERSION,
@@ -48,5 +94,13 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint."""
+    """
+    Health check endpoint.
+    
+    Used by load balancers and monitoring systems to verify
+    the application is running and responsive.
+    
+    Returns:
+        dict: Health status and version
+    """
     return {"status": "healthy", "version": settings.VERSION}

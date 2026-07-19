@@ -1,27 +1,69 @@
-"""Authentication schemas."""
+"""
+Authentication schemas.
+
+This module defines Pydantic models for authentication requests and responses.
+Pydantic provides automatic validation and serialization for API data.
+
+All schemas follow the standardized response envelope format:
+{
+    "success": bool,
+    "data": dict,
+    "message": str
+}
+"""
 
 from typing import Optional
+
 from pydantic import BaseModel, EmailStr, Field
 
 
 class LoginRequest(BaseModel):
-    """Login request schema."""
-
+    """
+    Login request schema.
+    
+    Contains the credentials needed for authentication.
+    The password must be at least 8 characters.
+    
+    Attributes:
+        email: User's email address
+        password: User's password (min 8 characters)
+    """
+    
     email: EmailStr
     password: str = Field(..., min_length=8)
 
 
 class LoginResponse(BaseModel):
-    """Login response schema."""
-
+    """
+    Login response schema.
+    
+    Returns the authentication tokens and metadata.
+    
+    Attributes:
+        success: Always True for successful login
+        data: Contains access_token, refresh_token, token_type, expires_in
+        message: Success message
+    """
+    
     success: bool
     data: dict
     message: str
 
 
 class RegisterRequest(BaseModel):
-    """Registration request schema."""
-
+    """
+    Registration request schema.
+    
+    Contains the data needed to create a new user account.
+    
+    Attributes:
+        email: User's email address (must be valid email format)
+        phone: Optional phone number
+        password: User's password (min 8 characters)
+        first_name: User's first name
+        last_name: User's last name
+    """
+    
     email: EmailStr
     phone: Optional[str] = Field(None, max_length=20)
     password: str = Field(..., min_length=8)
@@ -30,30 +72,66 @@ class RegisterRequest(BaseModel):
 
 
 class RegisterResponse(BaseModel):
-    """Registration response schema."""
-
+    """
+    Registration response schema.
+    
+    Returns the created user's basic information.
+    
+    Attributes:
+        success: Always True for successful registration
+        data: Contains user_id and email
+        message: Success message
+    """
+    
     success: bool
     data: dict
     message: str
 
 
 class RefreshTokenRequest(BaseModel):
-    """Refresh token request schema."""
-
+    """
+    Refresh token request schema.
+    
+    Contains the refresh token to exchange for a new access token.
+    
+    Attributes:
+        refresh_token: The refresh token from a previous login
+    """
+    
     refresh_token: str
 
 
 class RefreshTokenResponse(BaseModel):
-    """Refresh token response schema."""
-
+    """
+    Refresh token response schema.
+    
+    Returns a new access token.
+    
+    Attributes:
+        success: Always True for successful refresh
+        data: Contains access_token, token_type, expires_in
+        message: Success message
+    """
+    
     success: bool
     data: dict
     message: str
 
 
 class TokenPayload(BaseModel):
-    """Token payload schema."""
-
+    """
+    Token payload schema.
+    
+    Represents the decoded JWT token payload.
+    Used for type-safe access to token claims.
+    
+    Attributes:
+        sub: Subject (user ID)
+        exp: Expiration timestamp
+        permissions: List of user permissions
+        type: Token type ("access" or "refresh")
+    """
+    
     sub: str
     exp: int
     permissions: list[str] = []

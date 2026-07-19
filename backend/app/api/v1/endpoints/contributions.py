@@ -1,4 +1,15 @@
-"""Contribution endpoints."""
+"""
+Contribution endpoints.
+
+This module provides the Contribution API endpoints:
+- GET /contributions - List all contributions (with pagination)
+- GET /contributions/{id} - Get contribution by ID
+- POST /contributions - Create a new contribution
+- PUT /contributions/{id} - Update contribution data
+- DELETE /contributions/{id} - Delete a contribution
+
+All endpoints require authentication via JWT token.
+"""
 
 from typing import Any, List
 from uuid import UUID
@@ -16,6 +27,7 @@ from app.schemas.finance import (
     ContributionResponse,
 )
 
+# Create router for contribution endpoints
 router = APIRouter()
 
 
@@ -26,10 +38,23 @@ async def get_contributions(
     db: AsyncSession = Depends(get_db),
     token: str = Depends(oauth2_scheme),
 ) -> Any:
-    """Get all contributions."""
+    """
+    Get all contributions.
+    
+    Returns a paginated list of all contribution records.
+    
+    Args:
+        skip: Number of records to skip (for pagination)
+        limit: Maximum number of records to return
+        db: Database session
+        token: JWT token (validated but not used)
+        
+    Returns:
+        List of ContributionResponse objects
+    """
     result = await db.execute(select(Contribution).offset(skip).limit(limit))
     contributions = result.scalars().all()
-    return [ContributionResponse.from_orm(c) for c in contributions]
+    return [ContributionResponse.model_validate(c) for c in contributions]
 
 
 @router.get("/{contribution_id}", response_model=ContributionResponse)
@@ -38,7 +63,22 @@ async def get_contribution(
     db: AsyncSession = Depends(get_db),
     token: str = Depends(oauth2_scheme),
 ) -> Any:
-    """Get contribution by ID."""
+    """
+    Get contribution by ID.
+    
+    Returns details about a specific contribution.
+    
+    Args:
+        contribution_id: Integer ID of the contribution
+        db: Database session
+        token: JWT token (validated but not used)
+        
+    Returns:
+        ContributionResponse with contribution details
+        
+    Raises:
+        HTTPException: 404 if contribution not found
+    """
     result = await db.execute(
         select(Contribution).where(Contribution.id == contribution_id)
     )
@@ -50,7 +90,7 @@ async def get_contribution(
             detail="Contribution not found",
         )
 
-    return ContributionResponse.from_orm(contribution)
+    return ContributionResponse.model_validate(contribution)
 
 
 @router.post("/", response_model=ContributionResponse, status_code=status.HTTP_201_CREATED)
@@ -59,7 +99,20 @@ async def create_contribution(
     db: AsyncSession = Depends(get_db),
     token: str = Depends(oauth2_scheme),
 ) -> Any:
-    """Create a new contribution."""
+    """
+    Create a new contribution.
+    
+    Creates a contribution record for a member.
+    Contributions represent amounts owed by members.
+    
+    Args:
+        contribution_data: Contribution creation data
+        db: Database session
+        token: JWT token (validated but not used)
+        
+    Returns:
+        ContributionResponse with created contribution
+    """
     contribution = Contribution(
         plan_id=contribution_data.plan_id,
         plot_id=contribution_data.plot_id,
@@ -75,7 +128,7 @@ async def create_contribution(
     await db.commit()
     await db.refresh(contribution)
 
-    return ContributionResponse.from_orm(contribution)
+    return ContributionResponse.model_validate(contribution)
 
 
 @router.put("/{contribution_id}", response_model=ContributionResponse)
@@ -85,7 +138,23 @@ async def update_contribution(
     db: AsyncSession = Depends(get_db),
     token: str = Depends(oauth2_scheme),
 ) -> Any:
-    """Update contribution data."""
+    """
+    Update contribution data.
+    
+    Updates only the fields provided in the request.
+    
+    Args:
+        contribution_id: Integer ID of the contribution
+        contribution_data: Contribution update data
+        db: Database session
+        token: JWT token (validated but not used)
+        
+    Returns:
+        ContributionResponse with updated contribution
+        
+    Raises:
+        HTTPException: 404 if contribution not found
+    """
     result = await db.execute(
         select(Contribution).where(Contribution.id == contribution_id)
     )
@@ -97,15 +166,15 @@ async def update_contribution(
             detail="Contribution not found",
         )
 
-    # Update fields
-    for field, value in contribution_data.dict(exclude_unset=True).items():
+    # Update fields that were set in the request
+    for field, value in contribution_data.model_dump(exclude_unset=True).items():
         if hasattr(contribution, field):
             setattr(contribution, field, value)
 
     await db.commit()
     await db.refresh(contribution)
 
-    return ContributionResponse.from_orm(contribution)
+    return ContributionResponse.model_validate(contribution)
 
 
 @router.delete("/{contribution_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -114,7 +183,19 @@ async def delete_contribution(
     db: AsyncSession = Depends(get_db),
     token: str = Depends(oauth2_scheme),
 ) -> None:
-    """Delete a contribution."""
+    """
+    Delete a contribution.
+    
+    Removes the contribution record from the system.
+    
+    Args:
+        contribution_id: Integer ID of the contribution
+        db: Database session
+        token: JWT token (validated but not used)
+        
+    Raises:
+        HTTPException: 404 if contribution not found
+    """
     result = await db.execute(
         select(Contribution).where(Contribution.id == contribution_id)
     )
