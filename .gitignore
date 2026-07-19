@@ -1,9 +1,43 @@
-# Python
+# ═══════════════════════════════════════════════════════════════════════════
+# Estate Manager — Comprehensive .gitignore
+# ═══════════════════════════════════════════════════════════════════════════
+# This file prevents accidental commits of secrets, build artifacts, and
+# environment-specific files to the repository.
+
+# ─── Environment Files ────────────────────────────────────────────────────
+# Keep .env.example and .env.development as templates (committed)
+# Ignore all production/local environment files
+.env
+.env.production
+.env.production.local
+.env.local
+.env.*.local
+!.env.example
+!.env.development
+
+# ─── Node.js / npm ────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+.pnp
+.pnp.js
+dist/
+build/
+
+# ─── Python / Poetry ──────────────────────────────────────────────────────
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
+env/
+venv/
+ENV/
 build/
 develop-eggs/
 dist/
@@ -19,105 +53,183 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-
-# Python test/cache
+MANIFEST
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
 .coverage
+.coverage.*
 htmlcov/
-.venv/
-venv/
-ENV/
-env/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+*.lock  # poetry.lock is intentionally committed to backend/
+!backend/poetry.lock
 
-# Node.js
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-package-lock.json
-*.npmrc
-.nyc_output/
-coverage/
-.nx/
+# ─── Next.js / React ──────────────────────────────────────────────────────
+# Exclude Next.js build and cache
 .next/
 out/
-.cache/
-.parcel-cache/
-*.tsbuildinfo
 .turbo/
+.expo/
+*.tsbuildinfo
 
-# Docker
-.docker/
-docker-compose.override.yml
-
-# Build artifacts
-*.pid
-
-# Database
-*.sqlite3
-*.db
-
-# Terraform
-*.tfstate
-*.tfstate.*
-.terraform/
-
-# Local volume directories
-volumes/
-data/
-
-# Logs
-logs/
-*.log
-
-# OS
-.DS_Store
-Thumbs.db
-
-# IDE
-.idea/
+# ─── IDE & Editor ─────────────────────────────────────────────────────────
 .vscode/
+.idea/
 *.swp
 *.swo
 *~
+.DS_Store
+.AppleDouble
+.LSOverride
+*.sublime-project
+*.sublime-workspace
+.editorconfig.local
 
-# Environment (secrets must never be committed)
-.env
-.env.local
-.env.*.local
-.env.production
+# ─── Testing ──────────────────────────────────────────────────────────────
+.nyc_output/
+coverage/
+*.lcov
+.test-results/
 
-# Negate safe template files (placeholder/dummy values only, no real secrets)
-!.env.example
-!.env.development
+# ─── Docker ───────────────────────────────────────────────────────────────
+.docker/
+docker-compose.override.yml
 
-# Testing
-.cypress/
-
-# Documentation
-docs/.docusaurus/
-docs/build/
-docs/node_modules/
-
-# Mobile
-android/
-ios/
-*.apk
-*.ipa
-*.xcworkspace/
-*.xcodeproj/
-
-# Secrets
-secrets/
+# ─── Secrets & Credentials ─────────────────────────────────────────────────
 *.pem
 *.key
+*.crt
+*.pfx
+.ssh/
+secrets/
+credentials.json
+service-account-key.json
 
-# Expo
-.expo/
-.expo-shared/
+# ─── Build Artifacts ──────────────────────────────────────────────────────
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+dist/
+build/
+out/
 
-# Security scan output
-bandit-report.json
+# ─── Temporary Files ──────────────────────────────────────────────────────
+*.tmp
+*.temp
+*.bak
+*.swp
+*.pid
+.DS_Store
+Thumbs.db
+.directory
+
+# ─── OS Files ─────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+
+# ─── Local Development ────────────────────────────────────────────────────
+local/
+debug/
+.local/
+*.local
+
+# ─── Database ─────────────────────────────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+*.sqlitedb
+pgdata/
+mongodata/
+
+# ─── Kubernetes (local development) ────────────────────────────────────────
+k3s/
+.kubeconfig
+
+# ─── Terraform ────────────────────────────────────────────────────────────
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+tfplan
+
+# ─── CI/CD Artifacts ──────────────────────────────────────────────────────
+.github/workflows/.cache/
+.circleci/cache/
+.gitlab-ci.yml.bak
+
+# ─── IDE Generated ────────────────────────────────────────────────────────
+.classpath
+.c9/
+.cproject
+.project
+.pydevproject
+.settings/
+*.launch
+*.iml
+*.iws
+*.ipr
+
+# ─── macOS Specific ───────────────────────────────────────────────────────
+.AppleDouble
+.LSOverride
+.TemporaryItems
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+
+# ─── Windows Specific ─────────────────────────────────────────────────────
+$RECYCLE.BIN/
+ehthumbs.db
+Desktop.ini
+Thumbs.db
+.lnk
+
+# ─── Linux Specific ───────────────────────────────────────────────────────
+.trash/
+.Trash-*/
+
+# ─── Build & Distribution ────────────────────────────────────────────────
+dist/
+build/
+*.egg-info/
+*.whl
+*.tar.gz
+*.zip
+
+# ─── Logs ────────────────────────────────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# ─── Optional npm cache ───────────────────────────────────────────────────
+.npm
+
+# ─── Output from npm 7+ when aggregate-error is triggered ──────────────────
+npm-shrinkwrap.json
+.npm/
+.eslintcache
+.node_repl_history
+*.tgz
+
+# ─── Pyre type checker ────────────────────────────────────────────────────
+.pyre/
+
+# ─── End of .gitignore ────────────────────────────────────────────────────

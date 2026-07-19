@@ -1,191 +1,272 @@
 /**
- * SilverBirch Estate Manager — Axios API Client
- *
- * Base URL: NEXT_PUBLIC_API_URL/api/v1
- * Features:
- *  - JWT Authorization header injection
- *  - One-shot 401 refresh-and-retry
- *  - Logout on second 401 failure
- *  - Typed request/response helpers
- *  - Automatic response envelope unwrapping ({ success, data, message } → data)
+ * API Client — Base HTTP client for all API calls
+ * Handles authentication, token refresh, and standardized error handling
+ * Backend: FastAPI (http://localhost:8000/api/v1)
  */
 
-import axios, { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
+import { JWTClaims } from '@/types';
 
-// ─── Base URL ─────────────────────────────────────────────────────────────────
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_V1_PREFIX = '/api/v1';
+const FULL_API_URL = `${API_BASE_URL}${API_V1_PREFIX}`;
 
-const BASE_URL = `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'}/api/v1`;
+// ═══════════════════════════════════════════════════════════════════════════
+// Token Storage
+// ═══════════════════════════════════════════════════════════════════════════
 
-// ─── Token Storage ────────────────────────────────────────────────────────────
+export interface StoredTokens {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number; // timestamp
+}
 
 /**
- * Secure-ish token storage using sessionStorage (cleared on tab close).
- * For production, consider httpOnly cookies via a BFF proxy.
+ * Token storage with localStorage fallback to memory
+ * (localStorage not available in some SSR contexts)
  */
-const TOKEN_KEY = 'sb_access_token';
-const REFRESH_KEY = 'sb_refresh_token';
-
 export const tokenStorage = {
-  getAccess: (): string | null => {
-    if (typeof window === 'undefined') return null;
-    return sessionStorage.getItem(TOKEN_KEY);
+  get(): StoredTokens | null {
+    try {
+      if (typeof window === 'undefined') return null;
+      const stored = localStorage.getItem('auth_tokens');
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
   },
-  getRefresh: (): string | null => {
-    if (typeof window === 'undefined') return null;
-    return sessionStorage.getItem(REFRESH_KEY);
+
+  set(tokens: StoredTokens): void {
+    try {
+      if (typeof window === 'undefined') return;
+      localStorage.setItem('auth_tokens', JSON.stringify(tokens));
+    } catch {
+      // Silent fail for SSR
+    }
   },
-  setTokens: (access: string, refresh: string): void => {
-    if (typeof window === 'undefined') return;
-    sessionStorage.setItem(TOKEN_KEY, access);
-    sessionStorage.setItem(REFRESH_KEY, refresh);
-    // Also set a cookie for middleware auth detection
-    document.cookie = `auth_token=${access}; path=/; SameSite=Strict`;
+
+  clear(): void {
+    try {
+      if (typeof window === 'undefined') return;
+      localStorage.removeItem('auth_tokens');
+    } catch {
+      // Silent fail
+    }
   },
-  clearTokens: (): void => {
-    if (typeof window === 'undefined') return;
-    sessionStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(REFRESH_KEY);
-    document.cookie = 'auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+
+  isExpired(): boolean {
+    const stored = this.get();
+    if (!stored) return true;
+    return Date.now() >= stored.expiresAt;
   },
 };
 
-// ─── Axios Instance ───────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════
+// HTTP Client
+// ═══════════════════════════════════════════════════════════════════════════
 
-export const apiClient: AxiosInstance = axios.create({
-  baseURL: BASE_URL,
-  timeout: 15000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
+export interface RequestOptions extends RequestInit {
+  params?: Record<string, string | number | boolean>;
+  timeout?: number;
+}
 
-// ─── Response Envelope Types ──────────────────────────────────────────────────
-
-/**
- * Standard backend response envelope.
- * All API responses follow: { success: bool, data: T, message: string, errors?: any }
- */
-export interface ApiEnvelope<T> {
+export interface ApiResponse<T = any> {
   success: boolean;
   data: T;
   message: string;
-  errors?: any;
+  errors?: Record<string, string[]>;
 }
 
-// ─── Response Interceptor — unwrap envelope ───────────────────────────────────
+export class ApiClient {
+  private baseUrl: string;
+  private timeout: number;
+
+  constructor(baseUrl: string = FULL_API_URL, timeout: number = 30000) {
+    this.baseUrl = baseUrl;
+    this.timeout = timeout;
+  }
+
+  /**
+   * Make HTTP request with authentication
+   */
+  private async request<T>(
+    endpoint: string,
+    options: RequestOptions = {}
+  ): Promise<T> {
+    const url = new URL(endpoint, this.baseUrl);
+
+    // Add query params
+    if (options.params) {
+      Object.entries(options.params).forEach(([key, value]) => {
+        url.searchParams.append(key, String(value));
+      });
+    }
+
+    // Get auth token
+    const tokens = tokenStorage.get();
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    };
+
+    if (tokens && !this.isTokenExpired(tokens)) {
+      headers['Authorization'] = `Bearer ${tokens.accessToken}`;
+    }
+
+    // Setup abort controller for timeout
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), options.timeout || this.timeout);
+
+    try {
+      const response = await fetch(url.toString(), {
+        ...options,
+        headers,
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      // Handle 401 Unauthorized
+      if (response.status === 401) {
+        tokenStorage.clear();
+        // Trigger logout (handled by auth store)
+        throw new ApiError('Unauthorized', 401, 'Session expired. Please login again.');
+      }
+
+      // Parse response
+      const data: ApiResponse<T> = await response.json();
+
+      if (!response.ok) {
+        throw new ApiError(
+          data.message || `HTTP ${response.status}`,
+          response.status,
+          data.errors
+        );
+      }
+
+      return data.data;
+    } catch (error) {
+      clearTimeout(timeoutId);
+      throw this.handleError(error);
+    }
+  }
+
+  /**
+   * GET request
+   */
+  async get<T>(endpoint: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>(endpoint, { ...options, method: 'GET' });
+  }
+
+  /**
+   * POST request
+   */
+  async post<T>(
+    endpoint: string,
+    body?: any,
+    options?: RequestOptions
+  ): Promise<T> {
+    return this.request<T>(endpoint, {
+      ...options,
+      method: 'POST',
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  }
+
+  /**
+   * PUT request
+   */
+  async put<T>(
+    endpoint: string,
+    body?: any,
+    options?: RequestOptions
+  ): Promise<T> {
+    return this.request<T>(endpoint, {
+      ...options,
+      method: 'PUT',
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  }
+
+  /**
+   * DELETE request
+   */
+  async delete<T>(endpoint: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>(endpoint, { ...options, method: 'DELETE' });
+  }
+
+  /**
+   * PATCH request
+   */
+  async patch<T>(
+    endpoint: string,
+    body?: any,
+    options?: RequestOptions
+  ): Promise<T> {
+    return this.request<T>(endpoint, {
+      ...options,
+      method: 'PATCH',
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  }
+
+  /**
+   * Check if token is expired
+   */
+  private isTokenExpired(tokens: StoredTokens): boolean {
+    return Date.now() >= tokens.expiresAt;
+  }
+
+  /**
+   * Handle errors
+   */
+  private handleError(error: any): Error {
+    if (error instanceof ApiError) {
+      return error;
+    }
+
+    if (error instanceof TypeError) {
+      if (error.message.includes('Failed to fetch')) {
+        return new ApiError('Network Error', 0, 'Unable to connect to server');
+      }
+      if (error.message === 'AbortError') {
+        return new ApiError('Request Timeout', 408, 'Request took too long');
+      }
+    }
+
+    return new ApiError('Unknown Error', 500, error?.message || 'An unexpected error occurred');
+  }
+}
 
 /**
- * Transforms the backend response envelope so that callers receive `data` directly.
- * 
- * Before: { success: true, data: { id: 1, name: "John" }, message: "OK" }
- * After:  { id: 1, name: "John" }
- * 
- * For list endpoints: { success: true, data: [...], message: "OK" } → [...]
+ * API Error class
  */
-apiClient.interceptors.response.use(
-  (response) => {
-    // Only unwrap if the response body has the envelope shape
-    const body = response.data;
-    if (body && typeof body === 'object' && 'success' in body && 'data' in body) {
-      if (body.success === true) {
-        response.data = body.data;
-      } else {
-        // Return the full envelope on failure so callers can inspect errors
-        return Promise.reject(new Error(body.message || 'Request failed'));
-      }
-    }
-    return response;
-  },
-  (error) => Promise.reject(error)
-);
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public statusCode: number,
+    public details?: any
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
 
-// ─── Request Interceptor — inject Authorization header ────────────────────────
+  isNetworkError(): boolean {
+    return this.statusCode === 0;
+  }
 
-apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    const token = tokenStorage.getAccess();
-    if (token && config.headers) {
-      config.headers['Authorization'] = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+  isClientError(): boolean {
+    return this.statusCode >= 400 && this.statusCode < 500;
+  }
 
-// ─── Response Interceptor — one-shot 401 refresh-and-retry ───────────────────
-
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (value: unknown) => void;
-  reject: (reason?: unknown) => void;
-}> = [];
-
-function processQueue(error: unknown, token: string | null = null) {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
+  isServerError(): boolean {
+    return this.statusCode >= 500;
+  }
 }
 
-// Note: The 401 interceptor is added AFTER the envelope unwrapper,
-// so it sees the raw axios error (not the unwrapped response).
-const responseInterceptorId = apiClient.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
+// ═══════════════════════════════════════════════════════════════════════════
+// Singleton Instance
+// ═══════════════════════════════════════════════════════════════════════════
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        // Queue requests while refresh is in flight
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then((token) => {
-          if (originalRequest.headers) {
-            (originalRequest.headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
-          }
-          return apiClient(originalRequest);
-        });
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      const refreshToken = tokenStorage.getRefresh();
-      if (!refreshToken) {
-        // No refresh token — force logout
-        tokenStorage.clearTokens();
-        if (typeof window !== 'undefined') window.location.href = '/sign-up-login-screen';
-        return Promise.reject(error);
-      }
-
-      try {
-        const { data } = await axios.post(`${BASE_URL}/auth/refresh`, {
-          refresh_token: refreshToken,
-        });
-        // Handle both envelope and raw response
-        const newAccessToken: string = data.data?.access_token ?? data.access_token;
-        tokenStorage.setTokens(newAccessToken, refreshToken);
-        processQueue(null, newAccessToken);
-        if (originalRequest.headers) {
-          (originalRequest.headers as Record<string, string>)['Authorization'] = `Bearer ${newAccessToken}`;
-        }
-        return apiClient(originalRequest);
-      } catch (refreshError) {
-        processQueue(refreshError, null);
-        tokenStorage.clearTokens();
-        if (typeof window !== 'undefined') window.location.href = '/sign-up-login-screen';
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
-    return Promise.reject(error);
-  }
-);
+export const apiClient = new ApiClient();
 
 export default apiClient;

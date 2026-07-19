@@ -1,14 +1,10 @@
 /**
- * SilverBirch Estate Manager — Auth API Module
- * Endpoints: POST /auth/login, /auth/register, /auth/refresh, /auth/logout
- *
- * NOTE: The apiClient response interceptor automatically unwraps the
- * backend envelope ({ success, data, message } → data), so callers
- * receive the inner `data` object directly.
+ * Auth API — Authentication endpoints
+ * Handles login, registration, logout, token refresh
  */
 
-import apiClient, { tokenStorage } from './client';
-import type {
+import { apiClient } from './client';
+import {
   LoginRequest,
   RegisterRequest,
   AuthTokens,
@@ -17,46 +13,66 @@ import type {
 
 export const authApi = {
   /**
-   * Login — POST /auth/login
-   * Returns AuthTokens (access_token + refresh_token) on success.
+   * Login with email and password
+   * POST /api/v1/auth/login
    */
-  login: async (credentials: LoginRequest): Promise<AuthTokens> => {
-    const { data } = await apiClient.post<AuthTokens>('/auth/login', credentials);
-    if (data.access_token) {
-      tokenStorage.setTokens(data.access_token, data.refresh_token);
-    }
-    return data;
+  async login(credentials: LoginRequest): Promise<AuthTokens> {
+    return apiClient.post('/auth/login', credentials);
   },
 
   /**
-   * Register — POST /auth/register
-   * Returns { user_id, email } on success.
+   * Register new user
+   * POST /api/v1/auth/register
    */
-  register: async (payload: RegisterRequest): Promise<RegisterResponse['data']> => {
-    const { data } = await apiClient.post<RegisterResponse['data']>('/auth/register', payload);
-    return data;
+  async register(data: RegisterRequest): Promise<RegisterResponse> {
+    return apiClient.post('/auth/register', data);
   },
 
   /**
-   * Refresh — POST /auth/refresh
-   * Called automatically by the interceptor; exposed here for manual use.
+   * Refresh access token
+   * POST /api/v1/auth/refresh
    */
-  refresh: async (refreshToken: string): Promise<{ access_token: string; token_type: string; expires_in: number }> => {
-    const { data } = await apiClient.post<{ access_token: string; token_type: string; expires_in: number }>('/auth/refresh', {
-      refresh_token: refreshToken,
+  async refresh(refreshToken: string): Promise<AuthTokens> {
+    return apiClient.post('/auth/refresh', { refresh_token: refreshToken });
+  },
+
+  /**
+   * Get current user profile
+   * GET /api/v1/auth/me
+   */
+  async getCurrentUser(): Promise<any> {
+    return apiClient.get('/auth/me');
+  },
+
+  /**
+   * Logout (revoke tokens)
+   * POST /api/v1/auth/logout
+   */
+  async logout(): Promise<{ success: boolean }> {
+    return apiClient.post('/auth/logout', {});
+  },
+
+  /**
+   * Request password reset
+   * POST /api/v1/auth/forgot-password
+   */
+  async forgotPassword(email: string): Promise<{ success: boolean; message: string }> {
+    return apiClient.post('/auth/forgot-password', { email });
+  },
+
+  /**
+   * Reset password with token
+   * POST /api/v1/auth/reset-password
+   */
+  async resetPassword(
+    token: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message: string }> {
+    return apiClient.post('/auth/reset-password', {
+      token,
+      new_password: newPassword,
     });
-    return data;
-  },
-
-  /**
-   * Logout — POST /auth/logout
-   * Clears tokens from storage regardless of API response.
-   */
-  logout: async (): Promise<void> => {
-    try {
-      await apiClient.post('/auth/logout');
-    } finally {
-      tokenStorage.clearTokens();
-    }
   },
 };
+
+export default authApi;
