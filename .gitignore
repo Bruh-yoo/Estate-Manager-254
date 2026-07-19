@@ -25,6 +25,7 @@ wheels/
 .mypy_cache/
 .ruff_cache/
 .coverage
+htmlcov/
 .venv/
 venv/
 ENV/
@@ -44,6 +45,8 @@ coverage/
 .out/
 .cache/
 .parcel-cache/
+*.tsbuildinfo
+.turbo/
 
 # Docker
 .docker/
@@ -106,6 +109,9 @@ ios/
 secrets/
 *.pem
 *.key
+
+# Expo
+.expo/
 
 # Keep tracked environment files
 !.env.example

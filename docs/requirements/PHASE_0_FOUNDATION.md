@@ -189,6 +189,15 @@ Estate-Manager/
 ├── ai/
 │   ├── agents/
 │   └── services/
+├── security/
+├── analytics/
+├── etl/
+├── communications/
+├── governance/
+├── monitoring/
+├── reporting/
+├── notifications/
+├── tests/
 ├── docker/
 ├── kubernetes/
 ├── terraform/

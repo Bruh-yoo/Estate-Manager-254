@@ -331,8 +331,8 @@ mindmap
 | API Application (FastAPI) | Implemented | Backend/ with full implementation |
 | AI Services (Python) | Planned | AI/ placeholder exists |
 | PostgreSQL | Implemented | Database/ with init scripts |
-| Redis | Planned | For caching and sessions |
-| Object Storage (MinIO/S3) | Planned | For file storage |
+| Redis | Implemented | CacheService in backend/app/core/cache.py, configured in docker-compose.yml |
+| Object Storage (MinIO/S3) | Implemented | MinIO configuration in config.py, service in docker-compose.yml |
 
 ## Related Documents
 

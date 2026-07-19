@@ -1,0 +1,22 @@
+# Reporting Module
+
+Reporting engine for Estate Manager.
+
+## Purpose
+
+This module provides reporting capabilities for gated communities, including:
+- Financial reports (statements, summaries, aging reports)
+- Member reports (directory, occupancy, payment history)
+- Security reports (incident logs, patrol reports)
+- Maintenance reports (work order status, vendor performance)
+- Custom report builder
+- Scheduled report generation
+
+## Related Documentation
+
+- See [10_Reports.md](../../10_Reports.md) for the complete specification
+- See [docs/standards/API_STANDARDS.md](../docs/standards/API_STANDARDS.md) for API standards
+
+## Implementation Status
+
+**Planned** - This is a scaffold directory for Phase 10 implementation.
