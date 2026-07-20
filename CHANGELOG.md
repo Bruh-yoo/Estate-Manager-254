@@ -18,6 +18,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Security CI/CD workflow with pip-audit and bandit
 - CD workflow with semantic versioning and deployment skeleton
 
+### Phase 2 - AI Foundation & Integration
+- AI circuit breaker module (`backend/app/core/circuit_breaker.py`)
+- AI service configuration (`backend/app/core/ai_config.py`)
+- RAG service skeleton (`ai/services/rag.py`)
+- Data Quality Agent for member/property/financial data analysis
+- Collections Agent for delinquency analysis and reminders
+- Finance Agent for cash flow analysis and forecasting
+- Audit Agent for transaction and member record auditing
+- Compliance Agent for Kenya Data Protection Act and KRA compliance
+- Risk Agent for payment default and security risk prediction
+- Forecast Agent for cash flow, collection, and growth forecasts
+- Knowledge Agent for knowledge base search and FAQ generation
+- Meeting Minutes Agent for meeting transcription processing
+- AI API endpoints for all agents (`/api/v1/ai/`)
+
+### Phase 2 - Excel Import Engine
+- Excel workbook parser (`excel/parser.py`) with formula extraction
+- Sheet mapping engine (`excel/mapping_engine.py`) with transformations
+- Excel API endpoints for validation and preview (`/api/v1/excel/`)
+
+### Phase 2 - QuickBooks Integration
+- QuickBooks OAuth2 client (`quickbooks/oauth.py`)
+- GL account mapping service (`quickbooks/gl_mapping.py`)
+- QuickBooks API endpoints (`/api/v1/quickbooks/`)
+
+---
+
 ## [0.1.0] - 2026-07-19
 
 ### Added

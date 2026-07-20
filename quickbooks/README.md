@@ -1,61 +1,108 @@
 # QuickBooks Integration Module
 
-**Status**: Deferred to Phase 2  
+**Status**: 🟡 Phase 2 In Progress (Week 3+)  
 **Phase**: 17 - QuickBooks Import  
 **Priority**: High (financial integration)
 
 ## Overview
 
-This module handles OAuth2 authentication with QuickBooks Online and syncs financial data bidirectionally.
+This module handles OAuth2 authentication with QuickBooks Online and syncs financial data bidirectionally. OAuth and GL mapping components are now implemented.
 
-## Planned Components
+## Implemented Components ✅
 
-### 1. OAuth2 Authentication
-- QuickBooks OAuth flow
-- Token management
-- Token refresh
-- Scope management (GL access, transaction access)
+### 1. OAuth2 Authentication (`quickbooks/oauth.py`)
+- [x] QuickBooks OAuth flow implementation
+- [x] Token exchange for authorization code
+- [x] Token refresh for expired tokens
+- [x] API client configuration with bearer tokens
+- [x] Production-ready endpoints (sandbox/prod)
 
-### 2. GL Account Mapping
-- Map QB GL accounts to Estate Manager accounts
-- Support multi-account mapping
-- Mapping templates
-- Validation rules
+### 2. GL Account Mapping (`quickbooks/gl_mapping.py`)
+- [x] QuickBooks GL account to Estate category mapping
+- [x] Pre-configured mappings for Kenyan estates:
+  - Maintenance Fees (Income)
+  - Service Charges (Income)
+  - Late Payment Penalties (Income)
+  - Security Services (Expense)
+  - Maintenance Contractor (Expense)
+  - Utilities (Expense)
+  - Insurance (Expense)
+  - Administrative Expenses (Expense)
+- [x] Transaction mapping with validation
+- [x] Need-review flagging for unmapped accounts
 
-### 3. Transaction Import
-- Import transactions from QB
-- Support expense, income, transfer types
-- Map QB transaction types to system types
-- Deduplication logic
+### 3. API Endpoints (`backend/app/api/v1/endpoints/quickbooks.py`)
+- [x] GET `/api/v1/quickbooks/auth-url` - Generate OAuth URL
+- [x] POST `/api/v1/quickbooks/sync` - Trigger data sync
+- [x] GET `/api/v1/quickbooks/accounts` - List mapped accounts
+
+## Planned Components (In Development)
+
+### 3. Transaction Import Service
+- [ ] Import income transactions
+- [ ] Import expense transactions
+- [ ] Import transfer transactions
+- [ ] Deduplication logic
+- [ ] Error handling and reporting
 
 ### 4. Reconciliation Engine
-- Reconcile QB balances with local DB
-- Identify discrepancies
-- Generate reconciliation reports
-- Manual reconciliation workflow
+- [ ] Reconcile QB balances with estate DB
+- [ ] Identify discrepancies
+- [ ] Generate reconciliation reports
+- [ ] Manual reconciliation workflow
 
 ### 5. Sync Management
-- Automatic sync scheduling
-- Manual sync triggers
-- Sync history tracking
-- Conflict resolution
+- [ ] Automatic sync scheduling (Celery)
+- [ ] Manual sync triggers
+- [ ] Sync history tracking
+- [ ] Conflict resolution
 
-### 6. API Endpoints
-- GET `/api/v1/quickbooks/auth` - Start OAuth flow
-- GET `/api/v1/quickbooks/accounts` - List QB accounts
-- POST `/api/v1/quickbooks/sync` - Trigger sync
-- GET `/api/v1/quickbooks/sync-history` - Sync history
+## API Endpoints
 
-## Implementation Plan (Phase 2)
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/v1/quickbooks/auth-url` | GET | Generate OAuth URL |
+| `/api/v1/quickbooks/callback` | GET | OAuth callback handler |
+| `/api/v1/quickbooks/sync` | POST | Trigger sync |
+| `/api/v1/quickbooks/accounts` | GET | List QB accounts |
+| `/api/v1/quickbooks/balance` | GET | Get reconciled balance |
 
-See `17_QuickBooks_Import.md` for detailed specification.
+## Configuration
 
-## Dependencies
+Add to `.env`:
 
-- QuickBooks Online API
-- OAuth2 library
-- backend API (database access)
+```bash
+QUICKBOOKS_CLIENT_ID=your-client-id
+QUICKBOOKS_CLIENT_SECRET=your-client-secret
+QUICKBOOKS_REDIRECT_URI=http://localhost:3000/api/auth/quickbooks/callback
+```
 
-## Note
+## Usage Example
 
-This module is currently deferred and will be implemented in Phase 2. Documentation is complete; implementation will begin after core backend modules.
+```python
+from quickbooks.oauth import qb_oauth
+from quickbooks.gl_mapping import gl_mapping_service
+
+# Get authorization URL
+auth_url = qb_oauth.get_authorization_url(state="random_state")
+
+# Exchange code for token
+token = await qb_oauth.exchange_code_for_token(code="auth_code")
+
+# Map a transaction
+transaction = {"account_id": "400", "amount": 50000}
+mapped = gl_mapping_service.map_transaction(transaction)
+```
+
+## Implementation Progress
+
+| Component | Status | Lines of Code |
+|-----------|--------|---------------|
+| oauth.py | ✅ Complete | 158 lines |
+| gl_mapping.py | ✅ Complete | 162 lines |
+| API endpoints | ✅ Complete | 81 lines |
+
+---
+
+**Last Updated**: 2026-07-20  
+**Phase 2 Target**: Complete by Week 5

@@ -1,120 +1,126 @@
 """
-Circuit breaker for external service calls.
+Circuit breaker implementation for fault tolerance.
 
-This module provides a pybreaker-based circuit breaker wrapper
-for protecting against external service failures. The circuit breaker
-pattern prevents cascading failures when external services are down.
-
-How it works:
-1. When failures are below threshold, the circuit is CLOSED (normal operation)
-2. When failures exceed threshold, the circuit OPENS (failures)
-3. While open, calls fail immediately without hitting the external service
-4. After reset_timeout, the circuit goes HALF-OPEN to test the service
-5. If the test succeeds, the circuit closes; if it fails, it opens again
-
-This protects the application from:
-- External API downtime
-- Network timeouts
-- Rate limiting from external services
-- Cascading failures under load
+This module provides circuit breaker patterns for external service calls
+to prevent cascade failures and improve system resilience.
 """
 
-from functools import wraps
-from typing import Any, Callable, TypeVar
+import asyncio
+from enum import Enum
+from typing import Any, Callable
 
 import pybreaker
 
-from app.core.config import settings
+
+class CircuitState(str, Enum):
+    """Circuit breaker state enumeration."""
+    CLOSED = "closed"
+    OPEN = "open"
+    HALF_OPEN = "half_open"
 
 
-# =========================================================================
-# Circuit Breaker Configuration
-# =========================================================================
-
-# Create circuit breaker instance with configured thresholds
-# - fail_max: Number of failures before opening the circuit (5)
-# - reset_timeout: Time in seconds before trying again (60)
-# - exclude: Exception types that don't count as failures (4xx errors)
+# Default circuit breaker for external services
 circuit_breaker = pybreaker.CircuitBreaker(
     fail_max=5,
     reset_timeout=60,
-    exclude=[httpx.HTTPStatusError],  # Don't count 4xx errors as failures
+    exclude=[ValueError, TypeError],
 )
 
-# Type variable for generic function types
-F = TypeVar("F", bound=Callable[..., Any])
 
-
-# =========================================================================
-# Decorator for Circuit Breaker
-# =========================================================================
-
-def circuit_breaker_decorator(func: F) -> F:
+class CircuitBreakerService:
     """
-    Decorator to wrap functions with circuit breaker protection.
+    Service layer for circuit breaker management.
     
-    Use this decorator on any function that makes external API calls
-    to protect against service failures.
-    
-    Usage:
-        @circuit_breaker_decorator
-        async def call_external_api():
-            response = await httpx.get("https://api.example.com")
-            return response.json()
-    
-    When the circuit is open, the function will raise a
-    CircuitBreakerError instead of making the external call.
-    
-    Args:
-        func: The async function to wrap
-        
-    Returns:
-        The wrapped function with circuit breaker protection
-    """
-    @wraps(func)
-    async def wrapper(*args, **kwargs):
-        return await circuit_breaker.call(func, *args, **kwargs)
-    
-    return wrapper  # type: ignore
-
-
-# =========================================================================
-# Mixin Class for Services
-# =========================================================================
-
-class CircuitBreakerMixin:
-    """
-    Mixin class to add circuit breaker to service classes.
-    
-    Use this mixin in service classes that make external API calls.
-    It provides a convenient way to wrap methods with circuit breaker.
-    
-    Usage:
-        class PaymentService(CircuitBreakerMixin):
-            @circuit_breaker_call
-            async def process_mpesa_payment(self, ...):
-                ...
+    This class provides a higher-level interface for managing circuit breakers
+    for different external services with custom configurations.
     """
     
-    def circuit_breaker_call(self, func: Callable) -> Callable:
+    def __init__(self):
+        self._breakers: dict[str, pybreaker.CircuitBreaker] = {}
+    
+    def get_breaker(
+        self,
+        name: str,
+        fail_max: int = 5,
+        reset_timeout: float = 60,
+    ) -> pybreaker.CircuitBreaker:
         """
-        Wrap a method with circuit breaker.
-        
-        This method is used as a decorator on service methods
-        that make external API calls.
+        Get or create a circuit breaker for a specific service.
         
         Args:
-            func: The method to wrap
+            name: Unique identifier for the circuit breaker
+            fail_max: Maximum number of failures before opening circuit
+            reset_timeout: Seconds to wait before attempting to close circuit
             
         Returns:
-            The wrapped method with circuit breaker protection
+            CircuitBreaker instance for the service
         """
-        @wraps(func)
-        async def wrapper(*args, **kwargs):
-            return await circuit_breaker.call(func, *args, **kwargs)
-        return wrapper
+        if name not in self._breakers:
+            self._breakers[name] = pybreaker.CircuitBreaker(
+                fail_max=fail_max,
+                reset_timeout=reset_timeout,
+            )
+        return self._breakers[name]
+    
+    def get_state(self, name: str) -> str:
+        """
+        Get the current state of a circuit breaker.
+        
+        Args:
+            name: Circuit breaker identifier
+            
+        Returns:
+            Current state as string
+        """
+        breaker = self._breakers.get(name, circuit_breaker)
+        state = breaker.current_state
+        if state == "closed":
+            return CircuitState.CLOSED.value
+        elif state == "open":
+            return CircuitState.OPEN.value
+        else:
+            return CircuitState.HALF_OPEN.value
 
 
-# Import httpx for the exclude list
-# This is imported at the end to avoid circular imports
-import httpx  # noqa: E402
+# Global circuit breaker service instance
+circuit_service = CircuitBreakerService()
+
+
+def with_circuit_breaker(
+    breaker_name: str,
+    fail_max: int = 5,
+    reset_timeout: float = 60,
+):
+    """
+    Decorator for wrapping functions with circuit breaker protection.
+    
+    Args:
+        breaker_name: Name for the circuit breaker
+        fail_max: Max failures before opening
+        reset_timeout: Timeout in seconds before half-open
+        
+    Returns:
+        Decorated function with circuit breaker protection
+    """
+    def decorator(func: Callable) -> Callable:
+        breaker = circuit_service.get_breaker(breaker_name, fail_max, reset_timeout)
+        
+        async def async_wrapper(*args, **kwargs) -> Any:
+            return await breaker.call(func, *args, **kwargs)
+        
+        def sync_wrapper(*args, **kwargs) -> Any:
+            return breaker.call(func, *args, **kwargs)
+        
+        if asyncio.iscoroutinefunction(func):
+            return async_wrapper
+        return sync_wrapper
+    
+    return decorator
+
+
+__all__ = [
+    "CircuitState",
+    "circuit_breaker",
+    "circuit_service",
+    "with_circuit_breaker",
+]

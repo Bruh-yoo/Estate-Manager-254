@@ -12,7 +12,19 @@ The API follows RESTful conventions:
 - DELETE /resource/{id} - Delete resource
 """
 
-from app.api.v1.endpoints import auth, members, properties, contributions, payments, maintenance, security, governance, ai
+from app.api.v1.endpoints import (
+    auth,
+    members,
+    properties,
+    contributions,
+    payments,
+    maintenance,
+    security,
+    governance,
+    ai,
+    excel,
+    quickbooks,
+)
 from fastapi import APIRouter
 
 # Create the main API router
@@ -30,3 +42,5 @@ api_router.include_router(maintenance.router, prefix="/maintenance", tags=["main
 api_router.include_router(security.router, prefix="/security", tags=["security"])
 api_router.include_router(governance.router, prefix="/governance", tags=["governance"])
 api_router.include_router(ai.router, prefix="/ai", tags=["ai"])
+api_router.include_router(excel.router, prefix="/excel", tags=["excel"])
+api_router.include_router(quickbooks.router, prefix="/quickbooks", tags=["quickbooks"])
