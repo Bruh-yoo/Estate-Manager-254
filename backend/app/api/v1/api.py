@@ -25,6 +25,7 @@ from app.api.v1.endpoints import (
     ai,
     excel,
     quickbooks,
+    advanced_ai,
 )
 from fastapi import APIRouter
 
@@ -44,5 +45,6 @@ api_router.include_router(maintenance.router, prefix="/maintenance", tags=["main
 api_router.include_router(security.router, prefix="/security", tags=["security"])
 api_router.include_router(governance.router, prefix="/governance", tags=["governance"])
 api_router.include_router(ai.router, prefix="/ai", tags=["ai"])
+api_router.include_router(advanced_ai.router, prefix="/ai/advanced", tags=["ai-advanced"])
 api_router.include_router(excel.router, prefix="/excel", tags=["excel"])
 api_router.include_router(quickbooks.router, prefix="/quickbooks", tags=["quickbooks"])
