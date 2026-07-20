@@ -254,6 +254,23 @@ def setup_security(app):
         return response
 
 
-# Note: get_current_user is now properly defined in app.core.deps
-# This function was duplicated and has been removed to avoid confusion
-# Use: from app.core.deps import get_current_user
+async def get_current_user(*args, **kwargs):
+    """Compatibility wrapper for route modules that import get_current_user from security."""
+    from app.core.deps import get_current_user as _get_current_user
+
+    return await _get_current_user(*args, **kwargs)
+
+
+async def verify_permission(user, permission: str, db) -> None:
+    """Compatibility helper for route modules that still import verify_permission."""
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+
+    if permission == "admin":
+        if not getattr(user, "is_superuser", False):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
+        return
+
+    permissions = set(getattr(user, "permissions", []) or [])
+    if permission not in permissions:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permission denied")

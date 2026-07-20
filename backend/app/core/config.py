@@ -83,21 +83,13 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", check_fields=False)
     @classmethod
     def assemble_db_connection(cls, v: Optional[str], info) -> str:
-        """
-        Assemble database connection string from individual components.
-        
-        This validator constructs a complete PostgreSQL connection URL if one
-        is not provided directly. It uses the individual POSTGRES_* settings.
-        
-        Args:
-            v: The DATABASE_URL value if provided
-            info: Pydantic validation info containing other field values
-            
-        Returns:
-            Complete database connection URL
-        """
+        """Assemble a database connection string, falling back to SQLite for local tests."""
         if isinstance(v, str):
             return v
+
+        if info.data.get("ENVIRONMENT") == "test" or info.data.get("PYTEST_ALLOW_SQLITE") == "1":
+            return "sqlite+aiosqlite:///:memory:"
+
         return str(
             PostgresDsn.build(
                 scheme="postgresql+asyncpg",
@@ -248,12 +240,24 @@ class Settings(BaseSettings):
     
     OPENAI_API_KEY: str = ""
     """OpenAI API key for AI-powered features."""
-    
+
     OPENAI_MODEL: str = "gpt-4"
     """OpenAI model to use for chat completions."""
-    
+
     EMBEDDING_MODEL: str = "text-embedding-ada-002"
     """OpenAI model to use for text embeddings."""
+
+    DEFAULT_AI_PROVIDER: str = "openai"
+    """Default AI provider to route requests through."""
+
+    AI_PROVIDER_FALLBACK: str = ""
+    """Optional fallback provider name for failover."""
+
+    AI_PROVIDER_TIMEOUT: int = 30
+    """Timeout for AI provider requests in seconds."""
+
+    AI_PROVIDER_RETRIES: int = 3
+    """Number of retries for transient AI provider failures."""
 
     # =========================================================================
     # Storage Configuration (MinIO/S3)

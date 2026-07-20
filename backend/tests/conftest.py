@@ -27,6 +27,9 @@ from app.core.config import settings
 from app.db.session import Base, get_db
 from app.main import app
 
+if os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1":
+    settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+
 
 # =========================================================================
 # Test Database Configuration
