@@ -1,29 +1,14 @@
 """
-Financial models for contributions, payments, and expenses.
-
-This module defines the financial models:
-- ContributionPlan: Template for contribution types
-- Contribution: Individual contribution records
-- Payment: Payment records for contributions
-- MPESTATransaction: M-PESA payment transaction records
-- ServiceChargePlan: Template for service charge types
-- ServiceCharge: Service charge billing records
-- ExpenseCategory: Categories for expenses
-- Expense: Individual expense records
-
-The financial system supports:
-- Multiple contribution types (first, second, monthly)
-- M-PESA mobile payment integration
-- Service charge calculation based on property size
-- Expense tracking and categorization
-- Penalty calculation for overdue payments
+Unified Finance models supporting both Phase 1 (Contributions, Payments, Expenses)
+and Phase 2 (GL accounts, Transactions, Reconciliations, Trial Balance, Cash Flow forecasting).
 """
 
 from datetime import datetime, date
-from typing import Optional, TYPE_CHECKING
+from decimal import Decimal
+from typing import Optional, List, TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import String, Numeric, Date, DateTime, Boolean, ForeignKey, func
+from sqlalchemy import String, Numeric, Date, DateTime, Boolean, ForeignKey, func, Index, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -616,3 +601,224 @@ class Expense(Base):
     def __repr__(self) -> str:
         """String representation for debugging."""
         return f"<Expense {self.id}:{self.amount}>"
+
+# =========================================================================
+# Phase 2 Financial Accounting Models (General Ledger)
+# =========================================================================
+
+class GLAccount(Base):
+    """General Ledger Account - core accounting entity."""
+    
+    __tablename__ = "gl_accounts"
+    
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    code: Mapped[str] = mapped_column(
+        String(20), unique=True, index=True, nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    account_type: Mapped[str] = mapped_column(
+        String(50), nullable=False, index=True
+    )  # asset, liability, equity, revenue, expense
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    balance: Mapped[Decimal] = mapped_column(
+        Numeric(15, 2), default=Decimal("0.00"), nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    requires_reconciliation: Mapped[bool] = mapped_column(Boolean, default=False)
+    
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=func.now(), onupdate=func.now(), nullable=False
+    )
+    
+    # Relationships
+    transactions: Mapped[list["Transaction"]] = relationship(
+        "Transaction", back_populates="gl_account", cascade="all, delete-orphan"
+    )
+    reconciliations: Mapped[list["Reconciliation"]] = relationship(
+        "Reconciliation", back_populates="gl_account", cascade="all, delete-orphan"
+    )
+    
+    # Indexes for common queries
+    __table_args__ = (
+        Index("idx_gl_account_type_active", "account_type", "is_active"),
+        Index("idx_gl_account_code", "code"),
+    )
+    
+    def __repr__(self) -> str:
+        return f"<GLAccount {self.code}: {self.name} ({self.balance})>"
+
+
+class Transaction(Base):
+    """Financial transaction - debit/credit entry in GL account."""
+    
+    __tablename__ = "transactions"
+    
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    gl_account_id: Mapped[int] = mapped_column(
+        ForeignKey("gl_accounts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    
+    date: Mapped[datetime] = mapped_column(Date, nullable=False, index=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
+    transaction_type: Mapped[str] = mapped_column(
+        String(20), nullable=False, index=True
+    )  # debit, credit
+    
+    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    reference: Mapped[Optional[str]] = mapped_column(
+        String(100), nullable=True, index=True
+    )  # Invoice, check number, etc.
+    
+    source: Mapped[Optional[str]] = mapped_column(
+        String(100), nullable=True
+    )  # payment, manual, import
+    
+    is_reconciled: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    reconciled_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    
+    created_by: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=func.now(), nullable=False, index=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=func.now(), onupdate=func.now(), nullable=False
+    )
+    
+    # Relationships
+    gl_account: Mapped[GLAccount] = relationship(
+        "GLAccount", back_populates="transactions"
+    )
+    
+    # Indexes for common queries
+    __table_args__ = (
+        Index("idx_transaction_account_date", "gl_account_id", "date"),
+        Index("idx_transaction_date_reconciled", "date", "is_reconciled"),
+        Index("idx_transaction_reference", "reference"),
+    )
+    
+    def __repr__(self) -> str:
+        return f"<Transaction {self.id}: {self.amount} {self.transaction_type}>"
+
+
+class Reconciliation(Base):
+    """Account reconciliation record - tracks reconciliation state and balances."""
+    
+    __tablename__ = "reconciliations"
+    
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    gl_account_id: Mapped[int] = mapped_column(
+        ForeignKey("gl_accounts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    
+    reconciliation_date: Mapped[datetime] = mapped_column(
+        Date, nullable=False, index=True
+    )
+    
+    book_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
+    bank_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
+    difference: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
+    
+    is_balanced: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    reconciled_by: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=func.now(), onupdate=func.now(), nullable=False
+    )
+    
+    # Relationships
+    gl_account: Mapped[GLAccount] = relationship(
+        "GLAccount", back_populates="reconciliations"
+    )
+    
+    # Indexes
+    __table_args__ = (
+        Index("idx_reconciliation_account_date", "gl_account_id", "reconciliation_date"),
+    )
+    
+    def __repr__(self) -> str:
+        status = "✓" if self.is_balanced else "✗"
+        return f"<Reconciliation {status} {self.reconciliation_date}: {self.difference}>"
+
+
+class TrialBalance(Base):
+    """Trial balance snapshot - point-in-time financial summary."""
+    
+    __tablename__ = "trial_balances"
+    
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    
+    as_of_date: Mapped[datetime] = mapped_column(
+        Date, nullable=False, index=True, unique=True
+    )
+    
+    total_debits: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
+    total_credits: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
+    is_balanced: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    
+    generated_by: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=func.now(), nullable=False
+    )
+    
+    def __repr__(self) -> str:
+        status = "✓" if self.is_balanced else "✗"
+        return f"<TrialBalance {status} {self.as_of_date}>"
+
+
+class CashFlowForecast(Base):
+    """Cash flow forecast - projected cash position."""
+    
+    __tablename__ = "cash_flow_forecasts"
+    
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    
+    forecast_date: Mapped[datetime] = mapped_column(Date, nullable=False, index=True)
+    month: Mapped[int] = mapped_column(nullable=False)  # 1-12
+    year: Mapped[int] = mapped_column(nullable=False)
+    
+    opening_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
+    projected_inflows: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
+    projected_outflows: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
+    projected_closing_balance: Mapped[Decimal] = mapped_column(
+        Numeric(15, 2), nullable=False
+    )
+    
+    confidence_level: Mapped[str] = mapped_column(
+        String(20), default="medium"
+    )  # low, medium, high
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    
+    created_by: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=func.now(), nullable=False
+    )
+    
+    # Indexes
+    __table_args__ = (
+        Index("idx_cashflow_forecast_month_year", "month", "year"),
+        Index("idx_cashflow_forecast_date", "forecast_date"),
+    )
+    
+    def __repr__(self) -> str:
+        return f"<CashFlowForecast {self.month}/{self.year}: {self.projected_closing_balance}>"
+

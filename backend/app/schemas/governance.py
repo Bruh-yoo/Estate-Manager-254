@@ -1,267 +1,187 @@
 """
-Governance schemas.
-
-This module defines Pydantic models for governance requests and responses.
-Pydantic provides automatic validation and serialization for API data.
-
-The schemas cover:
-- Meetings
-- Meeting attendees
-- Resolutions
-- Resolution votes
-- Board roles
+Governance API schemas - Meetings, resolutions, votes, minutes.
 """
 
-from datetime import datetime, date
-from typing import Optional
-from uuid import UUID
-
+from datetime import datetime
+from typing import Optional, List
 from pydantic import BaseModel, Field
 
 
-# =========================================================================
 # Meeting Schemas
-# =========================================================================
 
-class MeetingBase(BaseModel):
-    """
-    Base meeting schema.
-
-    Contains the common fields for meeting operations.
-
-    Attributes:
-        title: Meeting title
-        meeting_type: Type of meeting
-        scheduled_at: When the meeting is scheduled
-        location: Meeting location
-        agenda: Meeting agenda
-    """
-
+class GovernanceMeetingBase(BaseModel):
+    """Base meeting schema."""
     title: str = Field(..., max_length=255)
-    meeting_type: str = Field(..., max_length=50)  # agm, board, committee
-    scheduled_at: datetime
-    location: Optional[str] = None
-    agenda: Optional[str] = None
+    description: Optional[str] = None
+    meeting_date: datetime
+    location: Optional[str] = Field(None, max_length=255)
+    meeting_type: str = Field(..., description="board, general, emergency, special")
+    expected_attendees: Optional[int] = Field(None, ge=0)
+    quorum_required: int = Field(50, ge=0, le=100, description="Percentage")
 
 
-class MeetingCreate(MeetingBase):
-    """Meeting creation schema."""
+class GovernanceMeetingCreate(GovernanceMeetingBase):
+    """Create meeting request."""
     pass
 
 
-class MeetingUpdate(BaseModel):
-    """Meeting update schema."""
-
-    title: Optional[str] = None
-    meeting_type: Optional[str] = None
-    scheduled_at: Optional[datetime] = None
-    started_at: Optional[datetime] = None
-    ended_at: Optional[datetime] = None
-    location: Optional[str] = None
-    agenda: Optional[str] = None
-    minutes_url: Optional[str] = None
+class GovernanceMeetingUpdate(BaseModel):
+    """Update meeting request."""
     status: Optional[str] = None
+    actual_attendees: Optional[int] = None
+    quorum_met: Optional[bool] = None
 
 
-class MeetingResponse(MeetingBase):
-    """Meeting response schema."""
-
+class GovernanceMeetingResponse(GovernanceMeetingBase):
+    """Meeting response."""
     id: int
-    started_at: Optional[datetime] = None
-    ended_at: Optional[datetime] = None
-    minutes_url: Optional[str] = None
-    status: str = "scheduled"
+    status: str
+    scheduled_by: Optional[str] = None
+    quorum_met: Optional[bool] = None
+    resolution_count: int = 0
+    minutes_approved: bool = False
     created_at: datetime
     updated_at: datetime
-
+    
     class Config:
-        """Pydantic configuration for ORM mode."""
         from_attributes = True
 
 
-# =========================================================================
-# Meeting Attendee Schemas
-# =========================================================================
-
-class MeetingAttendeeBase(BaseModel):
-    """
-    Base meeting attendee schema.
-
-    Contains the common fields for attendee operations.
-
-    Attributes:
-        meeting_id: Foreign key to meetings table
-        member_id: Foreign key to members table
-    """
-
-    meeting_id: int
-    member_id: Optional[UUID] = None
-
-
-class MeetingAttendeeCreate(MeetingAttendeeBase):
-    """Meeting attendee creation schema."""
-    pass
-
-
-class MeetingAttendeeUpdate(BaseModel):
-    """Meeting attendee update schema."""
-
-    status: Optional[str] = None
-    attended_at: Optional[datetime] = None
-
-
-class MeetingAttendeeResponse(MeetingAttendeeBase):
-    """Meeting attendee response schema."""
-
-    id: int
-    status: str = "invited"
-    attended_at: Optional[datetime] = None
-    created_at: datetime
-
-    class Config:
-        """Pydantic configuration for ORM mode."""
-        from_attributes = True
-
-
-# =========================================================================
 # Resolution Schemas
-# =========================================================================
 
-class ResolutionBase(BaseModel):
-    """
-    Base resolution schema.
-
-    Contains the common fields for resolution operations.
-
-    Attributes:
-        meeting_id: Foreign key to meetings table
-        title: Resolution title
-        description: Resolution description
-        resolution_type: Type of resolution
-    """
-
-    meeting_id: Optional[int] = None
+class GovernanceResolutionBase(BaseModel):
+    """Base resolution schema."""
     title: str = Field(..., max_length=255)
-    description: Optional[str] = None
-    resolution_type: Optional[str] = None
+    description: str
+    voting_required: bool = True
+    voting_method: str = Field("majority", description="majority, consensus, supermajority")
+    implementation_deadline: Optional[datetime] = None
 
 
-class ResolutionCreate(ResolutionBase):
-    """Resolution creation schema."""
-    pass
+class GovernanceResolutionCreate(GovernanceResolutionBase):
+    """Create resolution request."""
+    meeting_id: int
 
 
-class ResolutionUpdate(BaseModel):
-    """Resolution update schema."""
-
-    meeting_id: Optional[int] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    resolution_type: Optional[str] = None
+class GovernanceResolutionUpdate(BaseModel):
+    """Update resolution request."""
     status: Optional[str] = None
-    required_majority: Optional[str] = None
+    implementation_status: Optional[str] = None
 
 
-class ResolutionResponse(ResolutionBase):
-    """Resolution response schema."""
-
+class GovernanceResolutionResponse(GovernanceResolutionBase):
+    """Resolution response."""
     id: int
-    status: str = "proposed"
+    meeting_id: int
+    resolution_number: str
+    proposed_by: Optional[str] = None
+    status: str
     votes_for: int = 0
     votes_against: int = 0
     votes_abstain: int = 0
-    required_majority: str = "simple"
+    passed: Optional[bool] = None
+    voting_concluded_at: Optional[datetime] = None
+    implementation_status: str
     created_at: datetime
     updated_at: datetime
-
+    
     class Config:
-        """Pydantic configuration for ORM mode."""
         from_attributes = True
 
 
-# =========================================================================
-# Resolution Vote Schemas
-# =========================================================================
+# Vote Schemas
 
-class ResolutionVoteBase(BaseModel):
-    """
-    Base resolution vote schema.
-
-    Contains the common fields for vote operations.
-
-    Attributes:
-        resolution_id: Foreign key to resolutions table
-        member_id: Foreign key to members table
-        vote: Vote value
-    """
-
+class GovernanceVoteCreate(BaseModel):
+    """Create vote request."""
     resolution_id: int
-    member_id: UUID
-    vote: str = Field(..., max_length=20)  # for, against, abstain
+    vote: str = Field(..., description="yes, no, abstain")
+    rationale: Optional[str] = None
+    proxy_voter_id: Optional[str] = None
 
 
-class ResolutionVoteCreate(ResolutionVoteBase):
-    """Resolution vote creation schema."""
-    pass
-
-
-class ResolutionVoteResponse(ResolutionVoteBase):
-    """Resolution vote response schema."""
-
+class GovernanceVoteResponse(BaseModel):
+    """Vote response."""
     id: int
+    resolution_id: int
+    voter_id: str
+    vote: str
+    rationale: Optional[str] = None
+    proxy_voter_id: Optional[str] = None
     voted_at: datetime
-
+    
     class Config:
-        """Pydantic configuration for ORM mode."""
         from_attributes = True
 
 
-# =========================================================================
-# Board Role Schemas
-# =========================================================================
+# Minutes Schemas
 
-class BoardRoleBase(BaseModel):
-    """
-    Base board role schema.
-
-    Contains the common fields for board role operations.
-
-    Attributes:
-        member_id: Foreign key to members table
-        role_name: Board position name
-    """
-
-    member_id: UUID
-    role_name: str = Field(..., max_length=50)  # chairperson, treasurer, secretary
+class GovernanceMinutesCreate(BaseModel):
+    """Create minutes request."""
+    meeting_id: int
+    title: str
+    content: str
+    attendees: Optional[str] = None  # JSON
+    agenda_items: Optional[str] = None  # JSON
+    action_items: Optional[str] = None  # JSON
 
 
-class BoardRoleCreate(BoardRoleBase):
-    """Board role creation schema."""
-
-    start_date: date
-    end_date: Optional[date] = None
-
-
-class BoardRoleUpdate(BaseModel):
-    """Board role update schema."""
-
-    role_name: Optional[str] = None
-    start_date: Optional[date] = None
-    end_date: Optional[date] = None
-    is_active: Optional[bool] = None
-    permissions: Optional[dict] = None
+class GovernanceMinutesUpdate(BaseModel):
+    """Update minutes request."""
+    content: Optional[str] = None
+    action_items: Optional[str] = None
+    approved: Optional[bool] = None
 
 
-class BoardRoleResponse(BoardRoleBase):
-    """Board role response schema."""
-
+class GovernanceMinutesResponse(BaseModel):
+    """Minutes response."""
     id: int
-    start_date: date
-    end_date: Optional[date] = None
-    is_active: bool = True
-    permissions: Optional[dict] = None
+    meeting_id: int
+    title: str
+    content: str
+    attendees: Optional[str] = None
+    agenda_items: Optional[str] = None
+    action_items: Optional[str] = None
+    prepared_by: Optional[str] = None
+    approved: bool
+    approved_by: Optional[str] = None
+    approved_at: Optional[datetime] = None
     created_at: datetime
-
+    updated_at: datetime
+    
     class Config:
-        """Pydantic configuration for ORM mode."""
         from_attributes = True
+
+
+# Report Schemas
+
+class GovernanceMeetingSummary(BaseModel):
+    """Meeting summary."""
+    total_meetings: int
+    scheduled_count: int
+    completed_count: int
+    cancelled_count: int
+    
+    by_type: dict = Field(default_factory=dict)
+    attendance_average: Optional[float] = None
+
+
+class GovernanceResolutionSummary(BaseModel):
+    """Resolution summary."""
+    total_resolutions: int
+    passed_count: int
+    rejected_count: int
+    pending_implementation: int
+    
+    by_meeting: dict = Field(default_factory=dict)
+    approval_rate: Optional[float] = None
+
+
+class GovernanceDashboard(BaseModel):
+    """Governance dashboard."""
+    upcoming_meetings: List[GovernanceMeetingResponse] = []
+    recent_resolutions: List[GovernanceResolutionResponse] = []
+    pending_approvals: int
+    unapproved_minutes: int
+    
+    meeting_summary: GovernanceMeetingSummary
+    resolution_summary: GovernanceResolutionSummary

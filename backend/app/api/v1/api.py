@@ -18,6 +18,7 @@ from app.api.v1.endpoints import (
     properties,
     contributions,
     payments,
+    finance,
     maintenance,
     security,
     governance,
@@ -38,6 +39,7 @@ api_router.include_router(members.router, prefix="/members", tags=["members"])
 api_router.include_router(properties.router, prefix="/properties", tags=["properties"])
 api_router.include_router(contributions.router, prefix="/contributions", tags=["contributions"])
 api_router.include_router(payments.router, prefix="/payments", tags=["payments"])
+api_router.include_router(finance.router)
 api_router.include_router(maintenance.router, prefix="/maintenance", tags=["maintenance"])
 api_router.include_router(security.router, prefix="/security", tags=["security"])
 api_router.include_router(governance.router, prefix="/governance", tags=["governance"])

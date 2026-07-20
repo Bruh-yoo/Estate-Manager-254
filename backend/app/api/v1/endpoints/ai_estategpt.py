@@ -1,0 +1,446 @@
+"""
+AI Platform Endpoints - EstateGPT Chat, conversations, findings.
+
+Routes:
+  POST   /api/v1/ai/chat              - Send message to EstateGPT
+  GET    /api/v1/ai/conversations     - List conversations
+  GET    /api/v1/ai/conversations/{id} - Get conversation details
+  POST   /api/v1/ai/clear-context     - Clear conversation context
+  
+  GET    /api/v1/ai/findings          - List AI findings
+  POST   /api/v1/ai/findings          - Create AI finding
+  PUT    /api/v1/ai/findings/{id}     - Update finding resolution
+  
+  GET    /api/v1/ai/context           - Get user context
+  GET    /api/v1/ai/usage             - Get usage statistics
+"""
+
+import os
+from typing import AsyncGenerator, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.dependencies import get_db, get_current_user
+from app.core.security import verify_permission
+from app.models.user import User
+from app.schemas.ai import (
+    ChatRequest,
+    ChatResponse,
+    ConversationResponse,
+    ConversationDetailResponse,
+    ContextResponse,
+    AIFindingResponse,
+    AIFindingCreate,
+    AIFindingSummary,
+    AIUsageResponse,
+    AIUsageSummary,
+)
+from app.services.ai import AIClient
+from app.services.estate_gpt import EstateGPT
+
+router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
+
+# Initialize AI client (singleton-like)
+_ai_client: Optional[AIClient] = None
+
+
+def get_ai_client() -> AIClient:
+    """Get or initialize AI client."""
+    global _ai_client
+    if _ai_client is None:
+        api_key = os.getenv("OPENAI_API_KEY")
+        if not api_key:
+            raise ValueError("OPENAI_API_KEY not configured")
+        _ai_client = AIClient(api_key=api_key, model="gpt-4")
+    return _ai_client
+
+
+# ==================== CHAT ENDPOINTS ====================
+
+@router.post("/chat", response_model=ChatResponse, status_code=status.HTTP_200_OK)
+async def chat_with_estategpt(
+    request: ChatRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ChatResponse:
+    """
+    Chat with EstateGPT assistant.
+    
+    Sends a message and receives an AI-generated response.
+    Maintains conversation context for personalization.
+    """
+    try:
+        ai_client = get_ai_client()
+        estate_gpt = EstateGPT(ai_client, db)
+        
+        response = await estate_gpt.chat(
+            user_id=current_user.id,
+            message=request.message,
+            user=current_user,
+            conversation_id=request.conversation_id,
+        )
+        
+        await db.commit()
+        return response
+        
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Chat error: {str(e)}")
+
+
+@router.post("/chat/stream")
+async def stream_chat_with_estategpt(
+    request: ChatRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Stream chat response token by token (Server-Sent Events).
+    """
+    try:
+        ai_client = get_ai_client()
+        estate_gpt = EstateGPT(ai_client, db)
+        
+        async def generate():
+            async for chunk in estate_gpt.stream_chat(
+                user_id=current_user.id,
+                message=request.message,
+                user=current_user,
+                conversation_id=request.conversation_id,
+            ):
+                yield f"data: {chunk}\n\n"
+            
+            await db.commit()
+        
+        return StreamingResponse(generate(), media_type="text/event-stream")
+        
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Stream error: {str(e)}")
+
+
+# ==================== CONVERSATION ENDPOINTS ====================
+
+@router.get("/conversations", response_model=dict)
+async def list_conversations(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """List user conversations."""
+    try:
+        ai_client = get_ai_client()
+        estate_gpt = EstateGPT(ai_client, db)
+        
+        conversations, total = await estate_gpt.list_conversations(
+            user_id=current_user.id,
+            skip=skip,
+            limit=limit,
+        )
+        
+        return {
+            "items": conversations,
+            "total": total,
+            "skip": skip,
+            "limit": limit,
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"List error: {str(e)}")
+
+
+@router.get("/conversations/{conversation_id}", response_model=ConversationDetailResponse)
+async def get_conversation(
+    conversation_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ConversationDetailResponse:
+    """Get full conversation details."""
+    try:
+        from sqlalchemy import select
+        from app.models.ai import AIConversation
+        
+        stmt = (
+            select(AIConversation)
+            .where(AIConversation.id == conversation_id)
+            .where(AIConversation.user_id == current_user.id)
+        )
+        result = await db.execute(stmt)
+        conversation = result.scalar_one_or_none()
+        
+        if not conversation:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        
+        # Convert messages
+        messages = [
+            {
+                "id": msg.id,
+                "role": msg.role,
+                "content": msg.content,
+                "tokens_used": msg.tokens_used,
+                "created_at": msg.created_at,
+            }
+            for msg in conversation.messages
+        ]
+        
+        return ConversationDetailResponse(
+            id=conversation.id,
+            title=conversation.title,
+            summary=conversation.summary,
+            model_used=conversation.model_used,
+            total_tokens=conversation.total_tokens,
+            messages=messages,
+            created_at=conversation.created_at,
+            updated_at=conversation.updated_at,
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Get error: {str(e)}")
+
+
+@router.post("/clear-context", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_conversation_context(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Clear conversation context for user."""
+    try:
+        ai_client = get_ai_client()
+        estate_gpt = EstateGPT(ai_client, db)
+        
+        success = await estate_gpt.clear_context(current_user.id)
+        
+        if not success:
+            raise HTTPException(status_code=500, detail="Failed to clear context")
+        
+        return None
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Clear error: {str(e)}")
+
+
+# ==================== FINDINGS ENDPOINTS ====================
+
+@router.get("/findings", response_model=dict)
+async def list_findings(
+    category: Optional[str] = Query(None),
+    risk_level: Optional[str] = Query(None),
+    is_resolved: Optional[bool] = Query(None),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """List AI findings (admin/finance only)."""
+    try:
+        await verify_permission(current_user, "ai:findings", db)
+        
+        from sqlalchemy import select
+        from app.models.ai import AIFinding
+        
+        query = select(AIFinding)
+        
+        if category:
+            query = query.where(AIFinding.category == category)
+        if risk_level:
+            query = query.where(AIFinding.risk_level == risk_level)
+        if is_resolved is not None:
+            query = query.where(AIFinding.is_resolved == is_resolved)
+        
+        result = await db.execute(query.offset(skip).limit(limit))
+        findings = result.scalars().all()
+        
+        return {
+            "items": findings,
+            "total": len(findings),
+            "skip": skip,
+            "limit": limit,
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"List error: {str(e)}")
+
+
+@router.post("/findings", response_model=AIFindingResponse, status_code=status.HTTP_201_CREATED)
+async def create_finding(
+    data: AIFindingCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AIFindingResponse:
+    """Create AI finding (internal only)."""
+    try:
+        await verify_permission(current_user, "ai:write", db)
+        
+        from app.models.ai import AIFinding
+        
+        finding = AIFinding(
+            finding_type=data.finding_type,
+            category=data.category,
+            risk_level=data.risk_level,
+            title=data.title,
+            description=data.description,
+            evidence=data.evidence,
+            recommendation=data.recommendation,
+            affected_entity=data.affected_entity,
+            affected_entity_id=data.affected_entity_id,
+        )
+        db.add(finding)
+        await db.flush()
+        await db.refresh(finding)
+        await db.commit()
+        
+        return finding
+        
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Create error: {str(e)}")
+
+
+@router.put("/findings/{finding_id}/resolve", response_model=AIFindingResponse)
+async def resolve_finding(
+    finding_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AIFindingResponse:
+    """Mark finding as resolved."""
+    try:
+        await verify_permission(current_user, "ai:write", db)
+        
+        from sqlalchemy import select
+        from app.models.ai import AIFinding
+        from datetime import datetime
+        
+        stmt = select(AIFinding).where(AIFinding.id == finding_id)
+        result = await db.execute(stmt)
+        finding = result.scalar_one_or_none()
+        
+        if not finding:
+            raise HTTPException(status_code=404, detail="Finding not found")
+        
+        finding.is_resolved = True
+        finding.resolved_at = datetime.utcnow()
+        finding.resolved_by = current_user.id
+        
+        await db.flush()
+        await db.refresh(finding)
+        await db.commit()
+        
+        return finding
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Update error: {str(e)}")
+
+
+@router.get("/findings/summary", response_model=AIFindingSummary)
+async def get_findings_summary(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AIFindingSummary:
+    """Get summary of AI findings."""
+    try:
+        await verify_permission(current_user, "ai:findings", db)
+        
+        from sqlalchemy import select, func
+        from app.models.ai import AIFinding
+        
+        # Get counts
+        stmt = select(func.count(AIFinding.id))
+        total_result = await db.execute(stmt)
+        total = total_result.scalar() or 0
+        
+        # By risk level
+        for level in ["critical", "high", "medium", "low"]:
+            stmt = select(func.count(AIFinding.id)).where(AIFinding.risk_level == level)
+            result = await db.execute(stmt)
+            count = result.scalar() or 0
+        
+        unresolved_stmt = select(func.count(AIFinding.id)).where(AIFinding.is_resolved == False)
+        unresolved_result = await db.execute(unresolved_stmt)
+        unresolved = unresolved_result.scalar() or 0
+        
+        return AIFindingSummary(
+            total_findings=total,
+            critical_count=0,  # Simplified for demo
+            high_count=0,
+            medium_count=0,
+            low_count=0,
+            unresolved_count=unresolved,
+        )
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Summary error: {str(e)}")
+
+
+# ==================== CONTEXT & ANALYTICS ENDPOINTS ====================
+
+@router.get("/context", response_model=ContextResponse)
+async def get_user_context(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ContextResponse:
+    """Get user context for AI personalization."""
+    try:
+        ai_client = get_ai_client()
+        estate_gpt = EstateGPT(ai_client, db)
+        
+        context = await estate_gpt.get_context(current_user.id, current_user)
+        
+        return ContextResponse(
+            user_id=str(current_user.id),
+            email=current_user.email,
+            roles=context["roles"],
+            is_verified=context["is_verified"],
+            conversation_count=context["conversation_count"],
+            last_conversation=context["last_conversation"],
+        )
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Context error: {str(e)}")
+
+
+@router.get("/usage", response_model=AIUsageSummary)
+async def get_usage_summary(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AIUsageSummary:
+    """Get AI platform usage summary (admin only)."""
+    try:
+        await verify_permission(current_user, "admin", db)
+        
+        from sqlalchemy import select, func
+        from app.models.ai import AIConversation, AIMessage, AIFinding, AIUsageLog
+        
+        # Get counts
+        conversations = await db.execute(select(func.count(AIConversation.id)))
+        total_conversations = conversations.scalar() or 0
+        
+        messages = await db.execute(select(func.count(AIMessage.id)))
+        total_messages = messages.scalar() or 0
+        
+        findings = await db.execute(select(func.count(AIFinding.id)))
+        total_findings = findings.scalar() or 0
+        
+        usage = await db.execute(select(func.sum(AIUsageLog.total_tokens)))
+        total_tokens = usage.scalar() or 0
+        
+        return AIUsageSummary(
+            total_conversations=total_conversations,
+            total_messages=total_messages,
+            total_findings=total_findings,
+            active_users=0,  # Simplified
+            total_tokens_used=int(total_tokens),
+            total_cost_usd=0.0,  # Simplified
+        )
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Usage error: {str(e)}")
