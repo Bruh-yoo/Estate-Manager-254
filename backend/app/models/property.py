@@ -2,6 +2,7 @@
 Property models for plots and ownership.
 
 This module defines the property-related models:
+- Zone: Estate zone/area classification
 - Plot: Represents a property/plot in the estate
 - PlotOwner: Association table linking members to plots (ownership)
 - Tenant: Represents a tenant renting a property
@@ -11,13 +12,14 @@ The property system supports:
 - Tenant management
 - Property categorization (residential, commercial)
 - Property types (detached, semi-detached, apartment)
+- Zone-based plot organization
 """
 
 from datetime import datetime, date
-from typing import Optional, TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING, List
 from uuid import UUID
 
-from sqlalchemy import String, Numeric, JSON, Date, DateTime, Boolean, ForeignKey, func
+from sqlalchemy import String, Numeric, JSON, Date, DateTime, Boolean, ForeignKey, func, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -27,6 +29,7 @@ if TYPE_CHECKING:
     from app.models.member import Member
     from app.models.finance import Contribution, ServiceCharge
     from app.models.maintenance import MaintenanceRequest
+    from app.models.governance import Committee, Meeting
 
 
 class Plot(Base):
@@ -276,3 +279,44 @@ class Tenant(Base):
     def __repr__(self) -> str:
         """String representation for debugging."""
         return f"<Tenant {self.member_id}:{self.plot_id}>"
+
+
+class Zone(Base):
+    """
+    Zone model for estate area classification.
+    
+    Represents a zone/area within the estate. Based on Excel analysis,
+    estates typically have 7 zones for organization and reporting.
+    
+    Attributes:
+        id: Integer primary key
+        name: Zone name (e.g., "Zone 1")
+        code: Short zone code (e.g., "Z01")
+        description: Zone description
+        status: Active/inactive status
+        created_at: Record creation timestamp
+        plots: Plots in this zone
+    """
+    
+    __tablename__ = "zones"
+    
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    code: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(String(500))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), 
+        server_default=func.now()
+    )
+    
+    # Relationships
+    plots: Mapped[List["Plot"]] = relationship(
+        back_populates="zone", 
+        lazy="selectin"
+    )
+    
+    def __repr__(self) -> str:
+        """String representation for debugging."""
+        return f"<Zone {self.code}: {self.name}>"

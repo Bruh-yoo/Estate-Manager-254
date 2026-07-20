@@ -18,15 +18,17 @@ from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends, HTTPException
 from app.core.deps import get_current_user
-from ai.agents.data_quality_agent import data_quality_agent
-from ai.agents.collections_agent import collections_agent
-from ai.agents.finance_agent import finance_agent
-from ai.agents.audit_agent import audit_agent
-from ai.agents.compliance_agent import compliance_agent
-from ai.agents.risk_agent import risk_agent
-from ai.agents.forecast_agent import forecast_agent
-from ai.agents.knowledge_agent import knowledge_agent
-from ai.services.rag import rag_service
+from app.ai.agents import (
+    data_quality_agent,
+    collections_agent,
+    finance_agent,
+    audit_agent,
+    compliance_agent,
+    risk_agent,
+    forecast_agent,
+    knowledge_agent,
+)
+from app.ai.services import rag_service
 
 router = APIRouter()
 
@@ -127,7 +129,7 @@ async def analyze_members(
     """
     if not request.member_records:
         raise HTTPException(status_code=400, detail="Member records required")
-    
+
     try:
         analysis = await data_quality_agent.analyze_member_data(request.member_records)
         return {
@@ -148,7 +150,7 @@ async def analyze_properties(
     """
     if not request.property_records:
         raise HTTPException(status_code=400, detail="Property records required")
-    
+
     try:
         analysis = await data_quality_agent.analyze_property_data(request.property_records)
         return {
@@ -169,7 +171,7 @@ async def analyze_financial(
     """
     if not request.financial_records:
         raise HTTPException(status_code=400, detail="Financial records required")
-    
+
     try:
         analysis = await data_quality_agent.analyze_financial_data(request.financial_records)
         return {

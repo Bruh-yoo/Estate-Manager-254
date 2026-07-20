@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends, HTTPException
 from app.core.deps import get_current_user
-from quickbooks.oauth import qb_oauth
+from app.quickbooks import qb_oauth
 
 router = APIRouter()
 
@@ -40,13 +40,14 @@ async def get_auth_url(
 ) -> Any:
     """
     Generate QuickBooks OAuth authorization URL.
-    
+
     Returns URL to redirect user for QuickBooks authentication.
     """
     import secrets
+
     state = secrets.token_urlsafe(32)
     auth_url = qb_oauth.get_authorization_url(state)
-    
+
     return QuickBooksConnectResponse(auth_url=auth_url, state=state)
 
 
@@ -57,7 +58,7 @@ async def sync_quickbooks(
 ) -> Any:
     """
     Sync data from QuickBooks to Estate Manager.
-    
+
     Imports GL accounts, transactions, and mappings.
     """
     return {

@@ -185,3 +185,93 @@ class GovernanceDashboard(BaseModel):
     
     meeting_summary: GovernanceMeetingSummary
     resolution_summary: GovernanceResolutionSummary
+
+
+# ============================================================================
+# Meeting Attendee Schemas (for Phase 1 Meeting model)
+# ============================================================================
+
+class MeetingAttendeeBase(BaseModel):
+    """Base meeting attendee schema."""
+    meeting_id: int
+    member_id: Optional[str] = None
+    status: str = Field("invited", description="invited, attended, absent")
+
+
+class MeetingAttendeeCreate(MeetingAttendeeBase):
+    """Create meeting attendee request."""
+    pass
+
+
+class MeetingAttendeeUpdate(BaseModel):
+    """Update meeting attendee request."""
+    status: Optional[str] = None
+    attended_at: Optional[datetime] = None
+
+
+class MeetingAttendeeResponse(MeetingAttendeeBase):
+    """Meeting attendee response."""
+    id: int
+    attended_at: Optional[datetime] = None
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+# ============================================================================
+# Board Role Schemas
+# ============================================================================
+
+class BoardRoleBase(BaseModel):
+    """Base board role schema."""
+    member_id: str
+    role_name: str = Field(..., description="chairperson, treasurer, secretary, etc.")
+    start_date: datetime
+    end_date: Optional[datetime] = None
+    permissions: Optional[dict] = None
+
+
+class BoardRoleCreate(BoardRoleBase):
+    """Create board role request."""
+    pass
+
+
+class BoardRoleUpdate(BaseModel):
+    """Update board role request."""
+    end_date: Optional[datetime] = None
+    is_active: Optional[bool] = None
+
+
+class BoardRoleResponse(BoardRoleBase):
+    """Board role response."""
+    id: int
+    is_active: bool = True
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+# ============================================================================
+# Aliases for backward compatibility with endpoints
+# ============================================================================
+
+# Meeting aliases
+MeetingCreate = GovernanceMeetingCreate
+MeetingUpdate = GovernanceMeetingUpdate
+MeetingResponse = GovernanceMeetingResponse
+
+# Resolution aliases
+ResolutionCreate = GovernanceResolutionCreate
+ResolutionUpdate = GovernanceResolutionUpdate
+ResolutionResponse = GovernanceResolutionResponse
+
+# Vote aliases
+ResolutionVoteCreate = GovernanceVoteCreate
+ResolutionVoteResponse = GovernanceVoteResponse
+
+# Board Role aliases
+BoardRoleCreate = BoardRoleCreate
+BoardRoleUpdate = BoardRoleUpdate
+BoardRoleResponse = BoardRoleResponse
