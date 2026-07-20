@@ -10,18 +10,18 @@ from uuid import UUID
 from sqlalchemy import and_, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.models.maintenance import (
+from app.models.maintenance import (
     MaintenanceRequest,
     MaintenanceWorkOrder,
     MaintenanceAsset,
 )
-from backend.app.models.visitor import VisitorRegistration, VisitorLog
-from backend.app.models.communications import (
+from app.models.visitor import VisitorRegistration, VisitorLog
+from app.models.communications import (
     CommunicationsMessage,
     CommunicationsTemplate,
     CommunicationsDeliveryLog,
 )
-from backend.app.models.gate import GateAccess, GateAccessLog
+from app.models.gate import GateAccess, GateAccessLog
 
 
 class DomainServicesHub:

@@ -17,7 +17,7 @@ from decimal import Decimal
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Boolean, func, Index, Date, Numeric
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from backend.app.db.base import Base
+from app.db.base import Base
 
 
 class MaintenanceRequest(Base):
@@ -150,3 +150,32 @@ class MaintenanceAsset(Base):
 
     def __repr__(self) -> str:
         return f"<MaintenanceAsset {self.name}>"
+
+
+class Vendor(Base):
+    """Vendor for maintenance services."""
+
+    __tablename__ = "maintenance_vendors"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    contact_person: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    services: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    rating: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    def __repr__(self) -> str:
+        return f"<Vendor {self.name}>"
+
+
+# Aliases for backward compatibility with endpoints
+WorkOrder = MaintenanceWorkOrder
+Asset = MaintenanceAsset

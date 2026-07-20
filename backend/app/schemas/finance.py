@@ -5,6 +5,8 @@ Finance API schemas - Pydantic request/response models for GL accounting.
 from datetime import datetime, date
 from decimal import Decimal
 from typing import Optional, List
+from uuid import UUID
+
 from pydantic import BaseModel, Field
 
 
@@ -51,7 +53,7 @@ class GLAccountResponse(GLAccountBase):
 class TransactionBase(BaseModel):
     """Base transaction schema."""
     gl_account_id: int = Field(..., description="GL account ID")
-    date: date = Field(..., description="Transaction date")
+    transaction_date: date = Field(..., description="Transaction date")
     amount: Decimal = Field(..., gt=0, description="Transaction amount")
     transaction_type: str = Field(..., description="debit or credit")
     description: str = Field(..., min_length=1, max_length=500)
@@ -201,6 +203,112 @@ class FinancialSummary(BaseModel):
 
 
 # Error Responses
+
+# =========================================================================
+# Contribution Plan Schemas
+# =========================================================================
+
+class ContributionPlanBase(BaseModel):
+    """Base contribution plan schema."""
+    name: str = Field(..., max_length=255)
+    contribution_type: str = Field(..., description="monthly, first, second")
+    base_amount: Decimal = Field(..., gt=0)
+    description: Optional[str] = None
+
+
+class ContributionPlanCreate(ContributionPlanBase):
+    """Contribution plan creation schema."""
+    pass
+
+
+class ContributionPlanUpdate(BaseModel):
+    """Contribution plan update schema."""
+    name: Optional[str] = None
+    base_amount: Optional[Decimal] = None
+    description: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class ContributionPlanResponse(ContributionPlanBase):
+    """Contribution plan response schema."""
+    id: int
+    is_active: bool = True
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+# =========================================================================
+# Contribution Schemas
+# =========================================================================
+
+class ContributionBase(BaseModel):
+    """Base contribution schema."""
+    member_id: UUID
+    contribution_plan_id: int
+    amount: Decimal = Field(..., gt=0)
+    payment_method: str = Field(..., description="mpesa, bank, cash")
+    reference: Optional[str] = None
+
+
+class ContributionCreate(ContributionBase):
+    """Contribution creation schema."""
+    pass
+
+
+class ContributionUpdate(BaseModel):
+    """Contribution update schema."""
+    status: Optional[str] = None
+
+
+class ContributionResponse(ContributionBase):
+    """Contribution response schema."""
+    id: int
+    status: str = "pending"
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+# =========================================================================
+# Payment Schemas
+# =========================================================================
+
+class PaymentBase(BaseModel):
+    """Base payment schema."""
+    member_id: UUID
+    amount: Decimal = Field(..., gt=0)
+    payment_method: str = Field(..., description="mpesa, bank, cash")
+    reference: Optional[str] = None
+
+
+class PaymentCreate(PaymentBase):
+    """Payment creation schema."""
+    pass
+
+
+class PaymentUpdate(BaseModel):
+    """Payment update schema."""
+    status: Optional[str] = None
+
+
+class PaymentResponse(PaymentBase):
+    """Payment response schema."""
+    id: int
+    status: str = "pending"
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+# =========================================================================
+# Error Responses
+# =========================================================================
 
 class FinanceErrorResponse(BaseModel):
     """Error response for finance operations."""

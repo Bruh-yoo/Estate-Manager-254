@@ -7,15 +7,15 @@ from typing import List, Optional, Dict, Any
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from backend.app.ai.agents.advanced_agents import (
+from app.ai.agents.advanced_agents import (
     CollectionsAgent,
     ComplianceAgent,
     RiskAssessmentAgent,
     ForecastingAgent
 )
-from backend.app.core.security import verify_token, get_current_user
-from backend.app.db.session import AsyncSession, get_db
-from backend.app.models.user import User
+from app.core.security import verify_token, get_current_user
+from app.db.session import AsyncSession, get_db
+from app.models.user import User
 
 router = APIRouter(prefix="/api/v1/ai", tags=["AI Agents"])
 

@@ -12,8 +12,8 @@ import logging
 from sqlalchemy import Column, Integer, String, Float, DateTime, JSON, Boolean, ForeignKey, Numeric
 from sqlalchemy.orm import relationship
 
-from backend.app.db.base import Base
-from backend.app.core.config import settings
+from app.db.base import Base
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 

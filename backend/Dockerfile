@@ -15,9 +15,10 @@ RUN pip install --no-cache-dir poetry
 # Copy dependency files
 COPY pyproject.toml ./
 COPY poetry.lock* ./
+COPY requirements.txt ./
 
 # Install dependencies
-RUN poetry export -f requirements.txt --output requirements.txt --without-hashes
+# Note: Using requirements.txt for compatibility with newer Poetry versions
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Production stage

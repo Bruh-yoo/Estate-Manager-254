@@ -141,6 +141,136 @@ class SecurityIncidentSummary(BaseModel):
     trend_last_30_days: int
 
 
+# Camera Schemas
+
+class CameraBase(BaseModel):
+    """Base camera schema."""
+    name: str = Field(..., max_length=255)
+    location: str = Field(..., max_length=255)
+    camera_type: str = Field(..., description="cctv, ip, analog")
+    status: str = Field("active", description="active, inactive, maintenance")
+    stream_url: Optional[str] = None
+
+
+class CameraCreate(CameraBase):
+    """Create camera request."""
+    pass
+
+
+class CameraUpdate(BaseModel):
+    """Update camera request."""
+    name: Optional[str] = None
+    location: Optional[str] = None
+    status: Optional[str] = None
+    stream_url: Optional[str] = None
+
+
+class CameraResponse(CameraBase):
+    """Camera response."""
+    id: int
+    is_active: bool = True
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+# Gate Entry Schemas
+
+class GateEntryBase(BaseModel):
+    """Base gate entry schema."""
+    member_id: Optional[int] = None
+    visitor_id: Optional[int] = None
+    vehicle_plate: Optional[str] = None
+    purpose: Optional[str] = None
+
+
+class GateEntryCreate(GateEntryBase):
+    """Create gate entry request."""
+    pass
+
+
+class GateEntryResponse(GateEntryBase):
+    """Gate entry response."""
+    id: int
+    entry_time: datetime
+    exit_time: Optional[datetime] = None
+    status: str = "entered"
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class GateCheckout(BaseModel):
+    """Gate checkout request."""
+    exit_time: datetime
+
+
+# Patrol Log Schemas
+
+class PatrolLogBase(BaseModel):
+    """Base patrol log schema."""
+    area: str = Field(..., max_length=255)
+    patrol_type: str = Field(..., description="regular, special, emergency")
+    notes: Optional[str] = None
+
+
+class PatrolLogCreate(PatrolLogBase):
+    """Create patrol log request."""
+    pass
+
+
+class PatrolLogUpdate(BaseModel):
+    """Update patrol log request."""
+    notes: Optional[str] = None
+    is_complete: Optional[bool] = None
+
+
+class PatrolLogResponse(PatrolLogBase):
+    """Patrol log response."""
+    id: int
+    patrol_time: datetime
+    is_complete: bool = False
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+# Visitor Log Schemas
+
+class VisitorLogBase(BaseModel):
+    """Base visitor log schema."""
+    visitor_registration_id: int
+    check_in_at: Optional[datetime] = None
+    check_out_at: Optional[datetime] = None
+    notes: Optional[str] = None
+
+
+class VisitorLogCreate(VisitorLogBase):
+    """Create visitor log request."""
+    pass
+
+
+class VisitorLogUpdate(BaseModel):
+    """Update visitor log request."""
+    check_out_at: Optional[datetime] = None
+    notes: Optional[str] = None
+
+
+class VisitorLogResponse(VisitorLogBase):
+    """Visitor log response."""
+    id: int
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+# Report Schemas
+
 class SecurityDashboard(BaseModel):
     """Security dashboard data."""
     total_incidents: int
