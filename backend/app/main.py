@@ -29,6 +29,7 @@ from app.api.v1.api import api_router
 from app.db.session import engine
 from app.db.base import Base
 from fastapi import FastAPI
+import structlog
 
 
 # =========================================================================
@@ -54,6 +55,36 @@ app = FastAPI(
     docs_url=f"{settings.API_V1_STR}/docs",
     redoc_url=f"{settings.API_V1_STR}/redoc",
 )
+
+
+# =========================================================================
+# Startup Validation
+# =========================================================================
+
+@app.on_event("startup")
+async def startup_event():
+    """Validate configuration on startup."""
+    logger = structlog.get_logger()
+    
+    # Check critical environment variables
+    if not settings.JWT_SECRET_KEY:
+        logger.error("startup_error", message="JWT_SECRET_KEY not set")
+        raise RuntimeError("JWT_SECRET_KEY environment variable is required")
+    
+    if not settings.SECRET_KEY:
+        logger.error("startup_error", message="SECRET_KEY not set")
+        raise RuntimeError("SECRET_KEY environment variable is required")
+    
+    if settings.ENVIRONMENT == "production":
+        if settings.DEBUG:
+            logger.error("startup_error", message="DEBUG=True in production")
+            raise RuntimeError("DEBUG must be False in production")
+        
+        if not settings.SENTRY_DSN:
+            logger.warning("startup_warning", message="SENTRY_DSN not set in production")
+    
+    logger.info("startup_complete", environment=settings.ENVIRONMENT)
+
 
 # Setup security middleware (adds security headers to all responses)
 setup_security(app)

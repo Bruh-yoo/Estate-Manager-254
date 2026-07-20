@@ -93,7 +93,10 @@ function buildUserFromJWT(accessToken: string, refreshToken: string): AuthUser |
       permissions: permissions.length > 0 ? permissions : flattenPermissions(role),
       avatarInitials: `${firstName[0] ?? 'U'}${lastName[0] ?? ''}`.toUpperCase(),
     };
-  } catch {
+  } catch (error) {
+    // ✅ NEW: Log the error instead of silently failing
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`[authStore] Failed to decode JWT: ${message}`);
     return null;
   }
 }
@@ -103,16 +106,19 @@ function buildUserFromJWT(accessToken: string, refreshToken: string): AuthUser |
 /**
  * Mock credentials for demo mode.
  * Used as fallback when the real backend is unreachable.
- * MOCK: Remove this when the backend is live.
+ * ⚠️ ONLY enabled in development — removed in production builds.
  */
-const MOCK_DEMO_USERS: Record<string, { password: string; role: SilverBirchRole; first_name: string; last_name: string }> = {
-  'admin@silverbirch.co.ke':    { password: 'Admin@2026',    role: 'admin',      first_name: 'Admin',    last_name: 'User' },
-  'finance@silverbirch.co.ke':  { password: 'Finance@2026',  role: 'finance',    first_name: 'Finance',  last_name: 'Officer' },
-  'board@silverbirch.co.ke':    { password: 'Board@2026',    role: 'board',      first_name: 'Board',    last_name: 'Member' },
-  'security@silverbirch.co.ke': { password: 'Security@2026', role: 'security',   first_name: 'Security', last_name: 'Guard' },
-  'member@silverbirch.co.ke':   { password: 'Member@2026',   role: 'member',     first_name: 'John',     last_name: 'Kamau' },
-  'superadmin@silverbirch.co.ke': { password: 'Super@2026',  role: 'superadmin', first_name: 'Super',    last_name: 'Admin' },
-};
+const MOCK_DEMO_USERS: Record<string, { password: string; role: SilverBirchRole; first_name: string; last_name: string }> = 
+  process.env.NODE_ENV !== 'production'
+    ? {
+        'admin@silverbirch.co.ke':    { password: 'Admin@2026',    role: 'admin',      first_name: 'Admin',    last_name: 'User' },
+        'finance@silverbirch.co.ke':  { password: 'Finance@2026',  role: 'finance',    first_name: 'Finance',  last_name: 'Officer' },
+        'board@silverbirch.co.ke':    { password: 'Board@2026',    role: 'board',      first_name: 'Board',    last_name: 'Member' },
+        'security@silverbirch.co.ke': { password: 'Security@2026', role: 'security',   first_name: 'Security', last_name: 'Guard' },
+        'member@silverbirch.co.ke':   { password: 'Member@2026',   role: 'member',     first_name: 'John',     last_name: 'Kamau' },
+        'superadmin@silverbirch.co.ke': { password: 'Super@2026',  role: 'superadmin', first_name: 'Super',    last_name: 'Admin' },
+      }
+    : {};
 
 /**
  * Build a mock AuthUser for demo mode (no real JWT).
@@ -151,6 +157,11 @@ export const useAuthStore = create<AuthState>()(
           const { access_token, refresh_token } = tokens;
           const user = buildUserFromJWT(access_token, refresh_token);
 
+          // ✅ NEW: Set cookie so middleware recognizes the session
+          if (typeof window !== 'undefined') {
+            document.cookie = `auth_token=${access_token}; path=/; SameSite=Strict`;
+          }
+
           set({
             user,
             accessToken: access_token,
@@ -164,6 +175,12 @@ export const useAuthStore = create<AuthState>()(
           if (mockUser && mockUser.password === password) {
             const user = buildMockUser(email, mockUser.role, mockUser.first_name, mockUser.last_name);
             const mockToken = `mock-token-${mockUser.role}`;
+            
+            // ✅ Set cookie for mock token too
+            if (typeof window !== 'undefined') {
+              document.cookie = `auth_token=${mockToken}; path=/; SameSite=Strict`;
+            }
+
             set({
               user,
               accessToken: mockToken,
@@ -171,10 +188,6 @@ export const useAuthStore = create<AuthState>()(
               isAuthenticated: true,
               isLoading: false,
             });
-            // Set a cookie so middleware recognises the session
-            if (typeof window !== 'undefined') {
-              document.cookie = `auth_token=${mockToken}; path=/; SameSite=Strict`;
-            }
             return;
           }
           set({ isLoading: false });
@@ -183,13 +196,19 @@ export const useAuthStore = create<AuthState>()(
       },
 
       /**
-       * Logout — calls POST /auth/logout, clears all state.
+       * Logout — calls POST /auth/logout, clears all state and cookie.
        */
       logout: async () => {
         try {
           await authApi.logout();
         } finally {
           tokenStorage.clearTokens();
+          
+          // ✅ NEW: Clear the auth_token cookie
+          if (typeof window !== 'undefined') {
+            document.cookie = 'auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+          }
+
           set({
             user: null,
             accessToken: null,

@@ -12,12 +12,16 @@ The cache service is designed as a singleton to maintain
 a single Redis connection pool throughout the application.
 """
 
+import asyncio
 import json
+import structlog
 from typing import Any, Optional
 
 import redis.asyncio as redis
 
 from app.core.config import settings
+
+logger = structlog.get_logger()
 
 
 class CacheService:
@@ -42,6 +46,10 @@ class CacheService:
     
     # Redis client connection
     _redis: Optional[redis.Redis] = None
+    
+    # Retry configuration
+    MAX_RETRIES = 3
+    RETRY_DELAY = 0.1  # seconds
 
     def __init__(self):
         """
@@ -70,7 +78,7 @@ class CacheService:
 
     async def get_cached(self, key: str) -> Optional[Any]:
         """
-        Get a value from cache.
+        Get a value from cache with retry and logging.
         
         Retrieves a value from Redis and deserializes it from JSON.
         Returns None if the key doesn't exist or Redis is unavailable.
@@ -82,16 +90,28 @@ class CacheService:
             The cached value (deserialized from JSON) or None
         """
         if not self._redis:
+            logger.warning("redis_unavailable", operation="get", key=key)
             return None
         
-        cached = await self._redis.get(key)
-        if cached:
-            return json.loads(cached)
-        return None
+        for attempt in range(self.MAX_RETRIES):
+            try:
+                cached = await self._redis.get(key)
+                if cached:
+                    return json.loads(cached)
+                return None
+            except asyncio.TimeoutError:
+                if attempt < self.MAX_RETRIES - 1:
+                    await asyncio.sleep(self.RETRY_DELAY)
+                else:
+                    logger.error("cache_get_timeout", key=key)
+                    return None
+            except Exception as e:
+                logger.error("cache_get_error", key=key, error=str(e))
+                return None
 
     async def set_cached(self, key: str, value: Any, ttl: int = 3600) -> bool:
         """
-        Set a value in cache.
+        Set a value in cache with retry and logging.
         
         Serializes the value to JSON and stores it in Redis
         with the specified time-to-live (TTL).
@@ -105,10 +125,25 @@ class CacheService:
             True if successful, False if Redis is unavailable
         """
         if not self._redis:
+            logger.warning("redis_unavailable", operation="set", key=key)
             return False
         
-        await self._redis.setex(key, ttl, json.dumps(value, default=str))
-        return True
+        for attempt in range(self.MAX_RETRIES):
+            try:
+                await self._redis.setex(key, ttl, json.dumps(value, default=str))
+                logger.debug("cache_set_success", key=key, ttl=ttl)
+                return True
+            except asyncio.TimeoutError:
+                if attempt < self.MAX_RETRIES - 1:
+                    await asyncio.sleep(self.RETRY_DELAY)
+                else:
+                    logger.error("cache_set_timeout", key=key)
+                    return False
+            except Exception as e:
+                logger.error("cache_set_error", key=key, error=str(e))
+                return False
+        
+        return False
 
     async def delete(self, key: str) -> bool:
         """
@@ -125,8 +160,12 @@ class CacheService:
         if not self._redis:
             return False
         
-        result = await self._redis.delete(key)
-        return result > 0
+        try:
+            result = await self._redis.delete(key)
+            return result > 0
+        except Exception as e:
+            logger.error("cache_delete_error", key=key, error=str(e))
+            return False
 
     async def clear_pattern(self, pattern: str) -> int:
         """
@@ -144,10 +183,14 @@ class CacheService:
         if not self._redis:
             return 0
         
-        keys = await self._redis.keys(pattern)
-        if keys:
-            return await self._redis.unlink(*keys)
-        return 0
+        try:
+            keys = await self._redis.keys(pattern)
+            if keys:
+                return await self._redis.unlink(*keys)
+            return 0
+        except Exception as e:
+            logger.error("cache_clear_pattern_error", pattern=pattern, error=str(e))
+            return 0
 
     async def close(self) -> None:
         """

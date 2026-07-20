@@ -14,6 +14,7 @@ The UserService handles:
 
 from typing import Optional, List
 from uuid import UUID
+import structlog
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +23,8 @@ from sqlalchemy.orm import selectinload
 from app.models.user import User, Role, UserRole
 from app.schemas.auth import RegisterRequest
 from app.core.security import get_password_hash
+
+logger = structlog.get_logger()
 
 
 class UserService:
@@ -108,22 +111,36 @@ class UserService:
         Returns:
             List of unique permission strings
         """
-        result = await self.db.execute(
-            select(User)
-            .where(User.id == user_id)
-            .options(selectinload(User.roles).selectinload(UserRole.role))
-        )
-        user = result.scalar_one_or_none()
-        
-        if not user:
+        try:
+            result = await self.db.execute(
+                select(User)
+                .where(User.id == user_id)
+                .options(selectinload(User.roles).selectinload(UserRole.role))
+            )
+            user = result.scalar_one_or_none()
+            
+            if not user:
+                return []
+            
+            permissions = set()
+            for user_role in user.roles:
+                if not user_role.role:
+                    continue
+                
+                # Validate permissions is a dict
+                if isinstance(user_role.role.permissions, dict):
+                    permissions.update(user_role.role.permissions.keys())
+                else:
+                    logger.warning(
+                        "invalid_role_permissions",
+                        user_id=str(user_id),
+                        role_id=user_role.role_id,
+                    )
+            
+            return list(permissions)
+        except Exception as e:
+            logger.error("permission_fetch_error", user_id=str(user_id), error=str(e))
             return []
-        
-        permissions = []
-        for user_role in user.roles:
-            if user_role.role and user_role.role.permissions:
-                permissions.extend(user_role.role.permissions.keys())
-        
-        return list(set(permissions))
 
     async def create(self, user_data: RegisterRequest) -> User:
         """

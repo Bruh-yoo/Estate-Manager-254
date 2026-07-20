@@ -29,7 +29,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('[ErrorBoundary] Caught error:', error, info);
+    // ✅ IMPROVED: Log both error and component stack
+    console.error('[ErrorBoundary] Caught error:', {
+      message: error.message,
+      stack: error.stack,
+      componentStack: info.componentStack,
+    });
+    
+    // Call optional error reporter (Sentry, LogRocket, etc.)
     this.props.onError?.(error, info);
   }
 

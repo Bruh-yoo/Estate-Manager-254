@@ -46,4 +46,5 @@ EXPOSE 4028
 
 ENV PORT=4028
 
-CMD ["npm", "start"]
+# ✅ FIXED: Use next start for production (not dev mode)
+CMD ["node_modules/.bin/next", "start", "-p", "4028"]

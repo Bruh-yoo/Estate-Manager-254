@@ -10,13 +10,43 @@ The async engine is configured with:
 - Connection pooling for performance
 - Pre-ping to verify connections are alive
 - Automatic connection management
+- Connection pool monitoring for leak detection
 """
 
-from sqlalchemy import MetaData
+from sqlalchemy import MetaData, event
 from sqlalchemy.ext.asyncio import AsyncAttrs, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.pool import Pool
 
 from app.core.config import settings
+import structlog
+
+logger = structlog.get_logger()
+
+
+# =========================================================================
+# Connection Pool Monitoring
+# =========================================================================
+
+@event.listens_for(Pool, "connect")
+def receive_connect(dbapi_conn, connection_record):
+    """Log when a new connection is established."""
+    logger.info("db_connection_opened")
+
+@event.listens_for(Pool, "checkin")
+def receive_checkin(dbapi_conn, connection_record):
+    """Log when a connection is returned to the pool."""
+    logger.debug("db_connection_returned")
+
+@event.listens_for(Pool, "checkout")
+def receive_checkout(dbapi_conn, connection_record, connection_proxy):
+    """Log when a connection is taken from the pool."""
+    logger.debug("db_connection_acquired")
+
+@event.listens_for(Pool, "detach")
+def receive_detach(dbapi_conn, connection_record):
+    """Log when a connection is detached (closed)."""
+    logger.warning("db_connection_detached")
 
 
 # =========================================================================

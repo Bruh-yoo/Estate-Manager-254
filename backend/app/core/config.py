@@ -10,10 +10,9 @@ development. In production, all sensitive values should be provided via
 environment variables.
 """
 
-import secrets
 from typing import Any, Dict, List, Optional, Union
 
-from pydantic import PostgresDsn, RedisDsn, field_validator
+from pydantic import PostgresDsn, RedisDsn, field_validator, ValidationInfo
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -149,21 +148,27 @@ class Settings(BaseSettings):
     # Security Configuration
     # =========================================================================
     
-    SECRET_KEY: str = secrets.token_urlsafe(32)
-    """
-    Application secret key for general cryptographic operations.
+    SECRET_KEY: str = ""
+    """Application secret key for general cryptographic operations."""
     
-    Used for signing session cookies and other security-sensitive operations.
-    In production, this should be set via environment variable.
-    """
-    
-    JWT_SECRET_KEY: str = secrets.token_urlsafe(32)
-    """
-    Secret key for JWT token signing.
-    
-    This key is used to sign and verify JWT access and refresh tokens.
-    In production, this MUST be set via environment variable.
-    """
+    JWT_SECRET_KEY: str = ""
+    """Secret key for JWT token signing."""
+
+    @field_validator("SECRET_KEY", check_fields=False)
+    @classmethod
+    def validate_secret_key(cls, v: str, info: ValidationInfo) -> str:
+        """Ensure SECRET_KEY is set in environment."""
+        if not v:
+            raise ValueError("SECRET_KEY must be set in environment variables")
+        return v
+
+    @field_validator("JWT_SECRET_KEY", check_fields=False)
+    @classmethod
+    def validate_jwt_secret_key(cls, v: str, info: ValidationInfo) -> str:
+        """Ensure JWT_SECRET_KEY is set in environment."""
+        if not v:
+            raise ValueError("JWT_SECRET_KEY must be set in environment variables")
+        return v
     
     JWT_ALGORITHM: str = "HS256"
     """Algorithm used for JWT signing. HS256 is HMAC with SHA-256."""

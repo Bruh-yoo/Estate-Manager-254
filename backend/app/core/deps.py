@@ -31,10 +31,11 @@ async def get_current_user(
     
     This dependency:
     1. Extracts the JWT token from the Authorization header
-    2. Decodes and validates the token signature
-    3. Extracts the user ID from the token payload
-    4. Loads the user from the database
-    5. Verifies the user account is active
+    2. Checks if token is blacklisted (logged out)
+    3. Decodes and validates the token signature
+    4. Extracts the user ID from the token payload
+    5. Loads the user from the database
+    6. Verifies the user account is active
     
     If any step fails, a 401 Unauthorized error is raised.
     
@@ -53,6 +54,14 @@ async def get_current_user(
     Raises:
         HTTPException: 401 if token is invalid, expired, or user not found
     """
+    # ✅ NEW: Check if token is blacklisted
+    from app.services.token_blacklist import blacklist_service
+    if await blacklist_service.is_blacklisted(token):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked",
+        )
+    
     # Decode and validate the JWT token
     payload = decode_token(token)
     

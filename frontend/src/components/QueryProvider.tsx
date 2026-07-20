@@ -15,8 +15,8 @@ const queryClient = new QueryClient({
       staleTime: 30_000,
       // Retry failed requests once before showing error
       retry: 1,
-      // Don't refetch on window focus in development
-      refetchOnWindowFocus: process.env.NODE_ENV === 'production',
+      // ✅ FIXED: Refetch only on window focus in development
+      refetchOnWindowFocus: process.env.NODE_ENV === 'development',
     },
   },
 });

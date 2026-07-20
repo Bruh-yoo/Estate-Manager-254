@@ -13,11 +13,13 @@ This module provides the AI API endpoints:
 - Document processing
 """
 
+import structlog
 from typing import Any, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from fastapi import APIRouter, Depends, HTTPException
 from app.core.deps import get_current_user
+from app.core.circuit_breaker import with_circuit_breaker
 from app.ai.agents import (
     data_quality_agent,
     collections_agent,
@@ -31,14 +33,28 @@ from app.ai.agents import (
 from app.ai.services import rag_service
 
 router = APIRouter()
+logger = structlog.get_logger()
 
 
 # Request/Response schemas
 class AIQueryRequest(BaseModel):
-    """AI query request."""
+    """AI query request with validation."""
 
-    query: str
-    context: Optional[dict] = None
+    query: str = Field(
+        ...,
+        min_length=3,
+        max_length=1000,
+        description="Query must be 3-1000 characters"
+    )
+    context: Optional[dict] = Field(None, description="Optional context")
+
+    @field_validator("query")
+    @classmethod
+    def validate_query(cls, v: str) -> str:
+        """Ensure query is not just whitespace."""
+        if not v.strip():
+            raise ValueError("Query cannot be empty or whitespace")
+        return v.strip()
 
 
 class AIQueryResponse(BaseModel):
@@ -50,11 +66,21 @@ class AIQueryResponse(BaseModel):
 
 
 class DataQualityRequest(BaseModel):
-    """Data quality analysis request."""
+    """Data quality analysis request with validation."""
 
-    member_records: Optional[list[dict]] = None
-    property_records: Optional[list[dict]] = None
-    financial_records: Optional[list[dict]] = None
+    member_records: Optional[list[dict]] = Field(None, max_length=1000)
+    property_records: Optional[list[dict]] = Field(None, max_length=1000)
+    financial_records: Optional[list[dict]] = Field(None, max_length=1000)
+
+    @field_validator("member_records", "property_records", "financial_records")
+    @classmethod
+    def validate_records(cls, v: Optional[list]) -> Optional[list]:
+        """Ensure records list is not too large."""
+        if v is None:
+            return v
+        if len(v) > 1000:
+            raise ValueError("Maximum 1000 records allowed")
+        return v
 
 
 class CollectionsRequest(BaseModel):
@@ -83,6 +109,7 @@ class ForecastRequest(BaseModel):
 # ============================================================================
 
 @router.post("/chat", response_model=AIQueryResponse)
+@with_circuit_breaker("openai", fail_max=5, reset_timeout=60)
 async def chat_with_assistant(
     query_data: AIQueryRequest,
     _: Any = Depends(get_current_user),
@@ -105,12 +132,18 @@ async def chat_with_assistant(
             context=query_data.context.get("text") if query_data.context else None,
         )
         return AIQueryResponse(
-            response=response,
-            confidence=0.95,
-            sources=["knowledge_base", "property_data"],
+            response=response.get("response", ""),
+            confidence=response.get("confidence", 0.95),
+            sources=response.get("sources", []),
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"AI processing error: {str(e)}")
+        logger.error("ai_chat_error", error=str(e))
+        # Return fallback response instead of error
+        return AIQueryResponse(
+            response="The AI assistant is temporarily unavailable. Please try again later.",
+            confidence=0.0,
+            sources=[],
+        )
 
 
 # ============================================================================

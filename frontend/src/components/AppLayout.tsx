@@ -45,7 +45,10 @@ export default function AppLayout({ children, activeRoute }: AppLayoutProps) {
         <main className="flex-1 overflow-y-auto scrollbar-thin">
           <div className="max-w-screen-2xl mx-auto px-4 lg:px-6 xl:px-8 2xl:px-10 py-6">
             <AnimatePresence mode="wait">
-              {children}
+              {/* ✅ Wrap children with a keyed div for animations to work */}
+              <div key={typeof window !== 'undefined' ? window.location.pathname : 'static'}>
+                {children}
+              </div>
             </AnimatePresence>
           </div>
         </main>

@@ -26,6 +26,7 @@ from app.api.v1.endpoints import (
     excel,
     quickbooks,
     advanced_ai,
+    password_reset,
 )
 from fastapi import APIRouter
 
@@ -36,6 +37,7 @@ api_router = APIRouter()
 # Include all endpoint routers
 # Each router is mounted at its respective prefix
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
+api_router.include_router(password_reset.router, prefix="/auth", tags=["auth"])
 api_router.include_router(members.router, prefix="/members", tags=["members"])
 api_router.include_router(properties.router, prefix="/properties", tags=["properties"])
 api_router.include_router(contributions.router, prefix="/contributions", tags=["contributions"])

@@ -6,10 +6,13 @@ to prevent cascade failures and improve system resilience.
 """
 
 import asyncio
+import structlog
 from enum import Enum
 from typing import Any, Callable
 
 import pybreaker
+
+logger = structlog.get_logger()
 
 
 class CircuitState(str, Enum):
@@ -59,6 +62,7 @@ class CircuitBreakerService:
             self._breakers[name] = pybreaker.CircuitBreaker(
                 fail_max=fail_max,
                 reset_timeout=reset_timeout,
+                listeners=[self._on_state_change],
             )
         return self._breakers[name]
     
@@ -80,6 +84,10 @@ class CircuitBreakerService:
             return CircuitState.OPEN.value
         else:
             return CircuitState.HALF_OPEN.value
+    
+    def _on_state_change(self, cb, *args, **kwargs):
+        """Log state changes."""
+        logger.info("circuit_breaker_state_change", name=cb.name, state=cb.current_state)
 
 
 # Global circuit breaker service instance
@@ -92,7 +100,7 @@ def with_circuit_breaker(
     reset_timeout: float = 60,
 ):
     """
-    Decorator for wrapping functions with circuit breaker protection.
+    Decorator for circuit breaker with proper async support.
     
     Args:
         breaker_name: Name for the circuit breaker
@@ -105,15 +113,22 @@ def with_circuit_breaker(
     def decorator(func: Callable) -> Callable:
         breaker = circuit_service.get_breaker(breaker_name, fail_max, reset_timeout)
         
-        async def async_wrapper(*args, **kwargs) -> Any:
-            return await breaker.call(func, *args, **kwargs)
-        
-        def sync_wrapper(*args, **kwargs) -> Any:
-            return breaker.call(func, *args, **kwargs)
-        
         if asyncio.iscoroutinefunction(func):
+            async def async_wrapper(*args, **kwargs) -> Any:
+                try:
+                    return await func(*args, **kwargs)
+                except Exception as e:
+                    breaker.fail()
+                    raise
             return async_wrapper
-        return sync_wrapper
+        else:
+            def sync_wrapper(*args, **kwargs) -> Any:
+                try:
+                    return func(*args, **kwargs)
+                except Exception as e:
+                    breaker.fail()
+                    raise
+            return sync_wrapper
     
     return decorator
 

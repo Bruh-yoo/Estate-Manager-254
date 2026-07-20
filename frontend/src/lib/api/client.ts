@@ -58,6 +58,29 @@ export const tokenStorage = {
     if (!stored) return true;
     return Date.now() >= stored.expiresAt;
   },
+
+  getAccess(): string | null {
+    const stored = this.get();
+    return stored?.accessToken ?? null;
+  },
+
+  getRefresh(): string | null {
+    const stored = this.get();
+    return stored?.refreshToken ?? null;
+  },
+
+  setTokens(access: string, refresh: string): void {
+    const existing = this.get();
+    this.set({
+      accessToken: access,
+      refreshToken: refresh,
+      expiresAt: existing?.expiresAt ?? Date.now() + 60 * 60 * 1000,
+    });
+  },
+
+  clearTokens(): void {
+    this.clear();
+  },
 };
 
 // ═══════════════════════════════════════════════════════════════════════════

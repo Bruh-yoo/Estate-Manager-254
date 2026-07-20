@@ -11,6 +11,7 @@ or perform actions before/after request handling.
 """
 
 import time
+import uuid
 
 import structlog
 from fastapi import HTTPException, status
@@ -21,6 +22,20 @@ from slowapi.util import get_remote_address
 from starlette.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
+
+# =========================================================================
+# Request ID Context
+# =========================================================================
+
+request_id_var: structlog.contextvars.BoundContextVar = structlog.contextvars.bound_contextvars(
+    "request_id", default=None
+)
+
+# =========================================================================
+# Request Size Limits
+# =========================================================================
+
+MAX_REQUEST_SIZE = 10 * 1024 * 1024  # 10MB
 
 
 def setup_middleware(app):
@@ -104,6 +119,48 @@ def setup_middleware(app):
     logger = structlog.get_logger()
 
     @app.middleware("http")
+    async def add_request_id_header(request, call_next):
+        """
+        Add request ID for distributed tracing.
+        
+        This middleware adds a unique request ID to each request.
+        The ID is taken from the X-Request-ID header if present,
+        otherwise a new UUID is generated.
+        """
+        request_id = request.headers.get("x-request-id", str(uuid.uuid4()))
+        request.state.request_id = request_id
+        
+        response = await call_next(request)
+        response.headers["x-request-id"] = request_id
+        
+        return response
+
+    # =========================================================================
+    # Request Size Limit Middleware
+    # =========================================================================
+    
+    @app.middleware("http")
+    async def check_request_size(request, call_next):
+        """
+        Prevent oversized requests (DoS protection).
+        
+        This middleware checks the Content-Length header for POST, PUT, and PATCH
+        requests and rejects requests that exceed the maximum allowed size.
+        """
+        if request.method in ["POST", "PUT", "PATCH"]:
+            content_length = request.headers.get("content-length")
+            if content_length and int(content_length) > MAX_REQUEST_SIZE:
+                return JSONResponse(
+                    status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
+                    content={
+                        "success": False,
+                        "message": "Request body too large",
+                    }
+                )
+        
+        return await call_next(request)
+
+    @app.middleware("http")
     async def log_requests(request, call_next):
         """
         Log all HTTP requests.
@@ -120,7 +177,7 @@ def setup_middleware(app):
         Args:
             request: The incoming HTTP request
             call_next: Function to call the next middleware/handler
-            
+
         Returns:
             The HTTP response
         """

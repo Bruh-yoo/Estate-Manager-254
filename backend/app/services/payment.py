@@ -6,6 +6,7 @@ This module provides the service layer for Payment operations.
 
 from typing import Optional
 from uuid import UUID
+import structlog
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +16,8 @@ from app.repositories.finance import PaymentRepository
 from app.schemas.finance import PaymentCreate, PaymentUpdate
 from app.services.payment_factory import PaymentFactory
 from app.services.penalties import DailyPenalty, MonthlyPenalty
+
+logger = structlog.get_logger()
 
 
 class PaymentService:
@@ -47,20 +50,36 @@ class PaymentService:
     
     async def create(self, payment_data: PaymentCreate) -> Payment:
         """
-        Create a new payment.
+        Create a new payment with idempotency check.
         
         Business logic:
         - Validates member exists
         - Validates contribution exists if provided
+        - Checks for duplicate payments by reference
         - Processes payment through appropriate processor
         - Updates contribution status
         """
+        # Check for duplicate based on reference (idempotency)
+        if payment_data.reference:
+            existing = await self.repository.get_by_reference(payment_data.reference)
+            if existing:
+                logger.info("duplicate_payment_prevented", reference=payment_data.reference)
+                return existing  # Return existing instead of creating duplicate
+        
         # Create payment
         payment = await self.repository.create(payment_data)
         
-        # Process payment through factory
-        processor = PaymentFactory.create(payment_data.payment_method)
-        await processor.process(payment)
+        try:
+            # Process payment through factory
+            processor = PaymentFactory.create(payment_data.payment_method)
+            await processor.process(payment)
+        except Exception as e:
+            logger.error("payment_processing_error", payment_id=payment.id, error=str(e))
+            # Don't delete payment - it's already in database
+            # Mark as failed instead
+            payment.status = "failed"
+            await self.repository.update(payment.id, payment)
+            raise
         
         return payment
     

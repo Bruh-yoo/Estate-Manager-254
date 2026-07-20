@@ -13,21 +13,24 @@ All endpoints return responses in the standardized envelope format.
 from datetime import timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import EmailStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+import time
 
 from app.core.security import (
     create_access_token,
     create_refresh_token,
     verify_password,
     get_password_hash,
+    decode_token,
     oauth2_scheme,
 )
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.user import User
+from app.services.token_blacklist import blacklist_service
 
 TOKEN_TYPE_BEARER = "bearer"  # nosec: false positive, this is token metadata
 from app.schemas.auth import (
@@ -39,14 +42,22 @@ from app.schemas.auth import (
     RegisterResponse,
 )
 
+# ✅ NEW: Rate limiter for auth endpoints
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+
+limiter = Limiter(key_func=get_remote_address)
+
 # Create router for authentication endpoints
 router = APIRouter()
 
 
 @router.post("/login", response_model=LoginResponse)
+@limiter.limit("5/minute")
 async def login(
     login_data: LoginRequest,
     db: AsyncSession = Depends(get_db),
+    response: Response,  # ✅ NEW: Add Response to set cookies
 ) -> Any:
     """
     Authenticate user and return tokens.
@@ -110,6 +121,26 @@ async def login(
     )
     refresh_token = create_refresh_token(subject=str(user.id))
     
+    # ✅ NEW: Set secure HttpOnly cookies
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        secure=settings.COOKIE_SECURE if hasattr(settings, 'COOKIE_SECURE') else True,
+        httponly=settings.COOKIE_HTTPONLY if hasattr(settings, 'COOKIE_HTTPONLY') else True,
+        samesite=settings.COOKIE_SAMESITE if hasattr(settings, 'COOKIE_SAMESITE') else "strict",
+        path="/",
+    )
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        secure=settings.COOKIE_SECURE if hasattr(settings, 'COOKIE_SECURE') else True,
+        httponly=settings.COOKIE_HTTPONLY if hasattr(settings, 'COOKIE_HTTPONLY') else True,
+        samesite=settings.COOKIE_SAMESITE if hasattr(settings, 'COOKIE_SAMESITE') else "strict",
+        path="/",
+    )
+    
     return LoginResponse(
         success=True,
         data={
@@ -123,6 +154,7 @@ async def login(
 
 
 @router.post("/register", response_model=RegisterResponse)
+@limiter.limit("3/minute")
 async def register(
     register_data: RegisterRequest,
     db: AsyncSession = Depends(get_db),
@@ -170,6 +202,7 @@ async def register(
 
 
 @router.post("/refresh", response_model=RefreshTokenResponse)
+@limiter.limit("10/minute")
 async def refresh_token(
     refresh_data: RefreshTokenRequest,
     db: AsyncSession = Depends(get_db),
@@ -180,11 +213,9 @@ async def refresh_token(
     This endpoint:
     1. Validates the refresh token
     2. Checks that it's a refresh token (not access token)
-    3. Gets the user from the database
-    4. Creates a new access token with current permissions
-    
-    Note: The refresh token itself is not invalidated. In a production
-    system, you would want to implement token blacklisting.
+    3. Checks if token is blacklisted
+    4. Gets the user from the database
+    5. Creates a new access token with current permissions
     
     Args:
         refresh_data: Refresh token from the request
@@ -200,6 +231,13 @@ async def refresh_token(
     
     # Decode refresh token
     payload = decode_token(refresh_data.refresh_token)
+    
+    # ✅ NEW: Check if token is blacklisted
+    if await blacklist_service.is_blacklisted(refresh_data.refresh_token):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked",
+        )
     
     # Verify it's a refresh token
     if payload.get("type") != "refresh":
@@ -244,26 +282,43 @@ async def refresh_token(
 @router.post("/logout")
 async def logout(
     token: str = Depends(oauth2_scheme),
+    response: Response = None,  # ✅ NEW: Add Response to clear cookies
 ) -> Any:
     """
     Logout user (invalidate token).
     
-    This endpoint marks the token as logged out.
-    In a production implementation, you would:
-    1. Add the token to a Redis blacklist
-    2. Check the blacklist in the auth dependency
-    3. Reject blacklisted tokens
-    
-    For now, this is a placeholder that returns success.
+    This endpoint adds the token to a Redis blacklist so that
+    subsequent requests with the same token are rejected.
     
     Args:
-        token: Current access token (validated but not used)
+        token: Current access token
+        response: FastAPI Response object for clearing cookies
         
     Returns:
         Success response
     """
-    # In a real implementation, we would add the token to a blacklist
-    # For now, we just return success
+    from app.core.security import decode_token
+    
+    try:
+        # Decode token to get expiration
+        payload = decode_token(token)
+        
+        # Calculate remaining seconds until expiration
+        exp = payload.get("exp", 0)
+        expires_in = max(0, int(exp - time.time()))
+        
+        # Add to blacklist with remaining expiration time
+        await blacklist_service.blacklist_token(token, expires_in)
+    except Exception as e:
+        # Still return success even if blacklist fails
+        # (prevents infinite logout loops)
+        pass
+    
+    # ✅ NEW: Clear cookies
+    if response:
+        response.delete_cookie(key="access_token", path="/")
+        response.delete_cookie(key="refresh_token", path="/")
+    
     return {
         "success": True,
         "data": None,

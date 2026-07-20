@@ -14,7 +14,7 @@ All schemas follow the standardized response envelope format:
 
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class LoginRequest(BaseModel):
@@ -30,7 +30,22 @@ class LoginRequest(BaseModel):
     """
     
     email: EmailStr
-    password: str = Field(..., min_length=8)
+    password: str = Field(
+        ...,
+        min_length=8,
+        max_length=128,
+        description="Password - minimum 8 characters",
+    )
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_strength(cls, v: str) -> str:
+        """Ensure password has minimum complexity."""
+        if not any(c.isupper() for c in v):
+            raise ValueError("Password must contain at least one uppercase letter")
+        if not any(c.isdigit() for c in v):
+            raise ValueError("Password must contain at least one digit")
+        return v
 
 
 class LoginResponse(BaseModel):
@@ -66,9 +81,23 @@ class RegisterRequest(BaseModel):
     
     email: EmailStr
     phone: Optional[str] = Field(None, max_length=20)
-    password: str = Field(..., min_length=8)
-    first_name: str = Field(..., max_length=100)
-    last_name: str = Field(..., max_length=100)
+    password: str = Field(
+        ...,
+        min_length=8,
+        max_length=128,
+    )
+    first_name: str = Field(..., min_length=1, max_length=100)
+    last_name: str = Field(..., min_length=1, max_length=100)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_strength(cls, v: str) -> str:
+        """Ensure password has minimum complexity."""
+        if not any(c.isupper() for c in v):
+            raise ValueError("Password must contain at least one uppercase letter")
+        if not any(c.isdigit() for c in v):
+            raise ValueError("Password must contain at least one digit")
+        return v
 
 
 class RegisterResponse(BaseModel):
@@ -98,7 +127,7 @@ class RefreshTokenRequest(BaseModel):
         refresh_token: The refresh token from a previous login
     """
     
-    refresh_token: str
+    refresh_token: str = Field(..., min_length=10)
 
 
 class RefreshTokenResponse(BaseModel):

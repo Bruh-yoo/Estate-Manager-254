@@ -89,33 +89,6 @@ services:
       - /app/node_modules
       - /app/.next
 
-  # Celery Worker (DEFERRED until Phase 2 — backend/app/celery.py does not exist yet)
-  # celery:
-  #   build:
-  #     context: ./backend
-  #     dockerfile: Dockerfile
-  #   container_name: estate-celery
-  #   environment:
-  #     - DATABASE_URL=postgresql://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
-  #     - REDIS_URL=redis://redis:6379
-  #   depends_on:
-  #     - backend
-  #     - redis
-  #   volumes:
-  #     - ./backend:/app
-  #   command: celery -A app.celery worker --loglevel=info
-
-  # Flower (Celery Monitoring) — DEFERRED alongside celery worker
-  # flower:
-  #   image: mher/flower:1.2
-  #   container_name: estate-flower
-  #   environment:
-  #     - CELERY_BROKER_URL=redis://redis:6379
-  #   ports:
-  #     - "5555:5555"
-  #   depends_on:
-  #     - redis
-
   # MinIO (S3-compatible storage)
   minio:
     image: minio/minio:latest
@@ -129,6 +102,23 @@ services:
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"
+
+  # Mobile Development
+  mobile-dev:
+    build:
+      context: ./mobile
+      dockerfile: Dockerfile.dev
+    container_name: estate-mobile-dev
+    environment:
+      - EXPO_PUBLIC_API_URL=http://backend:8000
+    ports:
+      - "8081:8081"
+      - "8080:8080"
+    volumes:
+      - ./mobile/src:/app/src
+      - ./mobile/app.json:/app/app.json
+    depends_on:
+      - backend
 
 volumes:
   postgres_data:
