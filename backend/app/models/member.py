@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from app.models.user import User
     from app.models.property import PlotOwner, Tenant
     from app.models.finance import Contribution, Payment
-    from app.models.visitor import VisitorLog
+    from app.models.visitor import VisitorRegistration
     from app.models.security import GateEntry
     from app.models.governance import MeetingAttendee, ResolutionVote, BoardRole
     from app.models.maintenance import MaintenanceRequest
@@ -144,9 +144,10 @@ class Member(Base):
     )
     
     # Security relationships
-    visitor_logs: Mapped[list["VisitorLog"]] = relationship(
-        back_populates="host_member", 
-        lazy="selectin"
+    visitor_registrations: Mapped[list["VisitorRegistration"]] = relationship(
+        "VisitorRegistration",
+        back_populates="host_member",
+        lazy="selectin",
     )
     gate_entries: Mapped[list["GateEntry"]] = relationship(
         back_populates="member", 
@@ -169,7 +170,8 @@ class Member(Base):
     
     # Maintenance relationships
     maintenance_requests: Mapped[list["MaintenanceRequest"]] = relationship(
-        back_populates="member", 
+        "MaintenanceRequest",
+        back_populates="member",
         lazy="selectin"
     )
 

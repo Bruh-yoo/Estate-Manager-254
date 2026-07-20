@@ -74,7 +74,7 @@ const sectionVariants = {
   hidden: { opacity: 0, y: 16 },
   visible: (i: number) => ({
     opacity: 1, y: 0,
-    transition: { delay: i * 0.07, duration: 0.35, ease: [0.22, 1, 0.36, 1] },
+    transition: { delay: i * 0.07, duration: 0.35 },
   }),
 };
 
@@ -98,7 +98,10 @@ export default function ProfilePage() {
   // REAL: GET /members/{userId}
   const { data: memberDetail, isLoading: memberLoading } = useQuery({
     queryKey: ['member-profile', user?.id],
-    queryFn: () => membersApi.get(user!.id),
+    queryFn: async () => {
+      if (!user?.id) throw new Error('Not authenticated');
+      return membersApi.getById(user.id);
+    },
     enabled: !!user?.id,
     retry: 1,
   });

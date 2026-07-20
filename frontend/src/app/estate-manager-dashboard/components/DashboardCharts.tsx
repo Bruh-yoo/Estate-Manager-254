@@ -10,8 +10,6 @@ import { Maximize2, Minimize2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import LevyCollectionChart from '@/app/estate-manager-dashboard/components/LevyCollectionChart';
-import RevenueExpensesChart from '@/app/estate-manager-dashboard/components/RevenueExpensesChart';
 
 
 

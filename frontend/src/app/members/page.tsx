@@ -132,7 +132,7 @@ const cardVariants = {
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { delay: i * 0.08, duration: 0.3, ease: 'easeOut' },
+    transition: { delay: i * 0.08, duration: 0.3, ease: [0.25, 0.1, 0.25, 1] as [number, number, number, number] },
   }),
 };
 
@@ -148,7 +148,7 @@ export default function MembersPage() {
     queryKey: ['members'],
     queryFn: async () => {
       try {
-        return await membersApi.list(0, 200);
+        return await membersApi.list({ skip: 0, limit: 200 });
       } catch {
         // MOCK: backend unavailable — using seed data
         return MOCK_MEMBERS;

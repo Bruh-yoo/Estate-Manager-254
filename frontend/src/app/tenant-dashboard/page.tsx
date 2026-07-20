@@ -382,7 +382,7 @@ export default function TenantDashboardPage() {
                             wo.priority === 'high' ? 'bg-orange-500/10 text-orange-400' :
                             wo.priority === 'medium' ? 'bg-amber-500/10 text-amber-400' : 'bg-blue-500/10 text-blue-400'
                           }`}>{wo.priority}</span>
-                          <StatusBadge type="workOrder" value={wo.status} />
+                           <StatusBadge type="workorder" value={wo.status} />
                         </div>
                       </div>
                       <p className="text-sm text-foreground mb-3">{wo.description}</p>

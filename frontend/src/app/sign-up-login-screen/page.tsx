@@ -93,8 +93,8 @@ function LoginForm() {
   const onSubmit = async (data: LoginFormData) => {
     try {
       await login(data.email, data.password);
-      const currentUser = useAuthStore.getState().user;
-      const role = currentUser?.role ?? 'member';
+      const state = useAuthStore.getState();
+      const role = (state.user?.role ?? 'member') as SilverBirchRole;
       toast.success(`Welcome back! Redirecting to your portal…`);
       router.push(ROLE_ROUTES[role] ?? '/estate-manager-dashboard');
     } catch (err: unknown) {
@@ -236,7 +236,7 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         last_name: data.last_name,
         phone: data.phone,
       });
-      if (result && result.user_id) {
+      if (result && result.data && result.data.user_id) {
         toast.success('Account created! Please sign in.');
         onSuccess();
       } else {

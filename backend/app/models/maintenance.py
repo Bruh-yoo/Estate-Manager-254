@@ -10,7 +10,7 @@ Tables:
 """
 
 from datetime import datetime
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 from uuid import UUID
 from decimal import Decimal
 
@@ -18,6 +18,10 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Boolean, fun
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.member import Member
+    from app.models.property import Plot
 
 
 class MaintenanceRequest(Base):
@@ -41,9 +45,15 @@ class MaintenanceRequest(Base):
         String(20), default="open", index=True
     )  # open, assigned, in_progress, completed, closed
     
-    location: Mapped[str] = mapped_column(String(255), nullable=False)
+    plot_id: Mapped[int] = mapped_column(
+        ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     
-    requested_by: Mapped[UUID] = mapped_column(
+    member_id: Mapped[Optional[UUID]] = mapped_column(
+        ForeignKey("members.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    
+    requested_by: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     requested_at: Mapped[datetime] = mapped_column(
@@ -67,6 +77,14 @@ class MaintenanceRequest(Base):
         "MaintenanceWorkOrder", back_populates="request", cascade="all, delete-orphan"
     )
     
+    plot: Mapped["Plot"] = relationship(
+        "Plot", back_populates="maintenance_requests", lazy="selectin"
+    )
+    
+    member: Mapped[Optional["Member"]] = relationship(
+        "Member", back_populates="maintenance_requests", lazy="selectin"
+    )
+
     __table_args__ = (
         Index("idx_request_priority_status", "priority", "status"),
     )
@@ -83,6 +101,9 @@ class MaintenanceWorkOrder(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     request_id: Mapped[int] = mapped_column(
         ForeignKey("maintenance_requests.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    plot_id: Mapped[int] = mapped_column(
+        ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
     )
     
     work_order_number: Mapped[str] = mapped_column(
@@ -115,6 +136,9 @@ class MaintenanceWorkOrder(Base):
     request: Mapped[MaintenanceRequest] = relationship(
         "MaintenanceRequest", back_populates="work_orders"
     )
+    plot: Mapped["Plot"] = relationship(
+        "Plot", back_populates="work_orders", lazy="selectin"
+    )
 
     def __repr__(self) -> str:
         return f"<MaintenanceWorkOrder {self.work_order_number}>"
@@ -127,25 +151,33 @@ class MaintenanceAsset(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     
+    plot_id: Mapped[int] = mapped_column(
+        ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    
     asset_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
-    
+
     purchase_date: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)
     warranty_end: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)
-    
+
     last_maintained: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     maintenance_interval_days: Mapped[Optional[int]] = mapped_column(nullable=True)
-    
+
     status: Mapped[str] = mapped_column(
         String(20), default="active", index=True
     )  # active, inactive, maintenance_needed
-    
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    plot: Mapped["Plot"] = relationship(
+        "Plot", back_populates="assets", lazy="selectin"
     )
 
     def __repr__(self) -> str:

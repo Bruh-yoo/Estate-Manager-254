@@ -46,7 +46,7 @@ const memberCreateSchema = z.object({
   id_number: z.string().optional(),
   kra_pin: z.string().optional(),
   address: z.string().optional(),
-  status: z.enum(['active', 'inactive', 'suspended', 'pending']).default('active'),
+  status: z.enum(['active', 'inactive', 'suspended', 'pending']).optional().default('active'),
   membership_start: z.string().optional(),
   // Step 2: Documents (file names stored as metadata)
   id_document_name: z.string().optional(),
@@ -55,7 +55,26 @@ const memberCreateSchema = z.object({
   emergency_contact: emergencyContactSchema.optional(),
 });
 
-export type MemberCreateFormData = z.infer<typeof memberCreateSchema>;
+export type MemberCreateFormData = {
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  member_number: string;
+  id_number?: string;
+  kra_pin?: string;
+  address?: string;
+  status: 'active' | 'inactive' | 'suspended' | 'pending';
+  membership_start?: string;
+  id_document_name?: string;
+  kra_document_name?: string;
+  emergency_contact?: {
+    name: string;
+    relationship: string;
+    phone: string;
+    email?: string;
+  };
+};
 
 // ─── Step Config ──────────────────────────────────────────────────────────────
 
@@ -90,7 +109,7 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
     watch,
     reset,
     formState: { errors },
-  } = useForm<MemberCreateFormData>({
+  } = useForm<any>({
     resolver: zodResolver(memberCreateSchema),
     defaultValues: { status: 'active' },
   });
@@ -171,6 +190,26 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
     }
   };
 
+  const getErrorMessage = (error: unknown) => {
+    if (typeof error === 'string') return error;
+    if (error && typeof error === 'object' && 'message' in error && typeof (error as { message?: unknown }).message === 'string') {
+      return (error as { message: string }).message;
+    }
+    return 'Invalid value';
+  };
+
+  const emergencyContactErrors =
+    errors.emergency_contact &&
+    typeof errors.emergency_contact === 'object' &&
+    !('message' in errors.emergency_contact)
+      ? (errors.emergency_contact as {
+          name?: { message?: string };
+          relationship?: { message?: string };
+          phone?: { message?: string };
+          email?: { message?: string };
+        })
+      : undefined;
+
   const onSubmit = (data: MemberCreateFormData) => {
     createMutation.mutate(data);
   };
@@ -231,29 +270,29 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                   <div className="space-y-1.5">
                     <Label htmlFor="cm-fname">First Name *</Label>
                     <Input id="cm-fname" placeholder="John" {...register('first_name')} />
-                    {errors.first_name && <p className="text-xs text-danger">{errors.first_name.message}</p>}
+                    {errors.first_name && <p className="text-xs text-danger">{getErrorMessage(errors.first_name.message)}</p>}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="cm-lname">Last Name *</Label>
                     <Input id="cm-lname" placeholder="Kamau" {...register('last_name')} />
-                    {errors.last_name && <p className="text-xs text-danger">{errors.last_name.message}</p>}
+                    {errors.last_name && <p className="text-xs text-danger">{getErrorMessage(errors.last_name.message)}</p>}
                   </div>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="cm-email">Email Address *</Label>
                   <Input id="cm-email" type="email" placeholder="john.kamau@gmail.com" {...register('email')} />
-                  {errors.email && <p className="text-xs text-danger">{errors.email.message}</p>}
+                  {errors.email && <p className="text-xs text-danger">{getErrorMessage(errors.email.message)}</p>}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="cm-phone">Phone *</Label>
                     <Input id="cm-phone" placeholder="+254 712 345 678" {...register('phone')} />
-                    {errors.phone && <p className="text-xs text-danger">{errors.phone.message}</p>}
+                    {errors.phone && <p className="text-xs text-danger">{getErrorMessage(errors.phone.message)}</p>}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="cm-memno">Member Number *</Label>
                     <Input id="cm-memno" placeholder="SB-011" {...register('member_number')} />
-                    {errors.member_number && <p className="text-xs text-danger">{errors.member_number.message}</p>}
+                    {errors.member_number && <p className="text-xs text-danger">{getErrorMessage(errors.member_number.message)}</p>}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
@@ -408,15 +447,15 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                     <div className="space-y-1.5">
                       <Label htmlFor="ec-name">Full Name</Label>
                       <Input id="ec-name" placeholder="Jane Kamau" {...register('emergency_contact.name')} />
-                      {errors.emergency_contact?.name && (
-                        <p className="text-xs text-danger">{errors.emergency_contact.name.message}</p>
+                      {emergencyContactErrors?.name && (
+                        <p className="text-xs text-danger">{getErrorMessage(emergencyContactErrors.name.message)}</p>
                       )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="ec-rel">Relationship</Label>
                       <Input id="ec-rel" placeholder="Spouse, Parent, Sibling…" {...register('emergency_contact.relationship')} />
-                      {errors.emergency_contact?.relationship && (
-                        <p className="text-xs text-danger">{errors.emergency_contact.relationship.message}</p>
+                      {emergencyContactErrors?.relationship && (
+                        <p className="text-xs text-danger">{getErrorMessage(emergencyContactErrors.relationship.message)}</p>
                       )}
                     </div>
                   </div>
@@ -424,15 +463,15 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                     <div className="space-y-1.5">
                       <Label htmlFor="ec-phone">Phone Number</Label>
                       <Input id="ec-phone" placeholder="+254 722 000 000" {...register('emergency_contact.phone')} />
-                      {errors.emergency_contact?.phone && (
-                        <p className="text-xs text-danger">{errors.emergency_contact.phone.message}</p>
+                      {emergencyContactErrors?.phone && (
+                        <p className="text-xs text-danger">{getErrorMessage(emergencyContactErrors.phone.message)}</p>
                       )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="ec-email">Email (optional)</Label>
                       <Input id="ec-email" type="email" placeholder="jane@gmail.com" {...register('emergency_contact.email')} />
-                      {errors.emergency_contact?.email && (
-                        <p className="text-xs text-danger">{errors.emergency_contact.email?.message}</p>
+                      {emergencyContactErrors?.email && (
+                        <p className="text-xs text-danger">{getErrorMessage(emergencyContactErrors.email?.message)}</p>
                       )}
                     </div>
                   </div>

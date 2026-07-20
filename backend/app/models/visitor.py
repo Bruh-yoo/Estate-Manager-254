@@ -8,13 +8,16 @@ Tables:
 """
 
 from datetime import datetime
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Boolean, func, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.member import Member
 
 
 class VisitorRegistration(Base):
@@ -33,7 +36,7 @@ class VisitorRegistration(Base):
     purpose: Mapped[str] = mapped_column(String(255), nullable=False)
     
     host_member_id: Mapped[UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("members.id", ondelete="CASCADE"), nullable=False, index=True
     )
     
     expected_check_in: Mapped[datetime] = mapped_column(
@@ -62,6 +65,9 @@ class VisitorRegistration(Base):
     )
     
     # Relationships
+    host_member: Mapped["Member"] = relationship(
+        "Member", back_populates="visitor_registrations", lazy="selectin"
+    )
     logs: Mapped[list["VisitorLog"]] = relationship(
         "VisitorLog", back_populates="registration", cascade="all, delete-orphan"
     )

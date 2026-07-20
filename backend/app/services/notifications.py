@@ -86,7 +86,7 @@ class SMSNotification(NotificationObserver):
     Sends SMS notifications via Twilio.
     """
     
-    def __init__(self, twilio_sid: str = "", twilio_token: str = ""):
+    def __init__(self, twilio_sid: Optional[str] = None, twilio_token: Optional[str] = None):
         """Initialize SMS notification with Twilio settings."""
         self.twilio_sid = twilio_sid
         self.twilio_token = twilio_token

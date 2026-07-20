@@ -28,16 +28,12 @@ import { Badge } from '@/components/ui/badge';
 const propertySchema = z.object({
   plot_number: z.string().min(1, 'Plot number is required'),
   block: z.string().optional(),
-  size_sq_m: z.coerce.number().positive('Size must be a positive number').optional().or(z.literal('')),
-  category: z.enum(['residential', 'commercial'], {
-    errorMap: () => ({ message: 'Please select a category' }),
-  }),
+  size_sq_m: z.coerce.number().positive('Size must be a positive number').optional(),
+  category: z.enum(['residential', 'commercial'], 'Please select a category'),
   type: z.enum(['detached', 'semi-detached', 'apartment', '']).optional(),
-  lat: z.coerce.number().optional().or(z.literal('')),
-  lng: z.coerce.number().optional().or(z.literal('')),
-  status: z.enum(['available', 'occupied', 'reserved', 'maintenance'], {
-    errorMap: () => ({ message: 'Please select a status' }),
-  }),
+  lat: z.coerce.number().optional(),
+  lng: z.coerce.number().optional(),
+  status: z.enum(['available', 'occupied', 'reserved', 'maintenance'], 'Please select a status'),
   amenities_input: z.string().optional(),
 });
 
@@ -64,7 +60,7 @@ export default function CreatePropertyModal({ open, onClose }: CreatePropertyMod
     reset,
     formState: { errors },
   } = useForm<PropertyFormData>({
-    resolver: zodResolver(propertySchema),
+    resolver: zodResolver(propertySchema) as any,
     defaultValues: {
       category: 'residential',
       status: 'available',
@@ -111,14 +107,14 @@ export default function CreatePropertyModal({ open, onClose }: CreatePropertyMod
     const payload: Record<string, unknown> = {
       plot_number: data.plot_number,
       block: data.block || undefined,
-      size_sq_m: data.size_sq_m !== '' ? Number(data.size_sq_m) : undefined,
-      size_sq_f: data.size_sq_m !== '' ? Math.round(Number(data.size_sq_m) * 10.7639) : undefined,
+      size_sq_m: data.size_sq_m ?? undefined,
+      size_sq_f: data.size_sq_m ? Math.round(data.size_sq_m * 10.7639) : undefined,
       category: data.category,
       type: data.type || undefined,
       status: data.status,
       amenities: amenities.length > 0 ? amenities : undefined,
       coordinates:
-        data.lat !== '' && data.lng !== ''
+        data.lat != null && data.lng != null
           ? { lat: Number(data.lat), lng: Number(data.lng) }
           : undefined,
     };

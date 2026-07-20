@@ -38,22 +38,34 @@ const cardVariants = {
 };
 
 function MeetingStatusBadge({ status }: { status: BoardMeeting['status'] }) {
-  const variantMap: Record<BoardMeeting['status'], 'info' | 'success' | 'destructive'> = {
-    scheduled: 'info',
-    completed: 'success',
+  const variantMap: Record<BoardMeeting['status'], 'default' | 'secondary' | 'destructive' | 'outline'> = {
+    scheduled: 'secondary',
+    in_progress: 'default',
+    completed: 'outline',
     cancelled: 'destructive',
   };
-  const labelMap = { scheduled: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled' };
+  const labelMap: Record<BoardMeeting['status'], string> = {
+    scheduled: 'Scheduled',
+    in_progress: 'In Progress',
+    completed: 'Completed',
+    cancelled: 'Cancelled',
+  };
   return <Badge variant={variantMap[status]}>{labelMap[status]}</Badge>;
 }
 
 function ResolutionStatusBadge({ status }: { status: Resolution['status'] }) {
-  const variantMap: Record<Resolution['status'], 'success' | 'destructive' | 'warning'> = {
-    passed: 'success',
+  const variantMap: Record<Resolution['status'], 'default' | 'secondary' | 'destructive' | 'outline'> = {
+    draft: 'secondary',
+    voting: 'default',
+    approved: 'outline',
     rejected: 'destructive',
-    pending: 'warning',
   };
-  const labelMap = { passed: 'Passed', rejected: 'Rejected', pending: 'Pending Vote' };
+  const labelMap: Record<Resolution['status'], string> = {
+    draft: 'Draft',
+    voting: 'Voting',
+    approved: 'Approved',
+    rejected: 'Rejected',
+  };
   return <Badge variant={variantMap[status]}>{labelMap[status]}</Badge>;
 }
 
@@ -64,7 +76,7 @@ export default function BoardPortalPage() {
 
   useEffect(() => {
     // MOCK: swap for real endpoint when backend exists
-    Promise.all([boardApi.getMeetings(), boardApi.getResolutions()]).then(([m, r]) => {
+    Promise.all([boardApi.listMeetings(), boardApi.listResolutions()]).then(([m, r]) => {
       setMeetings(m);
       setResolutions(r);
       setLoading(false);
@@ -222,13 +234,7 @@ export default function BoardPortalPage() {
                           <ResolutionStatusBadge status={r.status} />
                         </div>
                         <p className="text-xs text-muted-foreground line-clamp-2">{r.description}</p>
-                        {r.status !== 'pending' && (
-                          <div className="flex items-center gap-3 mt-2">
-                            <span className="text-xs text-success flex items-center gap-1"><CheckCircle size={11} /> {r.votes_for} For</span>
-                            <span className="text-xs text-danger flex items-center gap-1"><XCircle size={11} /> {r.votes_against} Against</span>
-                          </div>
-                        )}
-                        {r.status === 'pending' && (
+                        {r.status === 'voting' && (
                           <div className="flex gap-2 mt-2">
                             <Button variant="accent" size="sm" className="text-xs py-1 px-3 h-7">
                               <CheckCircle size={11} /> Vote For
@@ -236,6 +242,12 @@ export default function BoardPortalPage() {
                             <Button variant="destructive" size="sm" className="text-xs py-1 px-3 h-7">
                               <XCircle size={11} /> Vote Against
                             </Button>
+                          </div>
+                        )}
+                        {(r.status === 'approved' || r.status === 'rejected') && (
+                          <div className="flex items-center gap-3 mt-2">
+                            <span className="text-xs text-success flex items-center gap-1"><CheckCircle size={11} /> {r.votesFor} For</span>
+                            <span className="text-xs text-danger flex items-center gap-1"><XCircle size={11} /> {r.votesAgainst} Against</span>
                           </div>
                         )}
                       </motion.div>

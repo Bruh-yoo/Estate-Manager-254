@@ -140,7 +140,7 @@ const cardVariants = {
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { delay: i * 0.08, duration: 0.3, ease: 'easeOut' },
+    transition: { delay: i * 0.08, duration: 0.3 },
   }),
 };
 
@@ -157,7 +157,7 @@ export default function PropertiesPage() {
     queryKey: ['properties'],
     queryFn: async () => {
       try {
-        return await propertiesApi.list(0, 200);
+        return await propertiesApi.list({ skip: 0, limit: 200 });
       } catch {
         // MOCK: backend unavailable — using seed data
         return MOCK_PROPERTIES;

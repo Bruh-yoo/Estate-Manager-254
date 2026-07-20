@@ -27,16 +27,12 @@ import { Badge } from '@/components/ui/badge';
 const editPropertySchema = z.object({
   plot_number: z.string().min(1, 'Plot number is required'),
   block: z.string().optional(),
-  size_sq_m: z.coerce.number().positive('Size must be a positive number').optional().or(z.literal('')),
-  category: z.enum(['residential', 'commercial'], {
-    errorMap: () => ({ message: 'Please select a category' }),
-  }),
+  size_sq_m: z.coerce.number().positive('Size must be a positive number').optional(),
+  category: z.enum(['residential', 'commercial'], 'Please select a category'),
   type: z.enum(['detached', 'semi-detached', 'apartment', '']).optional(),
-  lat: z.coerce.number().optional().or(z.literal('')),
-  lng: z.coerce.number().optional().or(z.literal('')),
-  status: z.enum(['available', 'occupied', 'reserved', 'maintenance'], {
-    errorMap: () => ({ message: 'Please select a status' }),
-  }),
+  lat: z.coerce.number().optional(),
+  lng: z.coerce.number().optional(),
+  status: z.enum(['available', 'occupied', 'reserved', 'maintenance'], 'Please select a status'),
 });
 
 type EditPropertyFormData = z.infer<typeof editPropertySchema>;
@@ -63,7 +59,7 @@ export default function EditPropertyModal({ open, property, onClose }: EditPrope
     reset,
     formState: { errors },
   } = useForm<EditPropertyFormData>({
-    resolver: zodResolver(editPropertySchema),
+    resolver: zodResolver(editPropertySchema) as any,
   });
 
   const category = watch('category');
@@ -75,13 +71,13 @@ export default function EditPropertyModal({ open, property, onClose }: EditPrope
       reset({
         plot_number: property.plot_number,
         block: property.block ?? '',
-        size_sq_m: property.size_sq_m ?? '',
+        size_sq_m: property.size_sq_m ?? undefined,
         category: property.category as 'residential' | 'commercial',
         type: (property.type as 'detached' | 'semi-detached' | 'apartment' | '') ?? '',
         status: property.status as 'available' | 'occupied' | 'reserved' | 'maintenance',
-        lat: detail.coordinates?.lat ?? '',
-        lng: detail.coordinates?.lng ?? '',
-      });
+        lat: detail.coordinates?.lat ?? undefined,
+        lng: detail.coordinates?.lng ?? undefined,
+      } as EditPropertyFormData);
       setAmenities(detail.amenities ?? []);
     }
   }, [property, reset]);
@@ -110,27 +106,27 @@ export default function EditPropertyModal({ open, property, onClose }: EditPrope
   const addAmenity = () => {
     const trimmed = amenityInput.trim();
     if (trimmed && !amenities.includes(trimmed)) {
-      setAmenities((prev) => [...prev, trimmed]);
+      setAmenities((prev: string[]) => [...prev, trimmed]);
     }
     setAmenityInput('');
   };
 
   const removeAmenity = (item: string) => {
-    setAmenities((prev) => prev.filter((a) => a !== item));
+    setAmenities((prev: string[]) => prev.filter((a: string) => a !== item));
   };
 
   const onSubmit = (data: EditPropertyFormData) => {
     const payload: Record<string, unknown> = {
       plot_number: data.plot_number,
       block: data.block || undefined,
-      size_sq_m: data.size_sq_m !== '' ? Number(data.size_sq_m) : undefined,
-      size_sq_f: data.size_sq_m !== '' ? Math.round(Number(data.size_sq_m) * 10.7639) : undefined,
+      size_sq_m: data.size_sq_m ?? undefined,
+      size_sq_f: data.size_sq_m ? Math.round(data.size_sq_m * 10.7639) : undefined,
       category: data.category,
       type: data.type || undefined,
       status: data.status,
       amenities: amenities.length > 0 ? amenities : undefined,
       coordinates:
-        data.lat !== '' && data.lng !== ''
+        data.lat != null && data.lng != null
           ? { lat: Number(data.lat), lng: Number(data.lng) }
           : undefined,
     };

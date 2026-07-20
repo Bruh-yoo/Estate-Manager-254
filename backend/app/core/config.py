@@ -47,8 +47,12 @@ class Settings(BaseSettings):
     # Server Configuration
     # =========================================================================
     
-    HOST: str = "0.0.0.0"
-    """Server host address. 0.0.0.0 binds to all interfaces."""
+    HOST: str = "localhost"
+    """Server host address.
+
+    Defaults to localhost to minimize exposure during local development.
+    Containerized deployments can still override this to 0.0.0.0 when required.
+    """
     
     PORT: int = 8000
     """Server port number."""
@@ -72,7 +76,7 @@ class Settings(BaseSettings):
     POSTGRES_PORT: int = 5432
     """PostgreSQL database port number."""
     
-    DATABASE_URL: Optional[PostgresDsn] = None
+    DATABASE_URL: Optional[str] = None
     """
     Full database connection URL.
     
@@ -340,7 +344,7 @@ class Settings(BaseSettings):
     
     model_config = SettingsConfigDict(
         case_sensitive=True,
-        env_file="backend/.env",
+        env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -348,7 +352,7 @@ class Settings(BaseSettings):
     Pydantic model configuration.
     
     - case_sensitive: Environment variables must match field names exactly
-    - env_file: Load from backend/.env file
+    - env_file: Load from .env file in the backend working directory
     - extra: Ignore any extra environment variables not defined in the model
     """
 

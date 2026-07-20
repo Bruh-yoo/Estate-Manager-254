@@ -36,9 +36,7 @@ const visitorSchema = z.object({
   visitor_name: z.string().min(2, 'Visitor name is required (min 2 characters)'),
   id_number: z.string().min(5, 'ID/Passport number is required'),
   vehicle_registration: z.string().optional(),
-  purpose: z.enum(['visit', 'delivery', 'contractor', 'maintenance', 'other'], {
-    errorMap: () => ({ message: 'Please select a purpose' }),
-  }),
+  purpose: z.enum(['visit', 'delivery', 'contractor', 'maintenance', 'other'], 'Please select a purpose'),
   expected_date: z.string().min(1, 'Expected date is required'),
   expected_time: z.string().min(1, 'Expected time is required'),
   contact_resident: z.string().min(2, 'Resident name or unit number is required'),

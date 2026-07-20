@@ -40,11 +40,36 @@ uvicorn app.main:app --reload
 ### Testing
 
 ```bash
-# Run tests
+# Run tests with the default Postgres test database
 pytest
 
 # Run tests with coverage
 pytest --cov=app --cov-report=html
+```
+
+### Local PostgreSQL Test Database
+
+The backend tests expect a Postgres database named `test_estate_db`.
+You can start the local test database with Docker Compose:
+
+```bash
+docker compose up -d postgres-test
+```
+
+Then set the test database URL before running tests:
+
+```bash
+# PowerShell
+$env:DATABASE_URL = "postgresql+asyncpg://test_user:test_password@localhost:5433/test_estate_db"
+
+# Bash
+export DATABASE_URL="postgresql+asyncpg://test_user:test_password@localhost:5433/test_estate_db"
+```
+
+If you prefer a lightweight local fallback for fast iteration, set:
+
+```bash
+export PYTEST_ALLOW_SQLITE=1
 ```
 
 ### API Documentation

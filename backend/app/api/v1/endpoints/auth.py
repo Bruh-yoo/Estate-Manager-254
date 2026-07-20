@@ -28,6 +28,8 @@ from app.core.security import (
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.user import User
+
+TOKEN_TYPE_BEARER = "bearer"  # nosec: false positive, this is token metadata
 from app.schemas.auth import (
     LoginRequest,
     LoginResponse,
@@ -113,7 +115,7 @@ async def login(
         data={
             "access_token": access_token,
             "refresh_token": refresh_token,
-            "token_type": "bearer",
+            "token_type": TOKEN_TYPE_BEARER,
             "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         },
         message="Login successful",
@@ -232,7 +234,7 @@ async def refresh_token(
         success=True,
         data={
             "access_token": access_token,
-            "token_type": "bearer",
+            "token_type": TOKEN_TYPE_BEARER,
             "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         },
         message="Token refreshed successfully",

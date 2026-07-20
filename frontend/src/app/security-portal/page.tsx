@@ -19,7 +19,7 @@ import Icon from '@/components/ui/AppIcon';
 const KPI_CARDS = [
   { label: 'Cameras Online', value: '4/6', sub: '2 offline/maintenance', icon: Camera, color: '#35A839' },
   { label: 'Open Incidents', value: '2', sub: '1 investigating', icon: AlertTriangle, color: '#E53935' },
-  { label: "Today\'s Visitors", value: '14', sub: '9 checked in', icon: Users, color: '#013220' },
+  { label: "Today's Visitors", value: '14', sub: '9 checked in', icon: Users, color: '#013220' },
   { label: 'Gate Status', value: 'Active', sub: 'Main gate operational', icon: Shield, color: '#4CAF50' },
 ];
 
@@ -33,12 +33,13 @@ const cardVariants = {
 };
 
 function CameraCard({ camera }: { camera: CCTVCamera }) {
-  const statusMap = {
+  const statusMap: Record<string, { label: string; color: string; Icon: any }> = {
     online: { label: 'Live', color: '#4CAF50', Icon: Wifi },
     offline: { label: 'Offline', color: '#E53935', Icon: WifiOff },
     maintenance: { label: 'Maintenance', color: '#FFC107', Icon: Clock },
+    recording: { label: 'Recording', color: '#2196F3', Icon: Camera },
   };
-  const s = statusMap[camera.status];
+  const s = statusMap[camera.status] ?? statusMap.offline;
 
   return (
     <motion.div whileHover={{ scale: 1.02 }} transition={{ type: 'spring', stiffness: 300, damping: 20 }}>
@@ -56,7 +57,9 @@ function CameraCard({ camera }: { camera: CCTVCamera }) {
             </>
           ) : (
             <div className="text-center">
-              <s.Icon size={24} style={{ color: s.color }} className="mx-auto mb-1" />
+              <div className="mx-auto mb-1" style={{ color: s.color, width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                <s.Icon size={24} />
+              </div>
               <p className="text-xs font-semibold" style={{ color: s.color }}>{s.label}</p>
             </div>
           )}
@@ -91,15 +94,14 @@ export default function SecurityPortalPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // MOCK: swap for real endpoint when backend exists
     Promise.all([
-      securityApi.getIncidents(),
-      securityApi.getVisitorLogs(),
-      securityApi.getCameras(),
-    ]).then(([inc, vis, cam]) => {
-      setIncidents(inc);
-      setVisitors(vis);
-      setCameras(cam);
+      securityApi.listIncidents(),
+      securityApi.listVisitors(),
+      securityApi.listCameras(),
+    ]).then((results) => {
+      setIncidents(results[0]);
+      setVisitors(results[1]);
+      setCameras(results[2]);
       setLoading(false);
     });
   }, []);
@@ -131,8 +133,8 @@ export default function SecurityPortalPage() {
                   <Card>
                     <CardContent className="p-5">
                       <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-3"
-                        style={{ backgroundColor: `${card.color}20` }}>
-                        <Icon size={18} style={{ color: card.color }} />
+                        style={{ backgroundColor: `${card.color}20`, color: card.color }}>
+                        <Icon size={18} />
                       </div>
                       <p className="metric-label mb-1">{card.label}</p>
                       <p className="text-2xl font-bold font-tabular text-foreground">{card.value}</p>
@@ -148,7 +150,7 @@ export default function SecurityPortalPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-3">
               <CardTitle className="text-base flex items-center gap-2">
-                <Camera size={16} style={{ color: 'var(--accent)' }} /> CCTV Camera Grid
+                <Camera size={16} /> CCTV Camera Grid
               </CardTitle>
               <span className="text-xs text-muted-foreground">Static placeholder — live streams when backend ready</span>
             </CardHeader>
@@ -159,7 +161,7 @@ export default function SecurityPortalPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                  {cameras.map((cam) => <CameraCard key={cam.id} camera={cam} />)}
+                  {cameras.map((cam: any) => <CameraCard key={cam.id} camera={cam} />)}
                 </div>
               )}
             </CardContent>
@@ -170,7 +172,7 @@ export default function SecurityPortalPage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
-                  <AlertTriangle size={16} style={{ color: 'var(--danger)' }} /> Incidents
+                  <AlertTriangle size={16} /> Incidents
                 </CardTitle>
                 <Button size="sm">+ Report</Button>
               </CardHeader>
@@ -181,7 +183,7 @@ export default function SecurityPortalPage() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {incidents.map((inc) => (
+                    {incidents.map((inc: any) => (
                       <motion.div
                         key={inc.id}
                         initial={{ opacity: 0, x: -10 }}
@@ -209,7 +211,7 @@ export default function SecurityPortalPage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Users size={16} style={{ color: 'var(--accent)' }} /> Gate / Visitor Log
+                  <Users size={16} /> Gate / Visitor Log
                 </CardTitle>
                 <Button size="sm">+ Log Visitor</Button>
               </CardHeader>
@@ -220,7 +222,7 @@ export default function SecurityPortalPage() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {visitors.map((v) => (
+                    {visitors.map((v: any) => (
                       <motion.div
                         key={v.id}
                         initial={{ opacity: 0, x: -10 }}

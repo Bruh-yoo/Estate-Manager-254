@@ -24,7 +24,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 
-# TYPE_CHECKING imports prevent circular dependencies
+# TYPE_CHECKING imports prevent circular dependencies in static analysis
 if TYPE_CHECKING:
     from app.models.member import Member
     from app.models.finance import Contribution, ServiceCharge
@@ -89,6 +89,11 @@ class Plot(Base):
         default="available"
     )
     
+    # Zone association
+    zone_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("zones.id", ondelete="SET NULL")
+    )
+    
     # JSON fields for flexible data
     coordinates: Mapped[Optional[dict]] = mapped_column(JSON)
     # {"lat": float, "lng": float}
@@ -117,24 +122,32 @@ class Plot(Base):
         lazy="selectin"
     )
     contributions: Mapped[list["Contribution"]] = relationship(
-        back_populates="plot", 
+        back_populates="plot",
         lazy="selectin"
     )
     service_charges: Mapped[list["ServiceCharge"]] = relationship(
-        back_populates="plot", 
+        back_populates="plot",
+        lazy="selectin"
+    )
+    zone: Mapped[Optional["Zone"]] = relationship(
+        "Zone",
+        back_populates="plots",
         lazy="selectin"
     )
     # Maintenance relationships
     maintenance_requests: Mapped[list["MaintenanceRequest"]] = relationship(
-        back_populates="plot", 
+        "MaintenanceRequest",
+        back_populates="plot",
         lazy="selectin"
     )
-    work_orders: Mapped[list["WorkOrder"]] = relationship(
-        back_populates="plot", 
+    work_orders: Mapped[list["MaintenanceWorkOrder"]] = relationship(
+        "MaintenanceWorkOrder",
+        back_populates="plot",
         lazy="selectin"
     )
-    assets: Mapped[list["Asset"]] = relationship(
-        back_populates="plot", 
+    assets: Mapped[list["MaintenanceAsset"]] = relationship(
+        "MaintenanceAsset",
+        back_populates="plot",
         lazy="selectin"
     )
 

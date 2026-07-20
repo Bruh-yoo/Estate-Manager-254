@@ -52,7 +52,7 @@ export interface ColumnDef<T> {
 
 // ─── DataTable Props ──────────────────────────────────────────────────────────
 
-export interface DataTableProps<T extends Record<string, unknown>> {
+export interface DataTableProps<T> {
   /** Column definitions */
   columns: ColumnDef<T>[];
   /** Row data */
@@ -97,7 +97,7 @@ interface SortState {
 
 // ─── CSV Export Helper ────────────────────────────────────────────────────────
 
-function exportToCSV<T extends Record<string, unknown>>(
+function exportToCSV<T>(
   rows: T[],
   columns: ColumnDef<T>[],
   filename: string
@@ -137,7 +137,7 @@ function SortIcon({ dir }: { dir: SortDir }) {
 
 // ─── DataTable Component ──────────────────────────────────────────────────────
 
-export function DataTable<T extends Record<string, unknown>>({
+export function DataTable<T>({
   columns,
   data,
   rowKey,

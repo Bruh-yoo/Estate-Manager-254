@@ -17,6 +17,7 @@ Locally, either set DATABASE_URL or use PYTEST_ALLOW_SQLITE=1 for quick iteratio
 import asyncio
 import os
 from typing import AsyncGenerator
+from urllib.parse import urlparse, urlunparse
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -54,10 +55,13 @@ if not _test_url and not allow_sqlite:
     )
 
 if _test_url:
-    # Replace estate_db with test_estate_db
-    _test_url = _test_url.replace("estate_db", "test_estate_db")
-    # Fix double-slash path issue from PostgresDsn.build()
-    _test_url = _test_url.replace("//test_estate_db", "/test_estate_db")
+    parsed = urlparse(_test_url)
+    db_name = parsed.path.lstrip("/")
+    if db_name == "estate_db":
+        parsed = parsed._replace(path="/test_estate_db")
+    elif db_name == "test_estate_db":
+        parsed = parsed._replace(path="/test_estate_db")
+    _test_url = urlunparse(parsed)
     test_url = _test_url
 else:
     # Fallback to in-memory SQLite only if explicitly allowed
