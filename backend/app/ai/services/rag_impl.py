@@ -14,11 +14,18 @@ class RAGImplementation:
     """Real RAG service with OpenAI and vector embeddings."""
 
     def __init__(self):
-        """Initialize OpenAI client."""
-        self.client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+        """Initialize service."""
+        self._client = None
         self.model = settings.OPENAI_MODEL
         self.embedding_model = settings.EMBEDDING_MODEL
         # TODO: Add vector store initialization (Pinecone, Weaviate, etc.)
+
+    @property
+    def client(self) -> AsyncOpenAI:
+        """Lazy initialize OpenAI client."""
+        if self._client is None:
+            self._client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+        return self._client
 
     async def query(
         self,
@@ -94,6 +101,7 @@ class RAGImplementation:
 
 # Global instance
 rag_service = RAGImplementation()
+RAGService = RAGImplementation
 
 
-__all__ = ["RAGImplementation", "rag_service"]
+__all__ = ["RAGImplementation", "RAGService", "rag_service"]

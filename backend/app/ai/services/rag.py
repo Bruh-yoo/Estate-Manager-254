@@ -8,7 +8,7 @@ capabilities using vector embeddings.
 
 # Try to import actual implementation, fall back to stub
 try:
-    from .rag_impl import rag_service, RAGImplementation
+    from .rag_impl import rag_service, RAGImplementation, RAGService
 except ImportError:
     # Fallback stub for development
     class RAGImplementation:
@@ -21,5 +21,6 @@ except ImportError:
             return text[:max_length]
 
     rag_service = RAGImplementation()
+    RAGService = RAGImplementation
 
-__all__ = ["RAGImplementation", "rag_service"]
+__all__ = ["RAGImplementation", "RAGService", "rag_service"]

@@ -1,5 +1,8 @@
 # Codebase Remediation Tasks
 
+- [x] Cleanup AI Build Prompts
+    - [x] Delete 51 numbered `.md` files in root
+    - [x] Remove AI Prompts section from `README.md`
 - [x] Synchronize Pipeline & Documentation
     - [x] Create `visitor.py` endpoints
     - [x] Create `communications.py` endpoints
