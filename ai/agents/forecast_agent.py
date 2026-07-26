@@ -8,8 +8,8 @@ member growth, and other key estate metrics using historical data.
 from datetime import datetime
 from typing import Any, Optional
 
-from backend.app.core.ai_config import openai_client
-from backend.app.core.circuit_breaker import with_circuit_breaker
+from app.core.ai_config import openai_client
+from app.core.circuit_breaker import with_circuit_breaker
 
 
 class ForecastAgent:
@@ -28,7 +28,7 @@ class ForecastAgent:
         self.system_prompt = """You are a Forecasting Analyst for Estate Manager.
         Generate predictions based on historical estate data patterns.
         Focus on financial forecasting, member growth, and maintenance needs.
-        
+
         Provide data-driven forecasts with confidence intervals where possible."""
 
     @with_circuit_breaker("forecast")
@@ -60,16 +60,16 @@ class ForecastAgent:
             {
                 "role": "user",
                 "content": f"""Forecast cash flow for the next {months_ahead} months based on:
-                
+
                 {historical_data}
-                
+
                 Consider:
                 - Monthly collection patterns
                 - Seasonal trends (e.g., December holidays)
                 - Expected member growth
                 - Known upcoming expenses
                 - Economic factors
-                
+
                 Return JSON with: monthly_forecast (list of dicts with month, amount, confidence),
                 total_projected, confidence_score (0-100), assumptions (list)""",
             },

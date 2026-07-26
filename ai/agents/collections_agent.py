@@ -8,28 +8,28 @@ strategies for outstanding member contributions and service charges.
 from datetime import datetime, timedelta
 from typing import Any
 
-from backend.app.core.ai_config import openai_client
-from backend.app.core.circuit_breaker import with_circuit_breaker
+from app.core.ai_config import openai_client
+from app.core.circuit_breaker import with_circuit_breaker
 
 
 class CollectionsAgent:
     """
     AI agent for automated debt collection and payment reminders.
-    
+
     Features:
     - Payment delinquency analysis
     - Automated reminder generation
     - Collection strategy recommendations
     - Escalation path suggestions
     """
-    
+
     def __init__(self):
         self.system_prompt = """You are a Collections Specialist for Estate Manager.
         Analyze member payment history and generate appropriate follow-up actions.
         Prioritize delinquent accounts and suggest escalation strategies.
-        
+
         Be professional, culturally sensitive, and compliant with Kenyan laws."""
-    
+
     @with_circuit_breaker("collections")
     async def analyze_delinquency(
         self,
@@ -37,10 +37,10 @@ class CollectionsAgent:
     ) -> dict[str, Any]:
         """
         Analyze overdue payments and categorize delinquency.
-        
+
         Args:
             overdue_payments: List of overdue payment records
-            
+
         Returns:
             Delinquency analysis with categories and risk levels
         """
@@ -50,19 +50,19 @@ class CollectionsAgent:
                 "role": "user",
                 "content": f"""Analyze these overdue payments and categorize them:
                 {overdue_payments}
-                
+
                 Categorize by:
                 - Days overdue (30, 60, 90, 120+ days)
                 - Risk level (low, medium, high, critical)
                 - Recommended action (reminder, call, legal)
                 - Priority score (1-10)
-                
+
                 Return JSON with categories and recommendations"""
             },
         ]
-        
+
         response = await openai_client.chat_completion(messages)
-        
+
         return {
             "total_overdue": len(overdue_payments),
             "total_amount": sum(p.get("amount", 0) for p in overdue_payments),
@@ -80,7 +80,7 @@ class CollectionsAgent:
             },
             "analyzed_at": datetime.utcnow().isoformat(),
         }
-    
+
     @with_circuit_breaker("collections")
     async def generate_reminder_message(
         self,
@@ -90,17 +90,17 @@ class CollectionsAgent:
     ) -> str:
         """
         Generate a personalized payment reminder message.
-        
+
         Args:
             member: Member information
             overdue_amount: Amount owed
             due_date: Original due date
-            
+
         Returns:
             Personalized reminder message
         """
         days_overdue = (datetime.utcnow() - due_date).days
-        
+
         messages = [
             {"role": "system", "content": self.system_prompt},
             {
@@ -111,15 +111,15 @@ class CollectionsAgent:
                 Amount Due: KES {overdue_amount:,.2f}
                 Days Overdue: {days_overdue}
                 Last Payment: {member.get('last_payment_date', 'N/A')}
-                
+
                 Tone: Professional, understanding, but clear about consequences.
                 Include: Payment methods, deadline, escalation warning if critical.
                 Keep it under 200 words."""
             },
         ]
-        
+
         return await openai_client.chat_completion(messages)
-    
+
     @with_circuit_breaker("collections")
     async def generate_collection_strategy(
         self,
@@ -127,10 +127,10 @@ class CollectionsAgent:
     ) -> dict[str, Any]:
         """
         Generate a collection strategy for a member.
-        
+
         Args:
             member_history: Payment history and interaction records
-            
+
         Returns:
             Collection strategy with timeline and actions
         """
@@ -140,13 +140,13 @@ class CollectionsAgent:
                 "role": "user",
                 "content": f"""Analyze this member's payment history and create a collection strategy:
                 {member_history}
-                
+
                 Consider:
                 - Payment patterns and history
                 - Previous interactions
                 - Days overdue
                 - Total amount owed
-                
+
                 Return strategy with:
                 1. Immediate actions (next 7 days)
                 2. Short-term plan (next 30 days)
@@ -154,9 +154,9 @@ class CollectionsAgent:
                 4. Special considerations"""
             },
         ]
-        
+
         return await openai_client.chat_completion(messages)
-    
+
     @with_circuit_breaker("collections")
     async def predict_collection_success(
         self,
@@ -164,10 +164,10 @@ class CollectionsAgent:
     ) -> dict[str, Any]:
         """
         Predict likelihood of successful collection.
-        
+
         Args:
             member_data: Member demographic and economic data
-            
+
         Returns:
             Success probability and factors
         """
@@ -177,17 +177,17 @@ class CollectionsAgent:
                 "role": "user",
                 "content": f"""Predict collection success likelihood based on this member profile:
                 {member_data}
-                
+
                 Analyze:
                 - Employment status
                 - Payment history consistency
                 - Communication responsiveness
                 - Property value vs. debt ratio
-                
+
                 Return probability (0-100), risk factors, and recommended approach"""
             },
         ]
-        
+
         return await openai_client.chat_completion(messages)
 
 

@@ -8,8 +8,8 @@ information retrieval, and knowledge organization for estate operations.
 from datetime import datetime
 from typing import Any, Optional
 
-from backend.app.core.ai_config import openai_client
-from backend.app.core.circuit_breaker import with_circuit_breaker
+from app.core.ai_config import openai_client
+from app.core.circuit_breaker import with_circuit_breaker
 
 
 class KnowledgeAgent:
@@ -28,7 +28,7 @@ class KnowledgeAgent:
         self.system_prompt = """You are a Knowledge Manager for Estate Manager.
         Organize and retrieve information for gated community management.
         Focus on policies, procedures, and best practices.
-        
+
         Provide clear, concise, and actionable information."""
 
     @with_circuit_breaker("knowledge")
@@ -102,9 +102,9 @@ class KnowledgeAgent:
             {
                 "role": "user",
                 "content": f"""Generate frequently asked questions about {topic} for estate residents.
-                
+
                 Context: {context or 'Standard estate management practices'}
-                
+
                 Provide 5-10 realistic questions and answers that residents commonly ask.
                 Focus on practical, actionable information.""",
             },

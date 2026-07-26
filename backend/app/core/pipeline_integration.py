@@ -94,7 +94,7 @@ PHASE_1_CONFIG = PhaseConfig(
         "001_initial_schema.py",
         "002_seed_data.py",
     ],
-    dependencies=["Phase 0"],
+    dependencies=["Phase 0: Project Foundation"],
     completion_percentage=95,
 )
 
@@ -198,16 +198,13 @@ PHASE_2_CONFIG = PhaseConfig(
         "/security/incidents",
         "/governance/meetings",
         "/maintenance/requests",
-        "/visitor/register",
-        "/communications/send",
-        "/gate/access",
     ],
     migrations=[
         "003_finance_module.py",
         "004_ai_platform.py",
         "005_core_domain_services.py",
     ],
-    dependencies=["Phase 1"],
+    dependencies=["Phase 1: Enterprise Architecture"],
     completion_percentage=100,
 )
 
@@ -228,10 +225,7 @@ PHASE_3_CONFIG = PhaseConfig(
         "frontend-mobile/src/services/SyncService.ts",
 
         # Production Features
-        "services/notification_service.py",
-        "services/search_service.py",
-        "services/dashboard_service.py",
-        "services/batch_service.py",
+        "services/notifications.py",
     ],
     tables=[
         # AI Collections
@@ -269,7 +263,7 @@ PHASE_3_CONFIG = PhaseConfig(
     migrations=[
         "006_phase_3_advanced_features.py",
     ],
-    dependencies=["Phase 2"],
+    dependencies=["Phase 2: Core Domain Services"],
     completion_percentage=100,
 )
 
@@ -377,17 +371,17 @@ class PipelineConfig:
 EXPECTED_TABLE_COUNT = {
     "Phase 0": 0,
     "Phase 1": 8,
-    "Phase 2": 19,
-    "Phase 3": 16,
-    "Total": 44,
+    "Phase 2": 28,
+    "Phase 3": 15,
+    "Total": 51,
 }
 
 EXPECTED_ENDPOINT_COUNT = {
     "Phase 0": 2,
     "Phase 1": 30,
-    "Phase 2": 89,
+    "Phase 2": 100,
     "Phase 3": 36,
-    "Total": 155,
+    "Total": 168,
 }
 
 EXPECTED_MIGRATION_COUNT = {

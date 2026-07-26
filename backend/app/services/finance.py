@@ -503,3 +503,39 @@ class FinanceService:
             net_income=net_income,
             accounts=accounts_summary,
         )
+
+    async def delete_gl_account(self, account_id: int) -> bool:
+        """Delete a GL account."""
+        account = await self.get_gl_account(account_id)
+        if not account:
+            return False
+
+        # Check if account has transactions
+        stmt = select(func.count(Transaction.id)).where(Transaction.gl_account_id == account_id)
+        result = await self.db.execute(stmt)
+        if result.scalar() > 0:
+            raise ValueError("Cannot delete account with transactions. Deactivate it instead.")
+
+        await self.db.delete(account)
+        return True
+
+    async def delete_transaction(self, transaction_id: int) -> bool:
+        """Delete a transaction and update account balance."""
+        stmt = select(Transaction).where(Transaction.id == transaction_id)
+        result = await self.db.execute(stmt)
+        transaction = result.scalar_one_or_none()
+
+        if not transaction:
+            return False
+
+        # Reverse balance impact before deleting
+        account = await self.get_gl_account(transaction.gl_account_id)
+        if account:
+            if transaction.transaction_type == "debit":
+                account.balance -= transaction.amount
+            else:
+                account.balance += transaction.amount
+            self.db.add(account)
+
+        await self.db.delete(transaction)
+        return True

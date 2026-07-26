@@ -6,11 +6,13 @@ Routes:
   GET    /api/v1/finance/gl-accounts
   GET    /api/v1/finance/gl-accounts/{id}
   PUT    /api/v1/finance/gl-accounts/{id}
+  DELETE /api/v1/finance/gl-accounts/{id}
 
   POST   /api/v1/finance/transactions
   GET    /api/v1/finance/transactions
   GET    /api/v1/finance/transactions/{id}
   PUT    /api/v1/finance/transactions/{id}
+  DELETE /api/v1/finance/transactions/{id}
 
   POST   /api/v1/finance/reconcile
   GET    /api/v1/finance/reconcile
@@ -48,7 +50,7 @@ from app.schemas.finance import (
 )
 from app.services.finance import FinanceService
 
-router = APIRouter(prefix="/api/v1/finance", tags=["Finance"])
+router = APIRouter(tags=["Finance"])
 
 
 # ==================== GL ACCOUNTS ====================
@@ -66,6 +68,25 @@ async def create_gl_account(
     account = await service.create_gl_account(data)
     await db.commit()
     return account
+
+
+@router.delete("/gl-accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_gl_account(
+    account_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Delete GL account."""
+    await verify_permission(current_user, "finance:write", db)
+
+    service = FinanceService(db)
+    try:
+        success = await service.delete_gl_account(account_id)
+        if not success:
+            raise HTTPException(status_code=404, detail="GL account not found")
+        await db.commit()
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("/gl-accounts", response_model=dict)
@@ -131,6 +152,25 @@ async def update_gl_account(
 
     await db.commit()
     return account
+
+
+@router.delete("/gl-accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_gl_account(
+    account_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Delete GL account."""
+    await verify_permission(current_user, "finance:write", db)
+
+    service = FinanceService(db)
+    try:
+        success = await service.delete_gl_account(account_id)
+        if not success:
+            raise HTTPException(status_code=404, detail="GL account not found")
+        await db.commit()
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 # ==================== TRANSACTIONS ====================
@@ -222,6 +262,22 @@ async def update_transaction(
 
     await db.commit()
     return transaction
+
+
+@router.delete("/transactions/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_transaction(
+    transaction_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Delete transaction."""
+    await verify_permission(current_user, "finance:write", db)
+
+    service = FinanceService(db)
+    success = await service.delete_transaction(transaction_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    await db.commit()
 
 
 # ==================== RECONCILIATION ====================

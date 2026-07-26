@@ -8,14 +8,14 @@ handling queries about members, properties, finances, security, and more.
 from datetime import datetime
 from typing import Any, Optional
 
-from backend.app.core.ai_config import openai_client, ai_settings
-from backend.app.core.circuit_breaker import with_circuit_breaker
+from app.core.ai_config import openai_client, ai_settings
+from app.core.circuit_breaker import with_circuit_breaker
 
 
 class EstateAssistantAgent:
     """
     EstateGPT conversational AI assistant for gated community management.
-    
+
     Handles:
     - Natural language queries
     - Member information lookup
@@ -24,11 +24,11 @@ class EstateAssistantAgent:
     - Security information
     - Report generation
     """
-    
+
     def __init__(self):
         self.system_prompt = """You are EstateGPT, an AI assistant for Estate Manager.
         You help administrators of Kenyan gated communities manage their estates efficiently.
-        
+
         You can answer questions about:
         - Member information and balances
         - Property details and ownership
@@ -36,9 +36,9 @@ class EstateAssistantAgent:
         - Security incidents and patrols
         - Maintenance requests and work orders
         - Governance meetings and resolutions
-        
+
         Be concise, helpful, and professional. Use Kenyan context where relevant."""
-    
+
     @with_circuit_breaker("estate_assistant")
     async def process_query(
         self,
@@ -47,11 +47,11 @@ class EstateAssistantAgent:
     ) -> dict[str, Any]:
         """
         Process a natural language query.
-        
+
         Args:
             query: User's question or request
             context: Optional context (estate_id, user_role, etc.)
-            
+
         Returns:
             Response with answer and relevant data
         """
@@ -59,21 +59,21 @@ class EstateAssistantAgent:
             {"role": "system", "content": self.system_prompt},
             {"role": "user", "content": query},
         ]
-        
+
         if context:
             messages.insert(1, {
                 "role": "system",
                 "content": f"Context: {context}",
             })
-        
+
         response = await openai_client.chat_completion(messages)
-        
+
         return {
             "response": response,
             "timestamp": datetime.utcnow().isoformat(),
             "query": query,
         }
-    
+
     @with_circuit_breaker("estate_assistant")
     async def get_dashboard_summary(
         self,
@@ -81,10 +81,10 @@ class EstateAssistantAgent:
     ) -> dict[str, Any]:
         """
         Generate a dashboard summary for the estate.
-        
+
         Args:
             estate_data: Summary data about the estate
-            
+
         Returns:
             Formatted dashboard insights
         """
@@ -94,7 +94,7 @@ class EstateAssistantAgent:
                 "role": "user",
                 "content": f"""Generate an executive dashboard summary for this estate:
                 {estate_data}
-                
+
                 Include:
                 - Key metrics (members, occupancy, collection rate)
                 - Outstanding issues
@@ -103,15 +103,15 @@ class EstateAssistantAgent:
                 - Action items"""
             },
         ]
-        
+
         response = await openai_client.chat_completion(messages)
-        
+
         return {
             "summary": response,
             "generated_at": datetime.utcnow().isoformat(),
             "data_points": len(estate_data),
         }
-    
+
     @with_circuit_breaker("estate_assistant")
     async def generate_report(
         self,
@@ -120,11 +120,11 @@ class EstateAssistantAgent:
     ) -> str:
         """
         Generate a report based on data.
-        
+
         Args:
             report_type: Type of report (financial, occupancy, security, etc.)
             data: Data to include in report
-            
+
         Returns:
             Formatted report text
         """
@@ -134,7 +134,7 @@ class EstateAssistantAgent:
                 "role": "user",
                 "content": f"""Generate a {report_type} report based on this data:
                 {data}
-                
+
                 Include:
                 - Executive summary
                 - Key findings
@@ -143,7 +143,7 @@ class EstateAssistantAgent:
                 - Action items"""
             },
         ]
-        
+
         return await openai_client.chat_completion(messages)
 
 

@@ -8,8 +8,8 @@ structured minutes, action items, and follow-up recommendations.
 from datetime import datetime
 from typing import Any, Optional
 
-from backend.app.core.ai_config import openai_client
-from backend.app.core.circuit_breaker import with_circuit_breaker
+from app.core.ai_config import openai_client
+from app.core.circuit_breaker import with_circuit_breaker
 
 
 class MeetingMinutesAgent:
@@ -28,7 +28,7 @@ class MeetingMinutesAgent:
         self.system_prompt = """You are a Meeting Minutes Assistant for Estate Manager.
         Process meeting transcripts and generate professional minutes.
         Focus on decisions, action items, and responsible parties.
-        
+
         Be concise and ensure all decisions are clearly documented."""
 
     @with_circuit_breaker("meeting_minutes")
@@ -52,20 +52,20 @@ class MeetingMinutesAgent:
             {
                 "role": "user",
                 "content": f"""Process this meeting transcript into structured minutes:
-                
+
                 Meeting: {meeting_info.get('title', 'Board Meeting')}
                 Date: {meeting_info.get('date', 'Unknown')}
                 Attendees: {meeting_info.get('attendees', [])}
-                
+
                 Transcript:
                 {transcript}
-                
+
                 Extract:
                 - Key decisions made
                 - Action items with responsible parties
                 - Next meeting date
                 - Resolutions passed
-                
+
                 Return JSON with: decisions (list), action_items (list),
                 resolutions (list), next_meeting, summary""",
             },
@@ -101,9 +101,9 @@ class MeetingMinutesAgent:
             {
                 "role": "user",
                 "content": f"""Extract all action items from this transcript:
-                
+
                 {transcript}
-                
+
                 Format each as:
                 - Action: specific task
                 - Responsible: person or team
@@ -133,9 +133,9 @@ class MeetingMinutesAgent:
             {
                 "role": "user",
                 "content": f"""Format these meeting minutes into a professional document:
-                
+
                 {minutes_data}
-                
+
                 Include:
                 - Header with meeting info
                 - Attendance list

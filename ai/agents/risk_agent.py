@@ -8,8 +8,8 @@ including financial defaults, security threats, and operational risks.
 from datetime import datetime
 from typing import Any, Optional
 
-from backend.app.core.ai_config import openai_client
-from backend.app.core.circuit_breaker import with_circuit_breaker
+from app.core.ai_config import openai_client
+from app.core.circuit_breaker import with_circuit_breaker
 
 
 class RiskAgent:
@@ -28,7 +28,7 @@ class RiskAgent:
         self.system_prompt = """You are a Risk Analyst for Estate Manager.
         Predict potential risks and issues based on estate data patterns.
         Focus on financial defaults, security vulnerabilities, and operational issues.
-        
+
         Provide actionable risk assessments and mitigation strategies."""
 
     @with_circuit_breaker("risk")
@@ -50,16 +50,16 @@ class RiskAgent:
             {
                 "role": "user",
                 "content": f"""Assess default risk for this member based on their profile and history:
-                
+
                 {member_data}
-                
+
                 Analyze:
                 - Payment history consistency
                 - Days overdue trend
                 - Account balance trajectory
                 - Communication responsiveness
                 - Property value vs. debt ratio
-                
+
                 Return JSON with: risk_score (0-100), risk_level (low/medium/high/critical),
                 contributing_factors (list), recommended_actions (list), confidence (0-1)""",
             },

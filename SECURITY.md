@@ -88,6 +88,7 @@ For members and stakeholders in the EU, we implement:
 
 - **Authentication**: JWT-based with refresh tokens, MFA support
 - **Authorization**: Role-Based Access Control (RBAC) with 15+ roles
+- **CSRF Protection**: X-CSRF-Token header validation for state-changing operations
 - **Encryption**: AES-256 for data at rest, TLS 1.3 for data in transit
 - **Audit Logging**: All critical actions logged with immutable trail
 - **Input Validation**: Sanitization to prevent injection attacks

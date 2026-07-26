@@ -8,8 +8,8 @@ financial management including cash flow analysis, budget variance, and financia
 from datetime import datetime
 from typing import Any, Optional
 
-from backend.app.core.ai_config import openai_client
-from backend.app.core.circuit_breaker import with_circuit_breaker
+from app.core.ai_config import openai_client
+from app.core.circuit_breaker import with_circuit_breaker
 
 
 class FinanceAgent:
@@ -28,7 +28,7 @@ class FinanceAgent:
         self.system_prompt = """You are a Finance Analyst for Estate Manager.
         Analyze financial data and provide insights for gated community management.
         Focus on cash flow, budget variance, and financial health.
-        
+
         Be professional and data-driven in your analysis."""
 
     @with_circuit_breaker("finance")
@@ -52,18 +52,18 @@ class FinanceAgent:
             {
                 "role": "user",
                 "content": f"""Analyze this cash flow data and provide insights:
-                
+
                 Income: {income_data}
                 Expenses: {expense_data}
-                
+
                 Analyze:
                 - Monthly cash flow patterns
                 - Seasonal trends
                 - Cash flow consistency
                 - Liquidity indicators
                 - Red flags or concerns
-                
-                Return JSON with: total_income, total_expenses, net_cash_flow, 
+
+                Return JSON with: total_income, total_expenses, net_cash_flow,
                 trends (list), risk_level (low/medium/high), recommendations (list)""",
             },
         ]
@@ -102,17 +102,17 @@ class FinanceAgent:
             {
                 "role": "user",
                 "content": f"""Analyze budget vs actual variance and provide insights:
-                
+
                 Budget: {budget_data}
                 Actual: {actual_data}
-                
+
                 Calculate:
                 - Variance by category
                 - Percentage variance
                 - Overspending alerts
                 - Underspending opportunities
                 - Recommendations for next budget
-                
+
                 Return JSON with: total_budget, total_actual, overall_variance_pct,
                 category_variances (list), recommendations (list)""",
             },
@@ -208,9 +208,9 @@ class FinanceAgent:
             {
                 "role": "user",
                 "content": f"""Generate a professional financial report for {period}:
-                
+
                 {data}
-                
+
                 Include:
                 - Executive summary
                 - Key financial metrics
@@ -246,15 +246,15 @@ class FinanceAgent:
             {
                 "role": "user",
                 "content": f"""Forecast cash flow for the next {projection_months} months based on:
-                
+
                 {historical_data}
-                
+
                 Consider:
                 - Seasonal patterns
                 - Member growth trends
                 - Typical expense patterns
                 - Economic factors
-                
+
                 Return JSON with monthly_breakdown (list), confidence_score (0-100),
                 key_assumptions (list), risk_factors (list)""",
             },

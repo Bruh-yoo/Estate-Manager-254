@@ -8,8 +8,8 @@ internal policies, providing compliance monitoring and recommendations.
 from datetime import datetime
 from typing import Any, Optional
 
-from backend.app.core.ai_config import openai_client
-from backend.app.core.circuit_breaker import with_circuit_breaker
+from app.core.ai_config import openai_client
+from app.core.circuit_breaker import with_circuit_breaker
 
 
 class ComplianceAgent:
@@ -38,7 +38,7 @@ class ComplianceAgent:
         self.system_prompt = """You are a Compliance Officer for Estate Manager in Kenya.
         Review estate operations for compliance with Kenyan regulations and policies.
         Focus on data protection, financial regulations, and governance requirements.
-        
+
         Be knowledgeable about Kenyan law and professional in your assessment."""
 
     @with_circuit_breaker("compliance")
@@ -60,9 +60,9 @@ class ComplianceAgent:
             {
                 "role": "user",
                 "content": f"""Review these data practices for Kenya Data Protection Act compliance:
-                
+
                 {data_practices}
-                
+
                 Check:
                 - Consent for data collection
                 - Purpose limitation
@@ -70,7 +70,7 @@ class ComplianceAgent:
                 - Accuracy of data
                 - Storage limitation
                 - Security measures
-                
+
                 Return JSON with: compliance_score (0-100), issues_found (list),
                 recommendations (list), next_review_date""",
             },
@@ -182,9 +182,9 @@ class ComplianceAgent:
             {
                 "role": "user",
                 "content": f"""Generate a compliance report for period: {period}
-                
+
                 {compliance_data}
-                
+
                 Include:
                 - Executive Summary
                 - Regulatory Framework

@@ -8,8 +8,8 @@ irregularities, compliance issues, and areas for improvement.
 from datetime import datetime
 from typing import Any, Optional
 
-from backend.app.core.ai_config import openai_client
-from backend.app.core.circuit_breaker import with_circuit_breaker
+from app.core.ai_config import openai_client
+from app.core.circuit_breaker import with_circuit_breaker
 
 
 class AuditAgent:
@@ -28,7 +28,7 @@ class AuditAgent:
         self.system_prompt = """You are an Audit Analyst for Estate Manager.
         Review estate records for compliance, accuracy, and irregularities.
         Focus on identifying patterns that may indicate issues.
-        
+
         Be thorough and objective in your analysis."""
 
     @with_circuit_breaker("audit")
@@ -52,16 +52,16 @@ class AuditAgent:
             {
                 "role": "user",
                 "content": f"""Review these transactions for audit purposes (period: {period or 'all time'}):
-                
+
                 {transactions}
-                
+
                 Check for:
                 - Unusually large or small amounts
                 - Duplicate transactions
                 - Missing documentation references
                 - Suspicious patterns
                 - Access control violations
-                
+
                 Return JSON with: total_transactions, irregularities_found (list),
                 risk_score (0-100), recommendations (list)""",
             },
@@ -187,9 +187,9 @@ class AuditAgent:
             {
                 "role": "user",
                 "content": f"""Generate a comprehensive audit report for {estate_name}:
-                
+
                 {audit_results}
-                
+
                 Include:
                 - Executive Summary
                 - Key Findings

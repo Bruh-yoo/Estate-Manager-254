@@ -1,0 +1,86 @@
+"""
+Gate Control API endpoints.
+"""
+
+from typing import Any, List, Optional
+from uuid import UUID
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.deps import get_current_user
+from app.db.session import get_db
+from app.models.user import User
+from app.schemas.combined_modules import (
+    GateAccessCreate,
+    GateAccessResponse,
+    GateAccessValidation,
+    GateAccessLogResponse,
+)
+from app.services.combined_services import DomainServicesHub
+
+router = APIRouter()
+
+
+@router.post("/access", response_model=GateAccessResponse, status_code=status.HTTP_201_CREATED)
+async def grant_access(
+    data: GateAccessCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Grant gate access to a person or vehicle."""
+    service = DomainServicesHub(db)
+    access = await service.grant_access(
+        access_type=data.access_type,
+        access_level=data.access_level,
+        user_id=current_user.id,
+        member_id=UUID(data.member_id) if data.member_id else None,
+        visitor_id=data.visitor_id,
+        vehicle_plate=data.vehicle_plate,
+        expires_at=data.expires_at,
+        reason=data.reason,
+    )
+    await db.commit()
+    return access
+
+
+@router.post("/validate", response_model=GateAccessLogResponse)
+async def validate_access(
+    data: GateAccessValidation,
+    db: AsyncSession = Depends(get_db),
+) -> Any:
+    """Validate gate access and log the attempt."""
+    service = DomainServicesHub(db)
+    is_valid, reason = await service.validate_access(data.access_id)
+
+    log = await service.log_access_attempt(
+        access_id=data.access_id,
+        access_granted=is_valid,
+        reason_denied=reason,
+    )
+    await db.commit()
+    return log
+
+
+@router.get("/logs", response_model=dict)
+async def list_access_logs(
+    access_id: Optional[int] = Query(None),
+    granted_only: bool = Query(False),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """List gate access logs."""
+    service = DomainServicesHub(db)
+    logs, total = await service.list_access_logs(
+        access_id=access_id,
+        granted_only=granted_only,
+        skip=skip,
+        limit=limit,
+    )
+    return {
+        "items": logs,
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+    }

@@ -120,6 +120,44 @@ services:
     depends_on:
       - backend
 
+  # Celery Worker
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: estate-worker
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - REDIS_URL=redis://redis:6379
+      - SECRET_KEY=${SECRET_KEY:-your-secret-key}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    command: celery -A app.core.celery_app worker --loglevel=info
+
+  # Celery Beat
+  beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: estate-beat
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - REDIS_URL=redis://redis:6379
+      - SECRET_KEY=${SECRET_KEY:-your-secret-key}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    command: celery -A app.core.celery_app beat --loglevel=info
+
 volumes:
   postgres_data:
   redis_data:

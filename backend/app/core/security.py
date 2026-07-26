@@ -261,6 +261,25 @@ async def get_current_user(*args, **kwargs):
     return await _get_current_user(*args, **kwargs)
 
 
+from fastapi import Header
+
+async def verify_csrf(
+    x_csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
+) -> None:
+    """
+    CSRF verification dependency.
+
+    Validates X-CSRF-Token header against secure cookie or session.
+    Currently implemented as a skeleton for Phase 2.
+    """
+    # TODO: Implement full double-submit cookie validation
+    if settings.ENVIRONMENT == "production" and not x_csrf_token:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="CSRF token missing",
+        )
+
+
 async def verify_permission(user, permission: str, db) -> None:
     """Compatibility helper for route modules that still import verify_permission."""
     if not user:

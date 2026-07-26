@@ -27,6 +27,9 @@ from app.api.v1.endpoints import (
     quickbooks,
     advanced_ai,
     password_reset,
+    visitor,
+    communications,
+    gate,
 )
 from fastapi import APIRouter
 
@@ -42,7 +45,7 @@ api_router.include_router(members.router, prefix="/members", tags=["members"])
 api_router.include_router(properties.router, prefix="/properties", tags=["properties"])
 api_router.include_router(contributions.router, prefix="/contributions", tags=["contributions"])
 api_router.include_router(payments.router, prefix="/payments", tags=["payments"])
-api_router.include_router(finance.router)
+api_router.include_router(finance.router, prefix="/finance", tags=["finance"])
 api_router.include_router(maintenance.router, prefix="/maintenance", tags=["maintenance"])
 api_router.include_router(security.router, prefix="/security", tags=["security"])
 api_router.include_router(governance.router, prefix="/governance", tags=["governance"])
@@ -50,3 +53,6 @@ api_router.include_router(ai.router, prefix="/ai", tags=["ai"])
 api_router.include_router(advanced_ai.router, prefix="/ai/advanced", tags=["ai-advanced"])
 api_router.include_router(excel.router, prefix="/excel", tags=["excel"])
 api_router.include_router(quickbooks.router, prefix="/quickbooks", tags=["quickbooks"])
+api_router.include_router(visitor.router, prefix="/visitor", tags=["visitor"])
+api_router.include_router(communications.router, prefix="/communications", tags=["communications"])
+api_router.include_router(gate.router, prefix="/gate", tags=["gate"])
