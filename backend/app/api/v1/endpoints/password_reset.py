@@ -3,7 +3,7 @@
 from datetime import timedelta
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, Field, EmailStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,20 +41,20 @@ async def request_password_reset(
     """Request password reset - sends email with token."""
     result = await db.execute(select(User).where(User.email == data.email))
     user = result.scalar_one_or_none()
-    
+
     if not user:
         # Don't reveal if email exists (security best practice)
         return {
             "success": True,
             "message": "If email exists, reset link will be sent",
         }
-    
+
     # Create password reset token (valid for 1 hour)
     reset_token = create_access_token(
         subject=str(user.id),
         expires_delta=timedelta(hours=1),
     )
-    
+
     # Send email with reset link
     email_service = EmailService()
     reset_link = f"{settings.FRONTEND_URL}/reset-password?token={reset_token}"
@@ -63,7 +63,7 @@ async def request_password_reset(
         name=user.first_name,
         reset_link=reset_link,
     )
-    
+
     return {
         "success": True,
         "message": "If email exists, reset link will be sent",
@@ -77,7 +77,7 @@ async def reset_password(
 ) -> Any:
     """Reset password using token."""
     from app.core.security import decode_token
-    
+
     try:
         payload = decode_token(data.token)
         user_id = payload.get("sub")
@@ -86,21 +86,21 @@ async def reset_password(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired reset token",
         )
-    
+
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
-    
+
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found",
         )
-    
+
     # Update password
     user.password_hash = get_password_hash(data.new_password)
     db.add(user)
     await db.commit()
-    
+
     return {
         "success": True,
         "message": "Password reset successfully",

@@ -22,7 +22,6 @@ class SecurityIncidentBase(BaseModel):
 
 class SecurityIncidentCreate(SecurityIncidentBase):
     """Create incident request."""
-    pass
 
 
 class SecurityIncidentUpdate(BaseModel):
@@ -45,7 +44,7 @@ class SecurityIncidentResponse(SecurityIncidentBase):
     updated_at: datetime
     alert_count: int = 0
     response_count: int = 0
-    
+
     class Config:
         from_attributes = True
 
@@ -85,7 +84,7 @@ class SecurityAlertResponse(BaseModel):
     escalated_to: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -116,7 +115,7 @@ class SecurityResponseDetail(BaseModel):
     effectiveness_notes: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -130,12 +129,12 @@ class SecurityIncidentSummary(BaseModel):
     investigating_count: int
     resolved_count: int
     closed_count: int
-    
+
     critical_count: int
     high_count: int
     medium_count: int
     low_count: int
-    
+
     by_type: dict = Field(default_factory=dict)
     by_location: dict = Field(default_factory=dict)
     trend_last_30_days: int
@@ -147,7 +146,7 @@ class SecurityDashboard(BaseModel):
     open_incidents: int
     unacknowledged_alerts: int
     pending_responses: int
-    
+
     critical_incidents: List[SecurityIncidentResponse] = []
     recent_alerts: List[SecurityAlertResponse] = []
     incident_summary: SecurityIncidentSummary

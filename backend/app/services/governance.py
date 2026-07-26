@@ -2,11 +2,11 @@
 Governance service - Meeting management, resolutions, voting, minutes.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import List, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import and_, desc, func, select, update
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -77,7 +77,7 @@ class GovernanceService:
     ) -> Tuple[List[GovernanceMeeting], int]:
         """List meetings with filtering."""
         query = select(GovernanceMeeting)
-        
+
         if meeting_type:
             query = query.where(GovernanceMeeting.meeting_type == meeting_type)
         if status:
@@ -93,7 +93,7 @@ class GovernanceService:
             count_stmt = count_stmt.where(GovernanceMeeting.status == status)
         if future_only:
             count_stmt = count_stmt.where(GovernanceMeeting.meeting_date >= datetime.utcnow())
-        
+
         count_result = await self.db.execute(count_stmt)
         total = count_result.scalar()
 
@@ -174,7 +174,7 @@ class GovernanceService:
     ) -> Tuple[List[GovernanceResolution], int]:
         """List resolutions."""
         query = select(GovernanceResolution)
-        
+
         if meeting_id:
             query = query.where(GovernanceResolution.meeting_id == meeting_id)
         if status:
@@ -185,7 +185,7 @@ class GovernanceService:
             count_stmt = count_stmt.where(GovernanceResolution.meeting_id == meeting_id)
         if status:
             count_stmt = count_stmt.where(GovernanceResolution.status == status)
-        
+
         count_result = await self.db.execute(count_stmt)
         total = count_result.scalar()
 
@@ -225,7 +225,7 @@ class GovernanceService:
             proxy_voter_id=data.proxy_voter_id,
         )
         self.db.add(vote)
-        
+
         # Update vote counts
         resolution = await self.get_resolution(data.resolution_id)
         if resolution:
@@ -235,7 +235,7 @@ class GovernanceService:
                 resolution.votes_against += 1
             elif data.vote == "abstain":
                 resolution.votes_abstain += 1
-        
+
         await self.db.flush()
         await self.db.refresh(vote)
         return vote
@@ -275,7 +275,7 @@ class GovernanceService:
             return None
 
         total_votes = resolution.votes_for + resolution.votes_against + resolution.votes_abstain
-        
+
         if total_votes == 0:
             return resolution
 
@@ -330,18 +330,18 @@ class GovernanceService:
     ) -> Tuple[List[GovernanceMinutes], int]:
         """List minutes."""
         query = select(GovernanceMinutes)
-        
+
         if meeting_id:
             query = query.where(GovernanceMinutes.meeting_id == meeting_id)
         if approved_only:
-            query = query.where(GovernanceMinutes.approved == True)
+            query = query.where(GovernanceMinutes.approved)
 
         count_stmt = select(func.count(GovernanceMinutes.id))
         if meeting_id:
             count_stmt = count_stmt.where(GovernanceMinutes.meeting_id == meeting_id)
         if approved_only:
-            count_stmt = count_stmt.where(GovernanceMinutes.approved == True)
-        
+            count_stmt = count_stmt.where(GovernanceMinutes.approved)
+
         count_result = await self.db.execute(count_stmt)
         total = count_result.scalar()
 
@@ -421,14 +421,14 @@ class GovernanceService:
 
         passed = await self.db.execute(
             select(func.count(GovernanceResolution.id)).where(
-                GovernanceResolution.passed == True
+                GovernanceResolution.passed
             )
         )
         passed_count = passed.scalar() or 0
 
         rejected = await self.db.execute(
             select(func.count(GovernanceResolution.id)).where(
-                GovernanceResolution.passed == False
+                GovernanceResolution.passed is False
             )
         )
         rejected_count = rejected.scalar() or 0
@@ -442,7 +442,7 @@ class GovernanceService:
     async def get_unapproved_minutes_count(self) -> int:
         """Get count of unapproved minutes."""
         stmt = select(func.count(GovernanceMinutes.id)).where(
-            GovernanceMinutes.approved == False
+            GovernanceMinutes.approved is False
         )
         result = await self.db.execute(stmt)
         return result.scalar() or 0

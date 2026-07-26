@@ -42,17 +42,17 @@ async def get_members(
 ) -> Any:
     """
     Get all members.
-    
+
     Returns a paginated list of all members in the system.
     Uses offset/limit pagination for simple implementation.
     Requires 'members:read' permission.
-    
+
     Args:
         skip: Number of records to skip (for pagination)
         limit: Maximum number of records to return
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Returns:
         List of MemberResponse objects
     """
@@ -70,18 +70,18 @@ async def get_member(
 ) -> Any:
     """
     Get member by ID.
-    
+
     Returns detailed information about a specific member.
     Requires 'members:read' permission.
-    
+
     Args:
         member_id: UUID of the member to retrieve
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Returns:
         MemberDetailResponse with member details
-        
+
     Raises:
         HTTPException: 404 if member not found
     """
@@ -106,25 +106,25 @@ async def create_member(
 ) -> Any:
     """
     Create a new member.
-    
+
     Creates a member profile for an existing user.
     The user must exist and not already have a member profile.
     Requires 'members:manage' permission.
-    
+
     Args:
         member_data: Member creation data
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Returns:
         MemberResponse with created member
-        
+
     Raises:
         HTTPException: 404 if user not found
         HTTPException: 400 if member already exists
     """
     service = MemberService(db)
-    
+
     try:
         member = await service.create(member_data, current_user)
         return MemberResponse.model_validate(member)
@@ -145,20 +145,20 @@ async def update_member(
 ) -> Any:
     """
     Update member data.
-    
+
     Updates only the fields provided in the request.
     Uses exclude_unset to only update provided fields.
     Requires 'members:manage' permission.
-    
+
     Args:
         member_id: UUID of the member to update
         member_data: Member update data
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Returns:
         MemberResponse with updated member
-        
+
     Raises:
         HTTPException: 404 if member not found
     """
@@ -183,16 +183,16 @@ async def delete_member(
 ) -> None:
     """
     Delete a member.
-    
+
     Removes the member profile. Note that this does not
     delete the associated user account.
     Requires 'members:manage' permission.
-    
+
     Args:
         member_id: UUID of the member to delete
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Raises:
         HTTPException: 404 if member not found
     """

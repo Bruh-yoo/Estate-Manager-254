@@ -3,7 +3,6 @@ UNIFIED PHASE 0-3 DEPLOYMENT CONFIGURATION
 Complete deployment pipeline for all phases
 """
 
-import os
 from typing import Dict, List, Any
 from dataclasses import dataclass, asdict
 from enum import Enum
@@ -32,9 +31,9 @@ class DeploymentPhaseConfig:
 
 class UnifiedDeploymentPipeline:
     """Unified deployment pipeline for all phases"""
-    
+
     # ==================== PHASE CONFIGURATIONS ====================
-    
+
     PHASE_0_DEPLOYMENT = DeploymentPhaseConfig(
         phase=0,
         name="Phase 0: Foundation",
@@ -59,7 +58,7 @@ class UnifiedDeploymentPipeline:
             "Check repository structure",
         ]
     )
-    
+
     PHASE_1_DEPLOYMENT = DeploymentPhaseConfig(
         phase=1,
         name="Phase 1: Architecture",
@@ -84,7 +83,7 @@ class UnifiedDeploymentPipeline:
             "Check API routers registered",
         ]
     )
-    
+
     PHASE_2_DEPLOYMENT = DeploymentPhaseConfig(
         phase=2,
         name="Phase 2: Core Services",
@@ -115,7 +114,7 @@ class UnifiedDeploymentPipeline:
             "Verify service layer initialized",
         ]
     )
-    
+
     PHASE_3_DEPLOYMENT = DeploymentPhaseConfig(
         phase=3,
         name="Phase 3: Advanced Features",
@@ -144,9 +143,9 @@ class UnifiedDeploymentPipeline:
             "Verify production monitoring configured",
         ]
     )
-    
+
     # ==================== DEPLOYMENT ORCHESTRATION ====================
-    
+
     @classmethod
     def get_deployment_phases(cls) -> List[DeploymentPhaseConfig]:
         """Get all deployment phases in order"""
@@ -156,7 +155,7 @@ class UnifiedDeploymentPipeline:
             cls.PHASE_2_DEPLOYMENT,
             cls.PHASE_3_DEPLOYMENT,
         ]
-    
+
     @classmethod
     def get_phase_dependencies(cls, phase: int) -> List[int]:
         """Get phase dependencies"""
@@ -167,29 +166,29 @@ class UnifiedDeploymentPipeline:
             3: [2],
         }
         return dependencies.get(phase, [])
-    
+
     @classmethod
     def get_deployment_order(cls) -> List[int]:
         """Get correct deployment order"""
         return [0, 1, 2, 3]
-    
+
     @classmethod
     def verify_deployment_prerequisites(cls, phase: int) -> Dict[str, bool]:
         """Verify prerequisites before deploying a phase"""
         config = cls.get_deployment_phases()[phase]
-        
+
         results = {}
         for check in config.pre_deployment_checks:
             results[check] = None  # To be verified by deployment script
-        
+
         return results
-    
+
     @classmethod
     def get_deployment_script(cls, phase: int) -> str:
         """Get deployment script for a phase"""
         config = cls.get_deployment_phases()[phase]
-        
-        script = f"""#!/bin/bash
+
+        script = """#!/bin/bash
 # Deployment script for {config.name}
 
 set -e  # Exit on error
@@ -200,29 +199,29 @@ echo "=================================="
 
 # Pre-deployment checks
 """
-        
+
         for check in config.pre_deployment_checks:
             script += f'echo "Checking: {check}"\n'
-        
+
         # Database migration
         if config.requires_migration:
             script += "\n# Database migration\necho 'Running database migration...'\nalembic upgrade head\n"
-        
+
         # Seed data
         if config.requires_seed_data:
             script += "\n# Seed data\necho 'Seeding initial data...'\npython -m backend.scripts.seed_data\n"
-        
+
         # Health checks
         script += f"\n# Health checks\n"
         for health_check in config.health_checks[:3]:
             script += f'echo "Health check: {health_check}"\n'
-        
+
         script += """
 echo "=================================="
 echo "Deployment completed successfully"
 echo "=================================="
 """
-        
+
         return script
 
 
@@ -230,16 +229,16 @@ echo "=================================="
 
 class DeploymentOrchestrator:
     """Orchestrates complete Phase 0-3 deployment"""
-    
+
     def __init__(self, environment: Environment = Environment.LOCAL):
         self.environment = environment
         self.deployment_phases = UnifiedDeploymentPipeline.get_deployment_phases()
         self.deployment_status = {}
-    
+
     def get_deployment_plan(self) -> Dict[str, Any]:
         """Get complete deployment plan"""
         phases = []
-        
+
         for phase_config in self.deployment_phases:
             if self.should_deploy_phase(phase_config.phase):
                 phases.append({
@@ -250,14 +249,14 @@ class DeploymentOrchestrator:
                     "health_checks": len(phase_config.health_checks),
                     "smoke_tests": len(phase_config.smoke_tests),
                 })
-        
+
         return {
             "environment": self.environment.value,
             "deployment_phases": phases,
             "total_phases": len(phases),
             "deployment_order": UnifiedDeploymentPipeline.get_deployment_order(),
         }
-    
+
     def should_deploy_phase(self, phase: int) -> bool:
         """Determine if a phase should be deployed"""
         environment_phase_map = {
@@ -266,26 +265,26 @@ class DeploymentOrchestrator:
             Environment.STAGING: [0, 1, 2],
             Environment.PRODUCTION: [0, 1, 2, 3],
         }
-        
+
         allowed_phases = environment_phase_map.get(self.environment, [0])
         return phase in allowed_phases
-    
+
     def validate_phase_dependencies(self) -> Dict[int, bool]:
         """Validate all phase dependencies are met"""
         results = {}
-        
+
         for phase_config in self.deployment_phases:
             dependencies = UnifiedDeploymentPipeline.get_phase_dependencies(phase_config.phase)
-            
+
             # All dependencies must be deployed
             all_satisfied = all(
                 dep < phase_config.phase for dep in dependencies
             )
-            
+
             results[phase_config.phase] = all_satisfied
-        
+
         return results
-    
+
     def get_full_deployment_command(self) -> str:
         """Get complete deployment command for all phases"""
         commands = [
@@ -294,18 +293,18 @@ class DeploymentOrchestrator:
             "set -e",
             "",
         ]
-        
+
         for phase in UnifiedDeploymentPipeline.get_deployment_order():
             if self.should_deploy_phase(phase):
                 config = self.deployment_phases[phase]
                 commands.append(f"# Deploy {config.name}")
                 commands.append(f"echo 'Deploying Phase {phase}...'")
-                
+
                 if config.requires_migration:
                     commands.append(f"alembic upgrade head")
-                
+
                 commands.append("")
-        
+
         commands.append("echo 'All phases deployed successfully'")
         return "\n".join(commands)
 
@@ -330,17 +329,17 @@ def get_pipeline_configuration() -> Dict[str, Any]:
 if __name__ == "__main__":
     # Print deployment configuration
     import json
-    
-    print("="*70)
+
+    print("=" * 70)
     print("ESTATE MANAGER - UNIFIED DEPLOYMENT CONFIGURATION")
-    print("="*70 + "\n")
-    
+    print("=" * 70 + "\n")
+
     config = get_pipeline_configuration()
     print(json.dumps(config, indent=2, default=str))
-    
-    print("\n" + "="*70)
+
+    print("\n" + "=" * 70)
     print("DEPLOYMENT ORCHESTRATION")
-    print("="*70 + "\n")
-    
+    print("=" * 70 + "\n")
+
     orchestrator = DeploymentOrchestrator(Environment.PRODUCTION)
     print(json.dumps(orchestrator.get_deployment_plan(), indent=2))

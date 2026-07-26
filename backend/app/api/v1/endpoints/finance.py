@@ -6,25 +6,24 @@ Routes:
   GET    /api/v1/finance/gl-accounts
   GET    /api/v1/finance/gl-accounts/{id}
   PUT    /api/v1/finance/gl-accounts/{id}
-  
+
   POST   /api/v1/finance/transactions
   GET    /api/v1/finance/transactions
   GET    /api/v1/finance/transactions/{id}
   PUT    /api/v1/finance/transactions/{id}
-  
+
   POST   /api/v1/finance/reconcile
   GET    /api/v1/finance/reconcile
   GET    /api/v1/finance/trial-balance
-  
+
   GET    /api/v1/finance/cash-flow-forecast
   POST   /api/v1/finance/cash-flow-forecast
-  
+
   GET    /api/v1/finance/summary
 """
 
-from datetime import datetime, date
+from datetime import date
 from typing import Optional
-from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,8 +43,6 @@ from app.schemas.finance import (
     TrialBalanceResponse,
     CashFlowForecastCreate,
     CashFlowForecastResponse,
-    TrialBalanceDetailResponse,
-    CashFlowForecastDetailResponse,
     FinancialSummary,
     AccountSummary,
 )
@@ -64,7 +61,7 @@ async def create_gl_account(
 ) -> GLAccountResponse:
     """Create a new GL account."""
     await verify_permission(current_user, "finance:write", db)
-    
+
     service = FinanceService(db)
     account = await service.create_gl_account(data)
     await db.commit()
@@ -82,7 +79,7 @@ async def list_gl_accounts(
 ) -> dict:
     """List GL accounts."""
     await verify_permission(current_user, "finance:read", db)
-    
+
     service = FinanceService(db)
     accounts, total = await service.list_gl_accounts(
         account_type=account_type,
@@ -106,13 +103,13 @@ async def get_gl_account(
 ) -> GLAccountResponse:
     """Get GL account by ID."""
     await verify_permission(current_user, "finance:read", db)
-    
+
     service = FinanceService(db)
     account = await service.get_gl_account(account_id)
-    
+
     if not account:
         raise HTTPException(status_code=404, detail="GL account not found")
-    
+
     return account
 
 
@@ -125,20 +122,22 @@ async def update_gl_account(
 ) -> GLAccountResponse:
     """Update GL account."""
     await verify_permission(current_user, "finance:write", db)
-    
+
     service = FinanceService(db)
     account = await service.update_gl_account(account_id, data)
-    
+
     if not account:
         raise HTTPException(status_code=404, detail="GL account not found")
-    
+
     await db.commit()
     return account
 
 
 # ==================== TRANSACTIONS ====================
 
-@router.post("/transactions", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/transactions",
+             response_model=TransactionResponse,
+             status_code=status.HTTP_201_CREATED)
 async def create_transaction(
     data: TransactionCreate,
     current_user: User = Depends(get_current_user),
@@ -146,7 +145,7 @@ async def create_transaction(
 ) -> TransactionResponse:
     """Create a new transaction."""
     await verify_permission(current_user, "finance:write", db)
-    
+
     service = FinanceService(db)
     try:
         transaction = await service.create_transaction(data, current_user.id)
@@ -169,7 +168,7 @@ async def list_transactions(
 ) -> dict:
     """List transactions."""
     await verify_permission(current_user, "finance:read", db)
-    
+
     service = FinanceService(db)
     transactions, total = await service.list_transactions(
         account_id=account_id,
@@ -195,13 +194,13 @@ async def get_transaction(
 ) -> TransactionResponse:
     """Get transaction by ID."""
     await verify_permission(current_user, "finance:read", db)
-    
+
     service = FinanceService(db)
     transaction = await service.get_transaction(transaction_id)
-    
+
     if not transaction:
         raise HTTPException(status_code=404, detail="Transaction not found")
-    
+
     return transaction
 
 
@@ -214,20 +213,22 @@ async def update_transaction(
 ) -> TransactionResponse:
     """Update transaction."""
     await verify_permission(current_user, "finance:write", db)
-    
+
     service = FinanceService(db)
     transaction = await service.update_transaction(transaction_id, data)
-    
+
     if not transaction:
         raise HTTPException(status_code=404, detail="Transaction not found")
-    
+
     await db.commit()
     return transaction
 
 
 # ==================== RECONCILIATION ====================
 
-@router.post("/reconcile", response_model=ReconciliationResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/reconcile",
+             response_model=ReconciliationResponse,
+             status_code=status.HTTP_201_CREATED)
 async def create_reconciliation(
     data: ReconciliationCreate,
     current_user: User = Depends(get_current_user),
@@ -235,7 +236,7 @@ async def create_reconciliation(
 ) -> ReconciliationResponse:
     """Create account reconciliation."""
     await verify_permission(current_user, "finance:reconcile", db)
-    
+
     service = FinanceService(db)
     reconciliation = await service.create_reconciliation(data, current_user.id)
     await db.commit()
@@ -255,7 +256,7 @@ async def list_reconciliations(
 ) -> dict:
     """List reconciliation records."""
     await verify_permission(current_user, "finance:read", db)
-    
+
     service = FinanceService(db)
     reconciliations, total = await service.list_reconciliations(
         account_id=account_id,
@@ -283,21 +284,23 @@ async def get_trial_balance(
 ) -> TrialBalanceResponse:
     """Get trial balance for a date."""
     await verify_permission(current_user, "finance:read", db)
-    
+
     service = FinanceService(db)
-    
+
     # Check if exists, generate if not
     trial_balance = await service.get_trial_balance(as_of_date)
     if not trial_balance:
         trial_balance = await service.generate_trial_balance(as_of_date, current_user.id)
         await db.commit()
-    
+
     return trial_balance
 
 
 # ==================== CASH FLOW FORECAST ====================
 
-@router.post("/cash-flow-forecast", response_model=CashFlowForecastResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/cash-flow-forecast",
+             response_model=CashFlowForecastResponse,
+             status_code=status.HTTP_201_CREATED)
 async def create_cash_flow_forecast(
     data: CashFlowForecastCreate,
     current_user: User = Depends(get_current_user),
@@ -305,7 +308,7 @@ async def create_cash_flow_forecast(
 ) -> CashFlowForecastResponse:
     """Create cash flow forecast."""
     await verify_permission(current_user, "finance:write", db)
-    
+
     service = FinanceService(db)
     forecast = await service.create_cash_flow_forecast(
         month=data.month,
@@ -331,7 +334,7 @@ async def list_cash_flow_forecasts(
 ) -> dict:
     """List cash flow forecasts."""
     await verify_permission(current_user, "finance:read", db)
-    
+
     service = FinanceService(db)
     forecasts, total = await service.list_cash_flow_forecasts(
         year=year,
@@ -356,13 +359,13 @@ async def get_financial_summary(
 ) -> FinancialSummary:
     """Get overall financial summary."""
     await verify_permission(current_user, "finance:read", db)
-    
+
     service = FinanceService(db)
     summary = await service.get_financial_summary(as_of_date)
-    
+
     if not summary:
         raise HTTPException(status_code=404, detail="No accounts found")
-    
+
     return summary
 
 
@@ -376,11 +379,11 @@ async def get_account_summary(
 ) -> AccountSummary:
     """Get account activity summary."""
     await verify_permission(current_user, "finance:read", db)
-    
+
     service = FinanceService(db)
     summary = await service.get_account_summary(account_id, start_date, end_date)
-    
+
     if not summary:
         raise HTTPException(status_code=404, detail="Account not found")
-    
+
     return summary

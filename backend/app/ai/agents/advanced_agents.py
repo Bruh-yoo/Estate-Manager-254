@@ -3,17 +3,14 @@ Advanced AI Agents Module for Estate Manager
 Implements Collections, Compliance, Risk, and Forecasting AI agents
 """
 
-from typing import List, Dict, Any, Optional
-from datetime import datetime, timedelta
-from decimal import Decimal
+from typing import List, Dict, Any
+from datetime import datetime
 from abc import ABC, abstractmethod
 import logging
 
-from sqlalchemy import Column, Integer, String, Float, DateTime, JSON, Boolean, ForeignKey, Numeric
-from sqlalchemy.orm import relationship
+from sqlalchemy import Column, Integer, String, Float, DateTime, JSON, ForeignKey
 
 from app.db.base import Base
-from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -22,28 +19,26 @@ logger = logging.getLogger(__name__)
 
 class BaseAIAgent(ABC):
     """Base class for all AI agents"""
-    
+
     def __init__(self, llm_client=None, rag_system=None):
         self.llm = llm_client
         self.rag = rag_system
-    
+
     @abstractmethod
     async def execute(self, **kwargs) -> Any:
         """Execute agent logic"""
-        pass
-    
+
     @abstractmethod
     async def validate_inputs(self, **kwargs) -> bool:
         """Validate input parameters"""
-        pass
-    
+
     async def augment_with_context(self, query: str) -> str:
         """Enhance query with relevant context via RAG"""
         if self.rag:
             context = await self.rag.retrieve_context(query)
             return self.rag.augment_prompt(query, context)
         return query
-    
+
     async def log_execution(self, agent_name: str, inputs: dict, output: Any):
         """Log agent execution for audit trail"""
         logger.info(f"Agent: {agent_name}, Inputs: {inputs}, Output: {output}")
@@ -54,7 +49,7 @@ class BaseAIAgent(ABC):
 class AICollectionStrategy(Base):
     """Collection strategy from Collections AI Agent"""
     __tablename__ = "ai_collection_strategies"
-    
+
     id = Column(Integer, primary_key=True)
     member_id = Column(Integer, ForeignKey("members.id"), nullable=False)
     strategy_type = Column(String(50))  # aggressive, moderate, gentle
@@ -68,7 +63,7 @@ class AICollectionStrategy(Base):
 class AIComplianceViolation(Base):
     """Compliance violation from Compliance AI Agent"""
     __tablename__ = "ai_compliance_violations"
-    
+
     id = Column(Integer, primary_key=True)
     violation_type = Column(String(100))  # dpa, gdpr, internal_policy
     severity = Column(String(20))  # critical, high, medium, low
@@ -82,7 +77,7 @@ class AIComplianceViolation(Base):
 class AIRiskAssessment(Base):
     """Risk assessment from Risk Assessment AI Agent"""
     __tablename__ = "ai_risk_assessments"
-    
+
     id = Column(Integer, primary_key=True)
     risk_category = Column(String(50))  # financial, operational, compliance, market
     risk_type = Column(String(100))
@@ -98,7 +93,7 @@ class AIRiskAssessment(Base):
 class AIForecast(Base):
     """Financial forecast from Forecasting AI Agent"""
     __tablename__ = "ai_forecasts"
-    
+
     id = Column(Integer, primary_key=True)
     forecast_type = Column(String(50))  # revenue, expense, cash_flow
     forecast_period = Column(String(20))  # monthly, quarterly, annual
@@ -114,7 +109,7 @@ class AIForecast(Base):
 class AICollectionEvent(Base):
     """Collections AI Agent execution tracking"""
     __tablename__ = "ai_collection_events"
-    
+
     id = Column(Integer, primary_key=True)
     strategy_id = Column(Integer, ForeignKey("ai_collection_strategies.id"))
     event_type = Column(String(50))  # sms_sent, email_sent, callback_scheduled
@@ -128,30 +123,30 @@ class AICollectionEvent(Base):
 
 class CollectionsAgent(BaseAIAgent):
     """Manages outstanding collections and recovery"""
-    
+
     async def execute(self, member_id: int, **kwargs) -> Dict[str, Any]:
         """Execute collections analysis"""
         if not await self.validate_inputs(member_id=member_id):
             return {"error": "Invalid inputs"}
-        
+
         analysis = {
             "arrears_analysis": await self.analyze_arrears(member_id),
             "risk_score": await self.predict_default_risk(member_id),
             "strategy": await self.recommend_collection_strategy(member_id),
             "recovery_plan": await self.generate_recovery_plan(member_id),
         }
-        
+
         await self.log_execution("CollectionsAgent", {"member_id": member_id}, analysis)
         return analysis
-    
+
     async def validate_inputs(self, member_id: int, **kwargs) -> bool:
         """Validate input parameters"""
         return member_id is not None and member_id > 0
-    
+
     async def analyze_arrears(self, member_id: int) -> Dict[str, Any]:
         """
         Analyze outstanding arrears for a member.
-        
+
         Returns:
             Dictionary with arrears analysis:
             - total_arrears: Total outstanding amount
@@ -170,11 +165,11 @@ class CollectionsAgent(BaseAIAgent):
             "collection_attempts": 2,
             "last_contact": "2026-07-10"
         }
-    
+
     async def predict_default_risk(self, member_id: int) -> float:
         """
         Predict probability of continued default.
-        
+
         Returns:
             Risk score from 0-1 (0 = low risk, 1 = high risk)
         """
@@ -184,16 +179,16 @@ class CollectionsAgent(BaseAIAgent):
         # - Employment status
         # - Economic indicators
         return 0.75
-    
+
     async def recommend_collection_strategy(self, member_id: int) -> Dict[str, Any]:
         """
         Recommend collection strategy based on member profile.
-        
+
         Returns:
             Strategy recommendation with parameters
         """
         risk_score = await self.predict_default_risk(member_id)
-        
+
         if risk_score > 0.8:
             strategy_type = "aggressive"
             contact_frequency = "daily"
@@ -206,7 +201,7 @@ class CollectionsAgent(BaseAIAgent):
             strategy_type = "gentle"
             contact_frequency = "weekly"
             escalation_level = 1
-        
+
         return {
             "strategy_type": strategy_type,
             "contact_frequency": contact_frequency,
@@ -219,11 +214,11 @@ class CollectionsAgent(BaseAIAgent):
             ],
             "estimated_recovery_rate": 0.65
         }
-    
+
     async def generate_recovery_plan(self, member_id: int) -> Dict[str, Any]:
         """
         Generate detailed recovery plan with timeline.
-        
+
         Returns:
             Recovery plan with stages and actions
         """
@@ -254,7 +249,7 @@ class CollectionsAgent(BaseAIAgent):
             "total_duration_days": 51,
             "success_probability": 0.65
         }
-    
+
     async def track_collection_effectiveness(self, strategy_id: int) -> Dict[str, Any]:
         """Track effectiveness of collection strategy"""
         return {
@@ -270,7 +265,7 @@ class CollectionsAgent(BaseAIAgent):
 
 class ComplianceAgent(BaseAIAgent):
     """Monitors regulatory compliance across operations"""
-    
+
     async def execute(self, **kwargs) -> Dict[str, Any]:
         """Execute compliance audit"""
         audit = {
@@ -278,13 +273,13 @@ class ComplianceAgent(BaseAIAgent):
             "violations": await self.identify_violations(),
             "recommendations": await self.recommend_remediation(),
         }
-        
+
         await self.log_execution("ComplianceAgent", {}, audit)
         return audit
-    
+
     async def validate_inputs(self, **kwargs) -> bool:
         return True
-    
+
     async def audit_compliance_status(self) -> Dict[str, Any]:
         """Audit overall compliance status"""
         return {
@@ -298,7 +293,7 @@ class ComplianceAgent(BaseAIAgent):
                 "Review consent management"
             ]
         }
-    
+
     async def identify_violations(self) -> List[Dict[str, Any]]:
         """Identify compliance violations"""
         return [
@@ -319,7 +314,7 @@ class ComplianceAgent(BaseAIAgent):
                 "discovered_at": datetime.utcnow().isoformat()
             }
         ]
-    
+
     async def recommend_remediation(self, violation_id: int = None) -> Dict[str, Any]:
         """Recommend remediation steps"""
         return {
@@ -348,7 +343,7 @@ class ComplianceAgent(BaseAIAgent):
 
 class RiskAssessmentAgent(BaseAIAgent):
     """Comprehensive risk analysis across operations"""
-    
+
     async def execute(self, **kwargs) -> Dict[str, Any]:
         """Execute comprehensive risk assessment"""
         assessment = {
@@ -357,13 +352,13 @@ class RiskAssessmentAgent(BaseAIAgent):
             "market_risks": await self.assess_market_risk(),
             "risk_scorecard": await self.generate_risk_scorecard(),
         }
-        
+
         await self.log_execution("RiskAssessmentAgent", {}, assessment)
         return assessment
-    
+
     async def validate_inputs(self, **kwargs) -> bool:
         return True
-    
+
     async def assess_financial_risk(self) -> Dict[str, Any]:
         """Assess financial risks"""
         return {
@@ -385,7 +380,7 @@ class RiskAssessmentAgent(BaseAIAgent):
                 }
             ]
         }
-    
+
     async def assess_operational_risk(self) -> Dict[str, Any]:
         """Assess operational risks"""
         return {
@@ -401,7 +396,7 @@ class RiskAssessmentAgent(BaseAIAgent):
                 }
             ]
         }
-    
+
     async def assess_market_risk(self) -> Dict[str, Any]:
         """Assess market and external risks"""
         return {
@@ -417,7 +412,7 @@ class RiskAssessmentAgent(BaseAIAgent):
                 }
             ]
         }
-    
+
     async def generate_risk_scorecard(self) -> Dict[str, Any]:
         """Generate comprehensive risk scorecard"""
         return {
@@ -442,7 +437,7 @@ class RiskAssessmentAgent(BaseAIAgent):
 
 class ForecastingAgent(BaseAIAgent):
     """Advanced financial forecasting and scenario planning"""
-    
+
     async def execute(self, months: int = 12, **kwargs) -> Dict[str, Any]:
         """Execute financial forecasting"""
         forecast = {
@@ -451,25 +446,25 @@ class ForecastingAgent(BaseAIAgent):
             "cash_flow_forecast": await self.forecast_cash_flow(months),
             "scenarios": await self.generate_scenarios(),
         }
-        
+
         await self.log_execution("ForecastingAgent", {"months": months}, forecast)
         return forecast
-    
+
     async def validate_inputs(self, months: int = 12, **kwargs) -> bool:
         return months > 0 and months <= 36
-    
+
     async def forecast_revenue(self, months: int = 12) -> Dict[str, Any]:
         """Forecast revenue for next N months"""
         base_revenue = 500000
         growth_rate = 0.02
-        
+
         forecast_data = {}
         for month in range(1, months + 1):
             forecast_data[f"month_{month}"] = {
                 "value": int(base_revenue * (1 + growth_rate) ** month),
                 "confidence": 0.85 - (month * 0.01)
             }
-        
+
         return {
             "forecast_period": months,
             "forecast_data": forecast_data,
@@ -477,19 +472,19 @@ class ForecastingAgent(BaseAIAgent):
             "trend": "upward",
             "key_drivers": ["Member growth", "Contribution increases"]
         }
-    
+
     async def forecast_expenses(self, months: int = 12) -> Dict[str, Any]:
         """Forecast expenses for next N months"""
         base_expense = 200000
         inflation_rate = 0.015
-        
+
         forecast_data = {}
         for month in range(1, months + 1):
             forecast_data[f"month_{month}"] = {
                 "value": int(base_expense * (1 + inflation_rate) ** month),
                 "confidence": 0.80
             }
-        
+
         return {
             "forecast_period": months,
             "forecast_data": forecast_data,
@@ -501,12 +496,12 @@ class ForecastingAgent(BaseAIAgent):
                 "other": 0.10
             }
         }
-    
+
     async def forecast_cash_flow(self, months: int = 12) -> Dict[str, Any]:
         """Forecast cash flow"""
         revenue_forecast = await self.forecast_revenue(months)
         expense_forecast = await self.forecast_expenses(months)
-        
+
         forecast_data = {}
         for month in range(1, months + 1):
             rev = revenue_forecast["forecast_data"][f"month_{month}"]["value"]
@@ -516,14 +511,14 @@ class ForecastingAgent(BaseAIAgent):
                 "outflow": exp,
                 "net": rev - exp
             }
-        
+
         return {
             "forecast_period": months,
             "forecast_data": forecast_data,
             "minimum_cash": 150000,
             "warnings": []
         }
-    
+
     async def generate_scenarios(self) -> List[Dict[str, Any]]:
         """Generate financial scenarios"""
         return [

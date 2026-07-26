@@ -3,9 +3,9 @@ Phase 3 Advanced AI Agents API Endpoints
 Collections, Compliance, Risk, and Forecasting APIs
 """
 
-from typing import List, Optional, Dict, Any
+from typing import Optional, Any
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.ai.agents import (
     collections_agent,
@@ -14,7 +14,6 @@ from app.ai.agents import (
     forecast_agent,
 )
 from app.core.deps import get_current_user
-from app.db.session import get_db
 
 router = APIRouter()
 

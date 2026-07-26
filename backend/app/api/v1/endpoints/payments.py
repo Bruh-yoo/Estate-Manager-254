@@ -11,7 +11,6 @@ All endpoints require authentication via JWT token and appropriate permissions.
 """
 
 from typing import Any, List
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,16 +35,16 @@ async def get_payments(
 ) -> Any:
     """
     Get all payments.
-    
+
     Returns a paginated list of all payment records.
     Requires 'payments:read' permission.
-    
+
     Args:
         skip: Number of records to skip (for pagination)
         limit: Maximum number of records to return
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Returns:
         List of PaymentResponse objects
     """
@@ -63,18 +62,18 @@ async def get_payment(
 ) -> Any:
     """
     Get payment by ID.
-    
+
     Returns details about a specific payment.
     Requires 'payments:read' permission.
-    
+
     Args:
         payment_id: Integer ID of the payment
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Returns:
         PaymentResponse with payment details
-        
+
     Raises:
         HTTPException: 404 if payment not found
     """
@@ -99,21 +98,21 @@ async def create_payment(
 ) -> Any:
     """
     Create a new payment.
-    
+
     Creates a payment record for a member.
     Payments represent money received from members.
     Requires 'payments:manage' permission.
-    
+
     Args:
         payment_data: Payment creation data
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Returns:
         PaymentResponse with created payment
     """
     service = PaymentService(db)
-    
+
     try:
         payment = await service.create(payment_data)
         return PaymentResponse.model_validate(payment)
@@ -133,15 +132,15 @@ async def delete_payment(
 ) -> None:
     """
     Delete a payment.
-    
+
     Removes the payment record from the system.
     Requires 'payments:manage' permission.
-    
+
     Args:
         payment_id: Integer ID of the payment
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Raises:
         HTTPException: 404 if payment not found
     """

@@ -8,7 +8,7 @@ This module provides API endpoints for Excel file import functionality:
 - Import execution
 """
 
-from typing import Any, Optional
+from typing import Any
 from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File

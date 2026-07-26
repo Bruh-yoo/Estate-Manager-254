@@ -15,9 +15,9 @@ from pydantic import BaseModel, Field
 class PlotBase(BaseModel):
     """
     Base plot schema.
-    
+
     Contains the common fields shared by PlotCreate and PlotUpdate.
-    
+
     Attributes:
         plot_number: Unique estate-issued plot number
         block: Block or area identifier
@@ -29,7 +29,7 @@ class PlotBase(BaseModel):
         coordinates: GPS coordinates
         amenities: List of amenities
     """
-    
+
     plot_number: str = Field(..., max_length=50)
     block: Optional[str] = Field(None, max_length=50)
     size_sq_m: Optional[float] = None
@@ -44,22 +44,20 @@ class PlotBase(BaseModel):
 class PlotCreate(PlotBase):
     """
     Plot creation schema.
-    
+
     Used when creating a new property record.
     All fields are inherited from PlotBase.
     """
-    
-    pass
 
 
 class PlotUpdate(BaseModel):
     """
     Plot update schema.
-    
+
     Used when updating an existing property record.
     All fields are optional for partial updates.
     """
-    
+
     plot_number: Optional[str] = Field(None, max_length=50)
     block: Optional[str] = Field(None, max_length=50)
     size_sq_m: Optional[float] = None
@@ -74,10 +72,10 @@ class PlotUpdate(BaseModel):
 class PlotResponse(BaseModel):
     """
     Plot response schema.
-    
+
     Used for returning property data in API responses.
     Contains the essential fields for property identification.
-    
+
     Attributes:
         id: Integer ID of the plot
         plot_number: Unique estate-issued plot number
@@ -88,7 +86,7 @@ class PlotResponse(BaseModel):
         type: Property type
         status: Property status
     """
-    
+
     id: int
     plot_number: str
     block: Optional[str] = None
@@ -106,15 +104,15 @@ class PlotResponse(BaseModel):
 class PlotDetailResponse(PlotResponse):
     """
     Detailed plot response schema.
-    
+
     Used for returning full property data in API responses.
     Inherits from PlotResponse and adds additional fields.
-    
+
     Attributes:
         All fields from PlotResponse, plus:
         coordinates: GPS coordinates
         amenities: List of amenities
     """
-    
+
     coordinates: Optional[dict] = None
     amenities: Optional[list] = None

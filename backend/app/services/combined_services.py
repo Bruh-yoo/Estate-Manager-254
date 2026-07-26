@@ -3,23 +3,20 @@ Combined service for Maintenance, Visitor, Communications, Gate Control.
 Implements all core CRUD and business logic operations.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import List, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import and_, desc, func, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.maintenance import (
     MaintenanceRequest,
-    MaintenanceWorkOrder,
-    MaintenanceAsset,
 )
 from app.models.visitor import VisitorRegistration, VisitorLog
 from app.models.communications import (
     CommunicationsMessage,
     CommunicationsTemplate,
-    CommunicationsDeliveryLog,
 )
 from app.models.gate import GateAccess, GateAccessLog
 
@@ -63,7 +60,7 @@ class DomainServicesHub:
     ) -> Tuple[List[MaintenanceRequest], int]:
         """List maintenance requests."""
         query = select(MaintenanceRequest)
-        
+
         if priority:
             query = query.where(MaintenanceRequest.priority == priority)
         if status:
@@ -115,12 +112,12 @@ class DomainServicesHub:
             checked_in_by=user_id,
         )
         self.db.add(log)
-        
+
         # Update registration status
         registration = await self.db.get(VisitorRegistration, registration_id)
         if registration:
             registration.status = "checked_in"
-        
+
         await self.db.flush()
         await self.db.refresh(log)
         return log
@@ -138,7 +135,7 @@ class DomainServicesHub:
         )
         result = await self.db.execute(stmt)
         log = result.scalar_one_or_none()
-        
+
         if log:
             log.check_out_at = datetime.utcnow()
             log.checked_out_by = user_id
@@ -149,12 +146,12 @@ class DomainServicesHub:
                 checked_out_by=user_id,
             )
             self.db.add(log)
-        
+
         # Update registration status
         registration = await self.db.get(VisitorRegistration, registration_id)
         if registration:
             registration.status = "checked_out"
-        
+
         await self.db.flush()
         await self.db.refresh(log)
         return log
@@ -195,7 +192,7 @@ class DomainServicesHub:
     ) -> Tuple[List[CommunicationsMessage], int]:
         """List messages."""
         query = select(CommunicationsMessage)
-        
+
         if recipient_id:
             query = query.where(CommunicationsMessage.recipient_id == recipient_id)
         if status:
@@ -286,16 +283,16 @@ class DomainServicesHub:
     async def validate_access(self, access_id: int) -> Tuple[bool, Optional[str]]:
         """Validate gate access."""
         access = await self.db.get(GateAccess, access_id)
-        
+
         if not access:
             return False, "Access record not found"
-        
+
         if not access.is_active:
             return False, "Access is inactive"
-        
+
         if access.expires_at and access.expires_at < datetime.utcnow():
             return False, "Access has expired"
-        
+
         return True, None
 
     async def revoke_access(self, access_id: int) -> Optional[GateAccess]:
@@ -316,11 +313,11 @@ class DomainServicesHub:
     ) -> Tuple[List[GateAccessLog], int]:
         """List access logs."""
         query = select(GateAccessLog)
-        
+
         if access_id:
             query = query.where(GateAccessLog.access_id == access_id)
         if granted_only:
-            query = query.where(GateAccessLog.access_granted == True)
+            query = query.where(GateAccessLog.access_granted)
 
         count_stmt = select(func.count(GateAccessLog.id))
         count_result = await self.db.execute(count_stmt)

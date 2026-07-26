@@ -10,7 +10,7 @@ development. In production, all sensitive values should be provided via
 environment variables.
 """
 
-from typing import Any, Dict, List, Optional, Union
+from typing import List, Optional
 
 from pydantic import PostgresDsn, RedisDsn, field_validator, ValidationInfo
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,66 +19,66 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """
     Application settings class.
-    
+
     This class uses Pydantic's BaseSettings to automatically load configuration
     from environment variables. All settings are typed and validated.
-    
+
     Configuration is loaded from backend/.env file by default.
     """
 
     # =========================================================================
     # Project Information
     # =========================================================================
-    
+
     PROJECT_NAME: str = "Estate Manager"
     """The name of the application, used in API documentation."""
-    
+
     VERSION: str = "1.0.0"
     """Application version for API versioning and health checks."""
-    
+
     API_V1_STR: str = "/api/v1"
     """Base path for all API v1 endpoints."""
-    
+
     DEBUG: bool = False
     """Enable debug mode for development. Should be False in production."""
 
     # =========================================================================
     # Server Configuration
     # =========================================================================
-    
+
     HOST: str = "localhost"
     """Server host address.
 
     Defaults to localhost to minimize exposure during local development.
     Containerized deployments can still override this to 0.0.0.0 when required.
     """
-    
+
     PORT: int = 8000
     """Server port number."""
 
     # =========================================================================
     # Database Configuration
     # =========================================================================
-    
+
     POSTGRES_USER: str = "estate_user"
     """PostgreSQL database username."""
-    
+
     POSTGRES_PASSWORD: str = "estate_password"
     """PostgreSQL database password."""
-    
+
     POSTGRES_DB: str = "estate_db"
     """PostgreSQL database name."""
-    
+
     POSTGRES_HOST: str = "localhost"
     """PostgreSQL database host address."""
-    
+
     POSTGRES_PORT: int = 5432
     """PostgreSQL database port number."""
-    
+
     DATABASE_URL: Optional[str] = None
     """
     Full database connection URL.
-    
+
     If not provided, it will be constructed from the individual POSTGRES_* settings.
     Format: postgresql+asyncpg://user:password@host:port/db
     """
@@ -107,17 +107,17 @@ class Settings(BaseSettings):
     # =========================================================================
     # Redis Configuration
     # =========================================================================
-    
+
     REDIS_URL: Optional[RedisDsn] = None
     """
     Redis connection URL for caching and session storage.
-    
+
     If not provided, it will be constructed from individual REDIS_* settings.
     """
-    
+
     REDIS_HOST: str = "localhost"
     """Redis server host address."""
-    
+
     REDIS_PORT: int = 6379
     """Redis server port number."""
 
@@ -126,11 +126,11 @@ class Settings(BaseSettings):
     def assemble_redis_connection(cls, v: Optional[str], info) -> str:
         """
         Assemble Redis connection string from individual components.
-        
+
         Args:
             v: The REDIS_URL value if provided
             info: Pydantic validation info containing other field values
-            
+
         Returns:
             Complete Redis connection URL
         """
@@ -147,10 +147,10 @@ class Settings(BaseSettings):
     # =========================================================================
     # Security Configuration
     # =========================================================================
-    
+
     SECRET_KEY: str = ""
     """Application secret key for general cryptographic operations."""
-    
+
     JWT_SECRET_KEY: str = ""
     """Secret key for JWT token signing."""
 
@@ -169,22 +169,22 @@ class Settings(BaseSettings):
         if not v:
             raise ValueError("JWT_SECRET_KEY must be set in environment variables")
         return v
-    
+
     JWT_ALGORITHM: str = "HS256"
     """Algorithm used for JWT signing. HS256 is HMAC with SHA-256."""
-    
+
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     """
     JWT access token expiration time in minutes.
-    
+
     Access tokens are short-lived for security. After expiration,
     clients must use the refresh token to obtain a new access token.
     """
-    
+
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     """
     JWT refresh token expiration time in days.
-    
+
     Refresh tokens are longer-lived and allow clients to obtain
     new access tokens without re-authenticating.
     """
@@ -192,11 +192,11 @@ class Settings(BaseSettings):
     # =========================================================================
     # CORS Configuration
     # =========================================================================
-    
+
     BACKEND_CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:8000"]
     """
     List of allowed CORS origins.
-    
+
     These are the frontend URLs that are allowed to make cross-origin
     requests to the API. In production, this should be restricted
     to your actual frontend domain.
@@ -205,48 +205,48 @@ class Settings(BaseSettings):
     # =========================================================================
     # Email Configuration (SMTP)
     # =========================================================================
-    
+
     SMTP_HOST: str = "smtp.gmail.com"
     """SMTP server hostname for sending emails."""
-    
+
     SMTP_PORT: int = 587
     """SMTP server port (587 for TLS, 465 for SSL)."""
-    
+
     SMTP_USER: str = ""
     """SMTP authentication username."""
-    
+
     SMTP_PASSWORD: str = ""
     """SMTP authentication password."""
-    
+
     EMAIL_FROM: str = "noreply@estatemanager.co.ke"
     """Default sender email address for system emails."""
 
     # =========================================================================
     # M-PESA Configuration (Safaricom Mobile Payments)
     # =========================================================================
-    
+
     MPESA_CONSUMER_KEY: str = ""
     """M-PESA API consumer key from Safaricom developer portal."""
-    
+
     MPESA_CONSUMER_SECRET: str = ""
     """M-PESA API consumer secret from Safaricom developer portal."""
-    
+
     MPESA_BUSINESS_SHORTCODE: str = ""
     """M-PESA business shortcode for payment processing."""
-    
+
     MPESA_PASSKEY: str = ""
     """M-PESA passkey for STK push authentication."""
-    
+
     MPESA_CALLBACK_URL: str = ""
     """URL where M-PESA will send payment callbacks."""
-    
+
     MPESA_ENVIRONMENT: str = "sandbox"
     """M-PESA environment: 'sandbox' for testing, 'production' for live."""
 
     # =========================================================================
     # AI Configuration (OpenAI)
     # =========================================================================
-    
+
     OPENAI_API_KEY: str = ""
     """OpenAI API key for AI-powered features."""
 
@@ -271,82 +271,82 @@ class Settings(BaseSettings):
     # =========================================================================
     # Storage Configuration (MinIO/S3)
     # =========================================================================
-    
+
     MINIO_ENDPOINT: str = "localhost:9000"
     """MinIO server endpoint for object storage."""
-    
+
     MINIO_ACCESS_KEY: str = ""
     """MinIO access key for authentication."""
-    
+
     MINIO_SECRET_KEY: str = ""
     """MinIO secret key for authentication."""
-    
+
     MINIO_BUCKET: str = "estate-documents"
     """Default bucket name for document storage."""
-    
+
     MINIO_SECURE: bool = False
     """Use HTTPS for MinIO connections."""
 
     # =========================================================================
     # Monitoring Configuration
     # =========================================================================
-    
+
     SENTRY_DSN: str = ""
     """Sentry DSN for error tracking and monitoring."""
-    
+
     LOG_LEVEL: str = "INFO"
     """Application log level: DEBUG, INFO, WARNING, ERROR, CRITICAL."""
 
     # =========================================================================
     # Environment
     # =========================================================================
-    
+
     ENVIRONMENT: str = "development"
     """Current environment: development, staging, production."""
 
     # =========================================================================
     # Twilio Configuration (SMS)
     # =========================================================================
-    
+
     TWILIO_ACCOUNT_SID: str = ""
     """Twilio account SID for SMS messaging."""
-    
+
     TWILIO_AUTH_TOKEN: str = ""
     """Twilio authentication token."""
-    
+
     TWILIO_PHONE_NUMBER: str = ""
     """Twilio phone number for sending SMS."""
 
     # =========================================================================
     # WhatsApp Configuration
     # =========================================================================
-    
+
     WHATSAPP_API_URL: str = ""
     """WhatsApp Business API endpoint URL."""
-    
+
     WHATSAPP_TOKEN: str = ""
     """WhatsApp Business API authentication token."""
-    
+
     WHATSAPP_PHONE_ID: str = ""
     """WhatsApp phone number ID."""
 
     # =========================================================================
     # QuickBooks Configuration
     # =========================================================================
-    
+
     QUICKBOOKS_CLIENT_ID: str = ""
     """QuickBooks OAuth client ID."""
-    
+
     QUICKBOOKS_CLIENT_SECRET: str = ""
     """QuickBooks OAuth client secret."""
-    
+
     QUICKBOOKS_REDIRECT_URI: str = ""
     """QuickBooks OAuth redirect URI."""
 
     # =========================================================================
     # Pydantic Configuration
     # =========================================================================
-    
+
     model_config = SettingsConfigDict(
         case_sensitive=True,
         env_file=".env",
@@ -355,7 +355,7 @@ class Settings(BaseSettings):
     )
     """
     Pydantic model configuration.
-    
+
     - case_sensitive: Environment variables must match field names exactly
     - env_file: Load from .env file in the backend working directory
     - extra: Ignore any extra environment variables not defined in the model

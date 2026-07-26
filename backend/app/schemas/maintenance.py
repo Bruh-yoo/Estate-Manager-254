@@ -47,7 +47,6 @@ class MaintenanceRequestBase(BaseModel):
 
 class MaintenanceRequestCreate(MaintenanceRequestBase):
     """Maintenance request creation schema."""
-    pass
 
 
 class MaintenanceRequestUpdate(BaseModel):
@@ -112,7 +111,6 @@ class WorkOrderBase(BaseModel):
 
 class WorkOrderCreate(WorkOrderBase):
     """Work order creation schema."""
-    pass
 
 
 class WorkOrderUpdate(BaseModel):
@@ -174,7 +172,6 @@ class VendorBase(BaseModel):
 
 class VendorCreate(VendorBase):
     """Vendor creation schema."""
-    pass
 
 
 class VendorUpdate(BaseModel):
@@ -231,7 +228,6 @@ class AssetBase(BaseModel):
 
 class AssetCreate(AssetBase):
     """Asset creation schema."""
-    pass
 
 
 class AssetUpdate(BaseModel):

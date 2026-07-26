@@ -9,7 +9,6 @@ This module provides the maintenance API endpoints:
 """
 
 from typing import Any, List
-from datetime import datetime, date
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -19,10 +18,9 @@ from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.maintenance import (
     MaintenanceRequest,
-    MaintenanceWorkOrder,
-    MaintenanceAsset,
     Vendor,
     Asset,
+    MaintenanceWorkOrder,
 )
 from app.schemas.maintenance import (
     MaintenanceRequestCreate,
@@ -192,12 +190,12 @@ async def list_work_orders(
     Returns:
         List of WorkOrderResponse objects
     """
-    query = select(WorkOrder)
+    query = select(MaintenanceWorkOrder)
 
     if status:
-        query = query.where(WorkOrder.status == status)
+        query = query.where(MaintenanceWorkOrder.status == status)
 
-    query = query.order_by(WorkOrder.created_at.desc()).offset(skip).limit(limit)
+    query = query.order_by(MaintenanceWorkOrder.created_at.desc()).offset(skip).limit(limit)
 
     result = await db.execute(query)
     orders = result.scalars().all()
@@ -220,7 +218,7 @@ async def create_work_order(
     Returns:
         Created WorkOrderResponse
     """
-    order = WorkOrder(**order_data.model_dump())
+    order = MaintenanceWorkOrder(**order_data.model_dump())
     db.add(order)
     await db.commit()
     await db.refresh(order)
@@ -243,7 +241,7 @@ async def get_work_order(
     Returns:
         WorkOrderResponse
     """
-    result = await db.execute(select(WorkOrder).where(WorkOrder.id == order_id))
+    result = await db.execute(select(MaintenanceWorkOrder).where(MaintenanceWorkOrder.id == order_id))
     order = result.scalar_one_or_none()
 
     if not order:
@@ -273,7 +271,7 @@ async def update_work_order(
     Returns:
         Updated WorkOrderResponse
     """
-    result = await db.execute(select(WorkOrder).where(WorkOrder.id == order_id))
+    result = await db.execute(select(MaintenanceWorkOrder).where(MaintenanceWorkOrder.id == order_id))
     order = result.scalar_one_or_none()
 
     if not order:
@@ -313,7 +311,7 @@ async def list_vendors(
         List of VendorResponse objects
     """
     result = await db.execute(
-        select(Vendor).where(Vendor.is_active == True).offset(skip).limit(limit)
+        select(Vendor).where(Vendor.is_active).offset(skip).limit(limit)
     )
     vendors = result.scalars().all()
     return vendors

@@ -26,7 +26,6 @@ class GLAccountBase(BaseModel):
 
 class GLAccountCreate(GLAccountBase):
     """Schema for creating GL accounts."""
-    pass
 
 
 class GLAccountUpdate(BaseModel):
@@ -43,7 +42,7 @@ class GLAccountResponse(GLAccountBase):
     balance: Decimal = Field(..., description="Current account balance")
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -63,7 +62,6 @@ class TransactionBase(BaseModel):
 
 class TransactionCreate(TransactionBase):
     """Schema for creating transactions."""
-    pass
 
 
 class TransactionUpdate(BaseModel):
@@ -80,7 +78,7 @@ class TransactionResponse(TransactionBase):
     reconciled_at: Optional[datetime]
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -98,7 +96,6 @@ class ReconciliationBase(BaseModel):
 
 class ReconciliationCreate(ReconciliationBase):
     """Schema for creating reconciliation records."""
-    pass
 
 
 class ReconciliationResponse(ReconciliationBase):
@@ -109,7 +106,7 @@ class ReconciliationResponse(ReconciliationBase):
     reconciled_by: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -124,7 +121,7 @@ class TrialBalanceResponse(BaseModel):
     total_credits: Decimal
     is_balanced: bool
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -153,7 +150,6 @@ class CashFlowForecastBase(BaseModel):
 
 class CashFlowForecastCreate(CashFlowForecastBase):
     """Schema for creating cash flow forecasts."""
-    pass
 
 
 class CashFlowForecastResponse(CashFlowForecastBase):
@@ -162,7 +158,7 @@ class CashFlowForecastResponse(CashFlowForecastBase):
     forecast_date: date
     projected_closing_balance: Decimal
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -218,7 +214,6 @@ class ContributionPlanBase(BaseModel):
 
 class ContributionPlanCreate(ContributionPlanBase):
     """Contribution plan creation schema."""
-    pass
 
 
 class ContributionPlanUpdate(BaseModel):
@@ -234,7 +229,7 @@ class ContributionPlanResponse(ContributionPlanBase):
     id: int
     is_active: bool = True
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -254,7 +249,6 @@ class ContributionBase(BaseModel):
 
 class ContributionCreate(ContributionBase):
     """Contribution creation schema."""
-    pass
 
 
 class ContributionUpdate(BaseModel):
@@ -268,7 +262,7 @@ class ContributionResponse(ContributionBase):
     status: str = "pending"
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -287,7 +281,6 @@ class PaymentBase(BaseModel):
 
 class PaymentCreate(PaymentBase):
     """Payment creation schema."""
-    pass
 
 
 class PaymentUpdate(BaseModel):
@@ -301,7 +294,7 @@ class PaymentResponse(PaymentBase):
     status: str = "pending"
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 

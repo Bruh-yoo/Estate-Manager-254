@@ -6,22 +6,21 @@ Routes:
   GET    /api/v1/security/incidents              List incidents
   GET    /api/v1/security/incidents/{id}         Get incident
   PUT    /api/v1/security/incidents/{id}         Update incident
-  
+
   POST   /api/v1/security/alerts                 Create alert
   GET    /api/v1/security/alerts                 List alerts
   GET    /api/v1/security/alerts/{id}            Get alert
   POST   /api/v1/security/alerts/{id}/acknowledge
   POST   /api/v1/security/alerts/{id}/escalate
-  
+
   POST   /api/v1/security/responses              Create response
   GET    /api/v1/security/responses              List responses
   PUT    /api/v1/security/responses/{id}         Update response
-  
+
   GET    /api/v1/security/summary                Incident summary
   GET    /api/v1/security/dashboard              Dashboard data
 """
 
-from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -35,7 +34,6 @@ from app.schemas.security import (
     SecurityIncidentUpdate,
     SecurityIncidentResponse,
     SecurityAlertCreate,
-    SecurityAlertUpdate,
     SecurityAlertResponse,
     SecurityResponseCreate,
     SecurityResponseUpdate,
@@ -50,7 +48,9 @@ router = APIRouter(prefix="/api/v1/security", tags=["security"])
 
 # ==================== INCIDENTS ====================
 
-@router.post("/incidents", response_model=SecurityIncidentResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/incidents",
+             response_model=SecurityIncidentResponse,
+             status_code=status.HTTP_201_CREATED)
 async def create_incident(
     data: SecurityIncidentCreate,
     current_user: User = Depends(get_current_user),
@@ -58,7 +58,7 @@ async def create_incident(
 ) -> SecurityIncidentResponse:
     """Create security incident."""
     await verify_permission(current_user, "security:write", db)
-    
+
     service = SecurityService(db)
     incident = await service.create_incident(data, current_user.id)
     await db.commit()
@@ -77,7 +77,7 @@ async def list_incidents(
 ) -> dict:
     """List incidents."""
     await verify_permission(current_user, "security:read", db)
-    
+
     service = SecurityService(db)
     incidents, total = await service.list_incidents(
         severity=severity,
@@ -102,13 +102,13 @@ async def get_incident(
 ) -> SecurityIncidentResponse:
     """Get incident details."""
     await verify_permission(current_user, "security:read", db)
-    
+
     service = SecurityService(db)
     incident = await service.get_incident(incident_id)
-    
+
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
-    
+
     return incident
 
 
@@ -121,13 +121,13 @@ async def update_incident(
 ) -> SecurityIncidentResponse:
     """Update incident."""
     await verify_permission(current_user, "security:write", db)
-    
+
     service = SecurityService(db)
     incident = await service.update_incident(incident_id, data, current_user.id)
-    
+
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
-    
+
     await db.commit()
     return incident
 
@@ -142,7 +142,7 @@ async def create_alert(
 ) -> SecurityAlertResponse:
     """Create security alert."""
     await verify_permission(current_user, "security:write", db)
-    
+
     service = SecurityService(db)
     alert = await service.create_alert(data, current_user.id)
     await db.commit()
@@ -160,7 +160,7 @@ async def list_alerts(
 ) -> dict:
     """List alerts."""
     await verify_permission(current_user, "security:read", db)
-    
+
     service = SecurityService(db)
     alerts, total = await service.list_alerts(
         priority=priority,
@@ -184,13 +184,13 @@ async def get_alert(
 ) -> SecurityAlertResponse:
     """Get alert details."""
     await verify_permission(current_user, "security:read", db)
-    
+
     service = SecurityService(db)
     alert = await service.get_alert(alert_id)
-    
+
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
-    
+
     return alert
 
 
@@ -202,13 +202,13 @@ async def acknowledge_alert(
 ) -> SecurityAlertResponse:
     """Acknowledge alert."""
     await verify_permission(current_user, "security:write", db)
-    
+
     service = SecurityService(db)
     alert = await service.acknowledge_alert(alert_id, current_user.id)
-    
+
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
-    
+
     await db.commit()
     return alert
 
@@ -223,9 +223,9 @@ async def escalate_alert(
 ) -> SecurityAlertResponse:
     """Escalate alert."""
     await verify_permission(current_user, "security:write", db)
-    
+
     from uuid import UUID
-    
+
     service = SecurityService(db)
     alert = await service.escalate_alert(
         alert_id,
@@ -233,17 +233,19 @@ async def escalate_alert(
         UUID(escalate_to),
         current_user.id,
     )
-    
+
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
-    
+
     await db.commit()
     return alert
 
 
 # ==================== RESPONSES ====================
 
-@router.post("/responses", response_model=SecurityResponseDetail, status_code=status.HTTP_201_CREATED)
+@router.post("/responses",
+             response_model=SecurityResponseDetail,
+             status_code=status.HTTP_201_CREATED)
 async def create_response(
     data: SecurityResponseCreate,
     current_user: User = Depends(get_current_user),
@@ -251,7 +253,7 @@ async def create_response(
 ) -> SecurityResponseDetail:
     """Create security response."""
     await verify_permission(current_user, "security:write", db)
-    
+
     service = SecurityService(db)
     response = await service.create_response(data, current_user.id)
     await db.commit()
@@ -268,7 +270,7 @@ async def list_responses(
 ) -> dict:
     """List responses for incident."""
     await verify_permission(current_user, "security:read", db)
-    
+
     service = SecurityService(db)
     responses, total = await service.list_responses(
         incident_id=incident_id,
@@ -292,13 +294,13 @@ async def update_response(
 ) -> SecurityResponseDetail:
     """Update response."""
     await verify_permission(current_user, "security:write", db)
-    
+
     service = SecurityService(db)
     response = await service.update_response(response_id, data, current_user.id)
-    
+
     if not response:
         raise HTTPException(status_code=404, detail="Response not found")
-    
+
     await db.commit()
     return response
 
@@ -312,7 +314,7 @@ async def get_incident_summary(
 ) -> dict:
     """Get incident summary."""
     await verify_permission(current_user, "security:read", db)
-    
+
     service = SecurityService(db)
     summary = await service.get_incident_summary()
     return summary
@@ -325,21 +327,21 @@ async def get_security_dashboard(
 ) -> SecurityDashboard:
     """Get security dashboard."""
     await verify_permission(current_user, "security:read", db)
-    
+
     service = SecurityService(db)
-    
+
     # Get data
     summary_dict = await service.get_incident_summary()
     unack_count = await service.get_unacknowledged_alerts()
-    
+
     # Get critical incidents
     critical_incidents, _ = await service.list_incidents(
         severity="critical", limit=5
     )
-    
+
     # Get recent alerts
     recent_alerts, _ = await service.list_alerts(limit=10)
-    
+
     # Build summary
     incident_summary = SecurityIncidentSummary(
         total_incidents=summary_dict["total_incidents"],
@@ -353,7 +355,7 @@ async def get_security_dashboard(
         low_count=summary_dict["severity_distribution"].get("low", 0),
         trend_last_30_days=summary_dict["last_30_days"],
     )
-    
+
     return SecurityDashboard(
         total_incidents=summary_dict["total_incidents"],
         open_incidents=summary_dict["open_count"],

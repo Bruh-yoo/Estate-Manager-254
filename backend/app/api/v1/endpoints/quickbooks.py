@@ -11,7 +11,7 @@ This module provides API endpoints for QuickBooks integration:
 from typing import Any, Optional
 from pydantic import BaseModel
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from app.core.deps import get_current_user
 from app.quickbooks import qb_oauth
 

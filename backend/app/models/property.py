@@ -19,7 +19,7 @@ from datetime import datetime, date
 from typing import Optional, TYPE_CHECKING, List
 from uuid import UUID
 
-from sqlalchemy import String, Numeric, JSON, Date, DateTime, Boolean, ForeignKey, func, Integer
+from sqlalchemy import String, Numeric, JSON, Date, DateTime, Boolean, ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -28,17 +28,16 @@ from app.db.base import Base
 if TYPE_CHECKING:
     from app.models.member import Member
     from app.models.finance import Contribution, ServiceCharge
-    from app.models.maintenance import MaintenanceRequest
-    from app.models.governance import Committee, Meeting
+    from app.models.maintenance import MaintenanceWorkOrder, MaintenanceAsset, MaintenanceRequest
 
 
 class Plot(Base):
     """
     Plot/property model.
-    
+
     Represents a property in the estate. Each plot has a unique
     plot number and can be owned by multiple members (joint ownership).
-    
+
     Attributes:
         id: Integer primary key
         plot_number: Unique estate-issued plot number
@@ -57,68 +56,68 @@ class Plot(Base):
         contributions: Contributions for this plot
         service_charges: Service charges for this plot
     """
-    
+
     __tablename__ = "plots"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    
+
     # Unique plot number assigned by the estate
     plot_number: Mapped[str] = mapped_column(
-        String(50), 
-        unique=True, 
+        String(50),
+        unique=True,
         nullable=False
     )
-    
+
     # Location and size
     block: Mapped[Optional[str]] = mapped_column(String(50))
     size_sq_m: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
     size_sq_f: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
-    
+
     # Property classification
     category: Mapped[str] = mapped_column(
-        String(50), 
+        String(50),
         nullable=False
     )  # residential, commercial
-    
+
     type: Mapped[Optional[str]] = mapped_column(String(50))
     # detached, semi-detached, apartment
-    
+
     # Status: available, occupied, maintenance
     status: Mapped[str] = mapped_column(
-        String(50), 
+        String(50),
         default="available"
     )
-    
+
     # Zone association
     zone_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("zones.id", ondelete="SET NULL")
     )
-    
+
     # JSON fields for flexible data
     coordinates: Mapped[Optional[dict]] = mapped_column(JSON)
     # {"lat": float, "lng": float}
-    
+
     amenities: Mapped[Optional[list]] = mapped_column(JSON)
     # ["pool", "gym", "garden"]
-    
+
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), 
+        DateTime(timezone=True),
         server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), 
-        server_default=func.now(), 
+        DateTime(timezone=True),
+        server_default=func.now(),
         onupdate=func.now()
     )
 
     # Relationships
     owners: Mapped[list["PlotOwner"]] = relationship(
-        back_populates="plot", 
+        back_populates="plot",
         lazy="selectin"
     )
     tenants: Mapped[list["Tenant"]] = relationship(
-        back_populates="plot", 
+        back_populates="plot",
         lazy="selectin"
     )
     contributions: Mapped[list["Contribution"]] = relationship(
@@ -159,14 +158,14 @@ class Plot(Base):
 class PlotOwner(Base):
     """
     Plot owner association model.
-    
+
     This is a many-to-many relationship table linking plots to members.
     It supports:
     - Joint ownership (multiple members per plot)
     - Share percentages for each owner
     - Ownership type (owner, tenant, agent)
     - Date ranges for ownership
-    
+
     Attributes:
         plot_id: Foreign key to plots table
         member_id: Foreign key to members table
@@ -179,45 +178,45 @@ class PlotOwner(Base):
         plot: The associated Plot
         member: The associated Member
     """
-    
+
     __tablename__ = "plot_owners"
 
     # Composite primary key
     plot_id: Mapped[int] = mapped_column(
-        ForeignKey("plots.id", ondelete="CASCADE"), 
+        ForeignKey("plots.id", ondelete="CASCADE"),
         primary_key=True
     )
     member_id: Mapped[UUID] = mapped_column(
-        ForeignKey("members.id", ondelete="CASCADE"), 
+        ForeignKey("members.id", ondelete="CASCADE"),
         primary_key=True
     )
-    
+
     # Ownership details
     ownership_type: Mapped[str] = mapped_column(
-        String(50), 
+        String(50),
         default="owner"
     )  # owner, tenant, agent
-    
+
     share_percentage: Mapped[float] = mapped_column(
-        Numeric(5, 2), 
+        Numeric(5, 2),
         default=100.00
     )
-    
+
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
-    
+
     # Date range
     start_date: Mapped[Optional[date]] = mapped_column(Date)
     end_date: Mapped[Optional[date]] = mapped_column(Date)
-    
+
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), 
+        DateTime(timezone=True),
         server_default=func.now()
     )
 
     # Relationships
     plot: Mapped["Plot"] = relationship(back_populates="owners", lazy="selectin")
     member: Mapped["Member"] = relationship(
-        back_populates="plot_ownerships", 
+        back_populates="plot_ownerships",
         lazy="selectin"
     )
 
@@ -229,10 +228,10 @@ class PlotOwner(Base):
 class Tenant(Base):
     """
     Tenant model for rental properties.
-    
+
     Represents a person renting a property. A tenant is a member
     who has a lease agreement for a specific plot.
-    
+
     Attributes:
         id: Integer primary key
         member_id: Foreign key to members table
@@ -247,11 +246,11 @@ class Tenant(Base):
         member: The associated Member
         plot: The associated Plot
     """
-    
+
     __tablename__ = "tenants"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    
+
     # Foreign keys
     member_id: Mapped[UUID] = mapped_column(
         ForeignKey("members.id", ondelete="CASCADE")
@@ -259,29 +258,29 @@ class Tenant(Base):
     plot_id: Mapped[int] = mapped_column(
         ForeignKey("plots.id", ondelete="CASCADE")
     )
-    
+
     # Lease details
     lease_start: Mapped[date] = mapped_column(Date, nullable=False)
     lease_end: Mapped[Optional[date]] = mapped_column(Date)
-    
+
     # Financial details
     rent_amount: Mapped[Optional[float]] = mapped_column(Numeric(12, 2))
     deposit_amount: Mapped[Optional[float]] = mapped_column(Numeric(12, 2))
-    
+
     # Status: active, inactive, ended
     status: Mapped[str] = mapped_column(
-        String(20), 
+        String(20),
         default="active"
     )
-    
+
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), 
+        DateTime(timezone=True),
         server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), 
-        server_default=func.now(), 
+        DateTime(timezone=True),
+        server_default=func.now(),
         onupdate=func.now()
     )
 
@@ -297,10 +296,10 @@ class Tenant(Base):
 class Zone(Base):
     """
     Zone model for estate area classification.
-    
+
     Represents a zone/area within the estate. Based on Excel analysis,
     estates typically have 7 zones for organization and reporting.
-    
+
     Attributes:
         id: Integer primary key
         name: Zone name (e.g., "Zone 1")
@@ -310,26 +309,26 @@ class Zone(Base):
         created_at: Record creation timestamp
         plots: Plots in this zone
     """
-    
+
     __tablename__ = "zones"
-    
+
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     code: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
     description: Mapped[Optional[str]] = mapped_column(String(500))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    
+
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), 
+        DateTime(timezone=True),
         server_default=func.now()
     )
-    
+
     # Relationships
     plots: Mapped[List["Plot"]] = relationship(
-        back_populates="zone", 
+        back_populates="zone",
         lazy="selectin"
     )
-    
+
     def __repr__(self) -> str:
         """String representation for debugging."""
         return f"<Zone {self.code}: {self.name}>"

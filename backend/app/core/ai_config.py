@@ -126,9 +126,12 @@ class OpenAIProvider(BaseAIProvider):
         try:
             import openai
         except ImportError as exc:  # pragma: no cover - dependency guard
-            raise RuntimeError("openai package is required for OpenAI-compatible providers") from exc
+            raise RuntimeError(
+                "openai package is required for OpenAI-compatible providers") from exc
 
-        self._client = openai.AsyncOpenAI(api_key=self.config.api_key, base_url=self.config.endpoint or None)
+        self._client = openai.AsyncOpenAI(
+            api_key=self.config.api_key,
+            base_url=self.config.endpoint or None)
 
     async def chat_completion(self, messages: list[dict[str, str]], **kwargs: Any) -> str:
         if not self._client:

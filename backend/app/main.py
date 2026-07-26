@@ -26,8 +26,6 @@ from app.core.middleware import setup_middleware
 from app.core.security import setup_security
 from app.core.exceptions import register_exception_handlers
 from app.api.v1.api import api_router
-from app.db.session import engine
-from app.db.base import Base
 from fastapi import FastAPI
 import structlog
 
@@ -65,24 +63,24 @@ app = FastAPI(
 async def startup_event():
     """Validate configuration on startup."""
     logger = structlog.get_logger()
-    
+
     # Check critical environment variables
     if not settings.JWT_SECRET_KEY:
         logger.error("startup_error", message="JWT_SECRET_KEY not set")
         raise RuntimeError("JWT_SECRET_KEY environment variable is required")
-    
+
     if not settings.SECRET_KEY:
         logger.error("startup_error", message="SECRET_KEY not set")
         raise RuntimeError("SECRET_KEY environment variable is required")
-    
+
     if settings.ENVIRONMENT == "production":
         if settings.DEBUG:
             logger.error("startup_error", message="DEBUG=True in production")
             raise RuntimeError("DEBUG must be False in production")
-        
+
         if not settings.SENTRY_DSN:
             logger.warning("startup_warning", message="SENTRY_DSN not set in production")
-    
+
     logger.info("startup_complete", environment=settings.ENVIRONMENT)
 
 
@@ -108,11 +106,11 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 async def root():
     """
     Root endpoint.
-    
+
     Returns basic application information.
     This endpoint is not versioned and provides a simple
     entry point for health checks and API discovery.
-    
+
     Returns:
         dict: Application welcome message and version info
     """
@@ -127,10 +125,10 @@ async def root():
 async def health_check():
     """
     Health check endpoint.
-    
+
     Used by load balancers and monitoring systems to verify
     the application is running and responsive.
-    
+
     Returns:
         dict: Health status and version
     """

@@ -19,13 +19,11 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
-from app.models.ai import AIConversation, AIMessage as DBMessage, AIFinding
+from app.models.ai import AIConversation, AIMessage as DBMessage
 from app.services.ai import AIClient
 from app.schemas.ai import (
-    ChatRequest,
     ChatResponse,
     ConversationResponse,
-    ConversationMessage,
 )
 
 logger = logging.getLogger(__name__)
@@ -67,13 +65,13 @@ When you don't know something, say so clearly and suggest escalation."""
     ) -> ChatResponse:
         """
         Process a chat message from user.
-        
+
         Args:
             user_id: User ID
             message: User message
             user: User object with context
             conversation_id: Optional existing conversation
-            
+
         Returns:
             ChatResponse with AI response
         """
@@ -83,10 +81,10 @@ When you don't know something, say so clearly and suggest escalation."""
                 conversation = await self._get_conversation(conversation_id)
             else:
                 conversation = await self._create_conversation(user_id, user)
-            
+
             # Build context from conversation history
             context = await self._build_context(user, conversation)
-            
+
             # Build augmented query
             augmented_query = f"""{self.system_prompt}
 
@@ -96,10 +94,10 @@ USER CONTEXT:
 - {context}
 
 USER MESSAGE: {message}"""
-            
+
             # Get AI response
             response_text = await self.ai.llm.query(augmented_query, str(user_id))
-            
+
             # Store message and response
             await self._store_exchange(
                 conversation,
@@ -107,17 +105,17 @@ USER MESSAGE: {message}"""
                 response_text,
                 user_id,
             )
-            
+
             # Log interaction
             logger.info(f"EstateGPT response for user {user_id}")
-            
+
             return ChatResponse(
                 conversation_id=conversation.id,
                 user_message=message,
                 assistant_message=response_text,
                 timestamp=datetime.utcnow(),
             )
-            
+
         except Exception as e:
             logger.error(f"EstateGPT chat error: {e}")
             raise
@@ -131,13 +129,13 @@ USER MESSAGE: {message}"""
     ) -> AsyncGenerator[str, None]:
         """
         Stream chat response token by token.
-        
+
         Args:
             user_id: User ID
             message: User message
             user: User object with context
             conversation_id: Optional existing conversation
-            
+
         Yields:
             Response tokens
         """
@@ -147,10 +145,10 @@ USER MESSAGE: {message}"""
                 conversation = await self._get_conversation(conversation_id)
             else:
                 conversation = await self._create_conversation(user_id, user)
-            
+
             # Build context
             context = await self._build_context(user, conversation)
-            
+
             # Build augmented query
             augmented_query = f"""{self.system_prompt}
 
@@ -160,13 +158,13 @@ USER CONTEXT:
 - {context}
 
 USER MESSAGE: {message}"""
-            
+
             # Stream response
             full_response = ""
             async for chunk in self.ai.llm.stream(augmented_query, str(user_id)):
                 full_response += chunk
                 yield chunk
-            
+
             # Store exchange
             await self._store_exchange(
                 conversation,
@@ -174,9 +172,9 @@ USER MESSAGE: {message}"""
                 full_response,
                 user_id,
             )
-            
+
             logger.info(f"EstateGPT stream completed for user {user_id}")
-            
+
         except Exception as e:
             logger.error(f"EstateGPT stream error: {e}")
             raise
@@ -184,11 +182,11 @@ USER MESSAGE: {message}"""
     async def get_context(self, user_id: UUID, user: User) -> Dict[str, Any]:
         """
         Get user context for personalization.
-        
+
         Args:
             user_id: User ID
             user: User object
-            
+
         Returns:
             Context dictionary
         """
@@ -207,25 +205,25 @@ USER MESSAGE: {message}"""
     ) -> tuple[list[ConversationResponse], int]:
         """
         List user conversations.
-        
+
         Args:
             user_id: User ID
             skip: Pagination offset
             limit: Pagination limit
-            
+
         Returns:
             List of conversations and total count
         """
         try:
             from sqlalchemy import select, func
-            
+
             # Count
             count_stmt = select(func.count(AIConversation.id)).where(
                 AIConversation.user_id == user_id
             )
             count_result = await self.db.execute(count_stmt)
             total = count_result.scalar()
-            
+
             # List
             stmt = (
                 select(AIConversation)
@@ -236,7 +234,7 @@ USER MESSAGE: {message}"""
             )
             result = await self.db.execute(stmt)
             conversations = result.scalars().all()
-            
+
             # Convert to response
             responses = [
                 ConversationResponse(
@@ -248,9 +246,9 @@ USER MESSAGE: {message}"""
                 )
                 for c in conversations
             ]
-            
+
             return responses, total
-            
+
         except Exception as e:
             logger.error(f"Error listing conversations: {e}")
             return [], 0
@@ -258,10 +256,10 @@ USER MESSAGE: {message}"""
     async def clear_context(self, user_id: UUID) -> bool:
         """
         Clear conversation context for user.
-        
+
         Args:
             user_id: User ID
-            
+
         Returns:
             Success status
         """
@@ -278,14 +276,14 @@ USER MESSAGE: {message}"""
     async def _get_conversation(self, conversation_id: int) -> AIConversation:
         """Get conversation by ID."""
         from sqlalchemy import select
-        
+
         stmt = select(AIConversation).where(AIConversation.id == conversation_id)
         result = await self.db.execute(stmt)
         conversation = result.scalar_one_or_none()
-        
+
         if not conversation:
             raise ValueError(f"Conversation {conversation_id} not found")
-        
+
         return conversation
 
     async def _create_conversation(self, user_id: UUID, user: User) -> AIConversation:
@@ -315,7 +313,7 @@ USER MESSAGE: {message}"""
             content=user_message,
         )
         self.db.add(user_msg)
-        
+
         # Assistant message
         assistant_msg = DBMessage(
             conversation_id=conversation.id,
@@ -323,10 +321,10 @@ USER MESSAGE: {message}"""
             content=assistant_message,
         )
         self.db.add(assistant_msg)
-        
+
         # Update conversation
         conversation.updated_at = datetime.utcnow()
-        
+
         await self.db.flush()
 
     async def _build_context(
@@ -334,7 +332,7 @@ USER MESSAGE: {message}"""
     ) -> str:
         """Build context string from user and conversation."""
         context_parts = []
-        
+
         # User role context
         if user.roles:
             roles = [r.name for r in user.roles]
@@ -344,18 +342,18 @@ USER MESSAGE: {message}"""
                 context_parts.append("- User has finance responsibilities")
             if "security" in roles:
                 context_parts.append("- User has security responsibilities")
-        
+
         # Recent messages context
         if conversation.messages and len(conversation.messages) > 0:
             recent = conversation.messages[-3:]  # Last 3 messages
             context_parts.append(f"- Recent conversation context: {len(recent)} messages")
-        
+
         return "\n".join(context_parts) if context_parts else "- Standard member"
 
     async def _count_conversations(self, user_id: UUID) -> int:
         """Count user conversations."""
         from sqlalchemy import select, func
-        
+
         stmt = select(func.count(AIConversation.id)).where(
             AIConversation.user_id == user_id
         )
@@ -365,7 +363,7 @@ USER MESSAGE: {message}"""
     async def _get_last_conversation(self, user_id: UUID) -> Optional[datetime]:
         """Get last conversation timestamp."""
         from sqlalchemy import select, desc
-        
+
         stmt = (
             select(AIConversation.updated_at)
             .where(AIConversation.user_id == user_id)

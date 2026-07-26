@@ -9,7 +9,6 @@ This module provides the governance API endpoints:
 """
 
 from typing import Any, List
-from datetime import datetime, date
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -29,15 +28,12 @@ from app.schemas.governance import (
     MeetingUpdate,
     MeetingResponse,
     MeetingAttendeeCreate,
-    MeetingAttendeeUpdate,
     MeetingAttendeeResponse,
     ResolutionCreate,
-    ResolutionUpdate,
     ResolutionResponse,
     ResolutionVoteCreate,
     ResolutionVoteResponse,
     BoardRoleCreate,
-    BoardRoleUpdate,
     BoardRoleResponse,
 )
 
@@ -360,7 +356,7 @@ async def list_board_roles(
     """
     result = await db.execute(
         select(BoardRole)
-        .where(BoardRole.is_active == True)
+        .where(BoardRole.is_active)
         .offset(skip)
         .limit(limit)
     )

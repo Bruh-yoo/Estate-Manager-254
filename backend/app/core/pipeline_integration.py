@@ -9,6 +9,7 @@ from enum import Enum
 
 # ==================== PHASE DEFINITIONS ====================
 
+
 class PhaseStatus(str, Enum):
     """Phase completion status"""
     FOUNDATION = "foundation"  # Phase 0
@@ -109,7 +110,7 @@ PHASE_2_CONFIG = PhaseConfig(
         "schemas/finance.py",
         "services/finance.py",
         "api/v1/endpoints/finance.py",
-        
+
         # AI Platform
         "models/ai.py",
         "schemas/ai.py",
@@ -117,35 +118,35 @@ PHASE_2_CONFIG = PhaseConfig(
         "services/estate_gpt.py",
         "api/v1/endpoints/ai.py",
         "api/v1/endpoints/ai_estategpt.py",
-        
+
         # Security Module
         "models/security.py",
         "schemas/security.py",
         "services/security.py",
         "api/v1/endpoints/security.py",
         "api/v1/endpoints/security_module.py",
-        
+
         # Governance Module
         "models/governance.py",
         "schemas/governance.py",
         "services/governance.py",
         "api/v1/endpoints/governance.py",
         "api/v1/endpoints/governance_module.py",
-        
+
         # Maintenance Module
         "models/maintenance.py",
         "services/combined_services.py",
         "api/v1/endpoints/maintenance.py",
-        
+
         # Visitor Module
         "models/visitor.py",
         "api/v1/endpoints/visitor.py",
-        
+
         # Communications Module
         "models/communications.py",
         "schemas/combined_modules.py",
         "api/v1/endpoints/communications.py",
-        
+
         # Gate Control Module
         "models/gate.py",
         "api/v1/endpoints/gate.py",
@@ -220,12 +221,12 @@ PHASE_3_CONFIG = PhaseConfig(
         # Advanced AI Agents
         "ai/agents/advanced_agents.py",
         "api/v1/endpoints/advanced_ai.py",
-        
+
         # Mobile App (Scaffolding)
         "frontend-mobile/src/navigation/RootNavigator.tsx",
         "frontend-mobile/src/services/AuthService.ts",
         "frontend-mobile/src/services/SyncService.ts",
-        
+
         # Production Features
         "services/notification_service.py",
         "services/search_service.py",
@@ -277,21 +278,21 @@ PHASE_3_CONFIG = PhaseConfig(
 
 class PipelineConfig:
     """Master pipeline configuration"""
-    
+
     phases = [PHASE_0_CONFIG, PHASE_1_CONFIG, PHASE_2_CONFIG, PHASE_3_CONFIG]
-    
+
     @classmethod
     def get_phase(cls, phase_num: int) -> PhaseConfig:
         """Get configuration for a specific phase (0-3)"""
         if 0 <= phase_num < len(cls.phases):
             return cls.phases[phase_num]
         raise ValueError(f"Invalid phase number: {phase_num}")
-    
+
     @classmethod
     def get_all_phases(cls) -> List[PhaseConfig]:
         """Get all phase configurations"""
         return cls.phases
-    
+
     @classmethod
     def get_all_modules(cls) -> List[str]:
         """Get all modules across all phases"""
@@ -299,7 +300,7 @@ class PipelineConfig:
         for phase in cls.phases:
             all_modules.extend(phase.modules)
         return all_modules
-    
+
     @classmethod
     def get_all_tables(cls) -> List[str]:
         """Get all database tables across all phases"""
@@ -307,7 +308,7 @@ class PipelineConfig:
         for phase in cls.phases:
             all_tables.extend(phase.tables)
         return all_tables
-    
+
     @classmethod
     def get_all_endpoints(cls) -> List[str]:
         """Get all endpoints across all phases"""
@@ -315,7 +316,7 @@ class PipelineConfig:
         for phase in cls.phases:
             all_endpoints.extend(phase.endpoints)
         return all_endpoints
-    
+
     @classmethod
     def get_all_migrations(cls) -> List[str]:
         """Get all migrations across all phases"""
@@ -323,7 +324,7 @@ class PipelineConfig:
         for phase in cls.phases:
             all_migrations.extend(phase.migrations)
         return all_migrations
-    
+
     @classmethod
     def get_pipeline_status(cls) -> Dict[str, Any]:
         """Get overall pipeline status"""
@@ -349,7 +350,7 @@ class PipelineConfig:
             },
             "overall_completion": sum(p.completion_percentage for p in cls.phases) / len(cls.phases),
         }
-    
+
     @classmethod
     def verify_phase_dependencies(cls) -> Dict[str, bool]:
         """Verify all phase dependencies are satisfied"""
@@ -364,7 +365,7 @@ class PipelineConfig:
                     for dep in phase.dependencies
                 )
         return results
-    
+
     @classmethod
     def get_deployment_order(cls) -> List[int]:
         """Get phases in correct deployment order"""

@@ -24,7 +24,7 @@ class ChatResponse(BaseModel):
     assistant_message: str
     timestamp: datetime
     tokens_used: Optional[int] = None
-    
+
     class Config:
         from_attributes = True
 
@@ -38,7 +38,7 @@ class ConversationMessage(BaseModel):
     content: str
     tokens_used: Optional[int] = None
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -50,7 +50,7 @@ class ConversationResponse(BaseModel):
     message_count: int = 0
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -65,7 +65,7 @@ class ConversationDetailResponse(BaseModel):
     messages: List[ConversationMessage] = []
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -99,7 +99,7 @@ class AIFindingResponse(BaseModel):
     is_resolved: bool
     resolved_at: Optional[datetime] = None
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -112,7 +112,7 @@ class AIFindingSummary(BaseModel):
     medium_count: int
     low_count: int
     unresolved_count: int
-    
+
     by_category: dict = Field(default_factory=dict)
     by_type: dict = Field(default_factory=dict)
 
@@ -139,7 +139,7 @@ class AIModelResponse(BaseModel):
     is_active: bool
     max_tokens: int
     temperature: float
-    
+
     class Config:
         from_attributes = True
 
@@ -164,11 +164,11 @@ class AIUsageSummary(BaseModel):
     active_users: int
     total_tokens_used: int
     total_cost_usd: float
-    
+
     findings_by_risk: dict = Field(default_factory=dict)
     findings_by_category: dict = Field(default_factory=dict)
     top_categories: List[str] = []
-    
+
     most_active_users: int = 10
     average_conversation_length: int
 

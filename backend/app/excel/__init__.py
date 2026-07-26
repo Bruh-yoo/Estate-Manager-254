@@ -13,7 +13,6 @@ at the root level for actual Excel processing.
 """
 
 import sys
-import os
 from pathlib import Path
 
 # Add root excel module to path for full implementation
@@ -28,20 +27,20 @@ except ImportError:
     # Fallback stub implementation if root module not available
     class ExcelParser:
         """Excel file parser stub."""
-        
+
         def validate_file(self, path):
             return True
-        
+
         def load_workbook(self, path):
             return None
-        
+
         def get_sheet_names(self, wb):
             return []
-        
+
         def extract_sheet_data(self, wb):
             return {}
-        
+
         def preview_import(self, data):
             return {"sheet_previews": {}, "validation_summary": {}}
-    
+
     excel_parser = ExcelParser()

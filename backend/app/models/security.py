@@ -26,7 +26,6 @@ from uuid import UUID
 from sqlalchemy import (
     Boolean,
     DateTime,
-    Enum,
     ForeignKey,
     Index,
     Integer,

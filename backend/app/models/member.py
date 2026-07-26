@@ -17,7 +17,7 @@ from datetime import datetime, date
 from typing import Optional, TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import String, Boolean, Date, DateTime, JSON, ForeignKey, func
+from sqlalchemy import String, Date, DateTime, JSON, ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -36,11 +36,11 @@ if TYPE_CHECKING:
 class Member(Base):
     """
     Member model extending user profile.
-    
+
     Represents a member of the estate community. Each member has
     a one-to-one relationship with a User account and can own
     multiple properties or be a tenant.
-    
+
     Attributes:
         id: UUID primary key (also foreign key to users)
         member_number: Unique estate-issued member number
@@ -66,83 +66,83 @@ class Member(Base):
         resolution_votes: Votes on resolutions
         board_roles: Board positions held by this member
     """
-    
+
     __tablename__ = "members"
 
     # Primary key is also a foreign key to users (one-to-one)
     id: Mapped[UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), 
+        ForeignKey("users.id", ondelete="CASCADE"),
         primary_key=True
     )
-    
+
     # Estate-specific identification
     member_number: Mapped[str] = mapped_column(
-        String(50), 
-        unique=True, 
+        String(50),
+        unique=True,
         nullable=False
     )
-    
+
     # Identification documents
     id_number: Mapped[Optional[str]] = mapped_column(String(50))
     kra_pin: Mapped[Optional[str]] = mapped_column(String(50))
-    
+
     # Contact information
     address: Mapped[Optional[str]] = mapped_column(String)
-    
+
     # JSON fields for flexible data storage
     # emergency_contact: {"name": str, "phone": str, "relationship": str}
     emergency_contact: Mapped[Optional[dict]] = mapped_column(JSON)
-    
+
     # family_members: [{"name": str, "dob": date, "relationship": str}]
     family_members: Mapped[Optional[list]] = mapped_column(JSON)
-    
+
     # vehicles: [{"number": str, "make": str, "model": str}]
     vehicles: Mapped[Optional[list]] = mapped_column(JSON)
-    
+
     # Membership dates
     membership_start: Mapped[Optional[date]] = mapped_column(Date)
     membership_end: Mapped[Optional[date]] = mapped_column(Date)
-    
+
     # Status: active, inactive, suspended
     status: Mapped[str] = mapped_column(
-        String(20), 
+        String(20),
         default="active"
     )
-    
+
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), 
+        DateTime(timezone=True),
         server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), 
-        server_default=func.now(), 
+        DateTime(timezone=True),
+        server_default=func.now(),
         onupdate=func.now()
     )
 
     # Relationships
     user: Mapped["User"] = relationship(back_populates="member", lazy="selectin")
-    
+
     # Property relationships
     plot_ownerships: Mapped[list["PlotOwner"]] = relationship(
-        back_populates="member", 
+        back_populates="member",
         lazy="selectin"
     )
     tenants: Mapped[list["Tenant"]] = relationship(
-        back_populates="member", 
+        back_populates="member",
         lazy="selectin"
     )
-    
+
     # Financial relationships
     contributions: Mapped[list["Contribution"]] = relationship(
-        back_populates="member", 
+        back_populates="member",
         lazy="selectin"
     )
     payments: Mapped[list["Payment"]] = relationship(
-        back_populates="member", 
+        back_populates="member",
         lazy="selectin"
     )
-    
+
     # Security relationships
     visitor_registrations: Mapped[list["VisitorRegistration"]] = relationship(
         "VisitorRegistration",
@@ -150,24 +150,24 @@ class Member(Base):
         lazy="selectin",
     )
     gate_entries: Mapped[list["GateEntry"]] = relationship(
-        back_populates="member", 
+        back_populates="member",
         lazy="selectin"
     )
-    
+
     # Governance relationships
     meeting_attendees: Mapped[list["MeetingAttendee"]] = relationship(
-        back_populates="member", 
+        back_populates="member",
         lazy="selectin"
     )
     resolution_votes: Mapped[list["ResolutionVote"]] = relationship(
-        back_populates="member", 
+        back_populates="member",
         lazy="selectin"
     )
     board_roles: Mapped[list["BoardRole"]] = relationship(
-        back_populates="member", 
+        back_populates="member",
         lazy="selectin"
     )
-    
+
     # Maintenance relationships
     maintenance_requests: Mapped[list["MaintenanceRequest"]] = relationship(
         "MaintenanceRequest",

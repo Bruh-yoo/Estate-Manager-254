@@ -3,7 +3,6 @@ PHASE 3 ADVANCED AI ROUTER
 Integrates all Phase 3 advanced AI agents into the API pipeline
 """
 
-from fastapi import APIRouter
 
 # Import Phase 3 advanced AI endpoints
 from app.api.v1.endpoints.advanced_ai import router as advanced_ai_router

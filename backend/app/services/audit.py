@@ -11,10 +11,10 @@ logger = structlog.get_logger()
 
 class AuditService:
     """Log sensitive actions for compliance."""
-    
+
     def __init__(self, db: AsyncSession):
         self.db = db
-    
+
     async def log_action(
         self,
         user_id: UUID,
@@ -34,7 +34,7 @@ class AuditService:
         )
         self.db.add(audit)
         await self.db.commit()
-        
+
         logger.info(
             "audit_event",
             user_id=str(user_id),
@@ -42,5 +42,5 @@ class AuditService:
             resource_type=resource_type,
             resource_id=resource_id,
         )
-        
+
         return audit

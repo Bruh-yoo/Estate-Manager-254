@@ -22,7 +22,6 @@ class SecurityIncidentBase(BaseModel):
 
 class SecurityIncidentCreate(SecurityIncidentBase):
     """Create incident request."""
-    pass
 
 
 class SecurityIncidentUpdate(BaseModel):
@@ -45,7 +44,7 @@ class SecurityIncidentResponse(SecurityIncidentBase):
     updated_at: datetime
     alert_count: int = 0
     response_count: int = 0
-    
+
     class Config:
         from_attributes = True
 
@@ -85,7 +84,7 @@ class SecurityAlertResponse(BaseModel):
     escalated_to: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -116,7 +115,7 @@ class SecurityResponseDetail(BaseModel):
     effectiveness_notes: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -130,12 +129,12 @@ class SecurityIncidentSummary(BaseModel):
     investigating_count: int
     resolved_count: int
     closed_count: int
-    
+
     critical_count: int
     high_count: int
     medium_count: int
     low_count: int
-    
+
     by_type: dict = Field(default_factory=dict)
     by_location: dict = Field(default_factory=dict)
     trend_last_30_days: int
@@ -154,7 +153,6 @@ class CameraBase(BaseModel):
 
 class CameraCreate(CameraBase):
     """Create camera request."""
-    pass
 
 
 class CameraUpdate(BaseModel):
@@ -171,7 +169,7 @@ class CameraResponse(CameraBase):
     is_active: bool = True
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -188,7 +186,6 @@ class GateEntryBase(BaseModel):
 
 class GateEntryCreate(GateEntryBase):
     """Create gate entry request."""
-    pass
 
 
 class GateEntryResponse(GateEntryBase):
@@ -198,7 +195,7 @@ class GateEntryResponse(GateEntryBase):
     exit_time: Optional[datetime] = None
     status: str = "entered"
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -219,7 +216,6 @@ class PatrolLogBase(BaseModel):
 
 class PatrolLogCreate(PatrolLogBase):
     """Create patrol log request."""
-    pass
 
 
 class PatrolLogUpdate(BaseModel):
@@ -234,7 +230,7 @@ class PatrolLogResponse(PatrolLogBase):
     patrol_time: datetime
     is_complete: bool = False
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -251,7 +247,6 @@ class VisitorLogBase(BaseModel):
 
 class VisitorLogCreate(VisitorLogBase):
     """Create visitor log request."""
-    pass
 
 
 class VisitorLogUpdate(BaseModel):
@@ -264,7 +259,7 @@ class VisitorLogResponse(VisitorLogBase):
     """Visitor log response."""
     id: int
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -277,7 +272,7 @@ class SecurityDashboard(BaseModel):
     open_incidents: int
     unacknowledged_alerts: int
     pending_responses: int
-    
+
     critical_incidents: List[SecurityIncidentResponse] = []
     recent_alerts: List[SecurityAlertResponse] = []
     incident_summary: SecurityIncidentSummary

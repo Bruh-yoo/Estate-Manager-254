@@ -33,14 +33,14 @@ circuit_breaker = pybreaker.CircuitBreaker(
 class CircuitBreakerService:
     """
     Service layer for circuit breaker management.
-    
+
     This class provides a higher-level interface for managing circuit breakers
     for different external services with custom configurations.
     """
-    
+
     def __init__(self):
         self._breakers: dict[str, pybreaker.CircuitBreaker] = {}
-    
+
     def get_breaker(
         self,
         name: str,
@@ -49,12 +49,12 @@ class CircuitBreakerService:
     ) -> pybreaker.CircuitBreaker:
         """
         Get or create a circuit breaker for a specific service.
-        
+
         Args:
             name: Unique identifier for the circuit breaker
             fail_max: Maximum number of failures before opening circuit
             reset_timeout: Seconds to wait before attempting to close circuit
-            
+
         Returns:
             CircuitBreaker instance for the service
         """
@@ -65,14 +65,14 @@ class CircuitBreakerService:
                 listeners=[self._on_state_change],
             )
         return self._breakers[name]
-    
+
     def get_state(self, name: str) -> str:
         """
         Get the current state of a circuit breaker.
-        
+
         Args:
             name: Circuit breaker identifier
-            
+
         Returns:
             Current state as string
         """
@@ -84,7 +84,7 @@ class CircuitBreakerService:
             return CircuitState.OPEN.value
         else:
             return CircuitState.HALF_OPEN.value
-    
+
     def _on_state_change(self, cb, *args, **kwargs):
         """Log state changes."""
         logger.info("circuit_breaker_state_change", name=cb.name, state=cb.current_state)
@@ -101,23 +101,23 @@ def with_circuit_breaker(
 ):
     """
     Decorator for circuit breaker with proper async support.
-    
+
     Args:
         breaker_name: Name for the circuit breaker
         fail_max: Max failures before opening
         reset_timeout: Timeout in seconds before half-open
-        
+
     Returns:
         Decorated function with circuit breaker protection
     """
     def decorator(func: Callable) -> Callable:
         breaker = circuit_service.get_breaker(breaker_name, fail_max, reset_timeout)
-        
+
         if asyncio.iscoroutinefunction(func):
             async def async_wrapper(*args, **kwargs) -> Any:
                 try:
                     return await func(*args, **kwargs)
-                except Exception as e:
+                except Exception:
                     breaker.fail()
                     raise
             return async_wrapper
@@ -125,11 +125,11 @@ def with_circuit_breaker(
             def sync_wrapper(*args, **kwargs) -> Any:
                 try:
                     return func(*args, **kwargs)
-                except Exception as e:
+                except Exception:
                     breaker.fail()
                     raise
             return sync_wrapper
-    
+
     return decorator
 
 

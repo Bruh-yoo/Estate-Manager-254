@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import List, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import and_, desc, func, select, update
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -20,7 +20,6 @@ from app.schemas.security import (
     SecurityIncidentCreate,
     SecurityIncidentUpdate,
     SecurityAlertCreate,
-    SecurityAlertUpdate,
     SecurityResponseCreate,
     SecurityResponseUpdate,
 )
@@ -52,7 +51,7 @@ class SecurityService:
         self.db.add(incident)
         await self.db.flush()
         await self.db.refresh(incident)
-        
+
         # Log incident creation
         await self._log_event(
             "incident_created",
@@ -61,7 +60,7 @@ class SecurityService:
             user_id,
             f"Created incident: {data.incident_type}",
         )
-        
+
         return incident
 
     async def get_incident(self, incident_id: int) -> Optional[SecurityIncident]:
@@ -87,7 +86,7 @@ class SecurityService:
     ) -> Tuple[List[SecurityIncident], int]:
         """List incidents with filtering."""
         query = select(SecurityIncident)
-        
+
         if severity:
             query = query.where(SecurityIncident.severity == severity)
         if status:
@@ -103,7 +102,7 @@ class SecurityService:
             count_stmt = count_stmt.where(SecurityIncident.status == status)
         if incident_type:
             count_stmt = count_stmt.where(SecurityIncident.incident_type == incident_type)
-        
+
         count_result = await self.db.execute(count_stmt)
         total = count_result.scalar()
 
@@ -137,7 +136,7 @@ class SecurityService:
 
         await self.db.flush()
         await self.db.refresh(incident)
-        
+
         # Log update
         await self._log_event(
             "incident_updated",
@@ -146,7 +145,7 @@ class SecurityService:
             user_id,
             f"Updated incident status to {incident.status}",
         )
-        
+
         return incident
 
     # ==================== ALERTS ====================
@@ -166,7 +165,7 @@ class SecurityService:
         self.db.add(alert)
         await self.db.flush()
         await self.db.refresh(alert)
-        
+
         await self._log_event(
             "alert_generated",
             "SecurityAlert",
@@ -174,7 +173,7 @@ class SecurityService:
             user_id,
             f"Generated alert: {data.alert_type}",
         )
-        
+
         return alert
 
     async def get_alert(self, alert_id: int) -> Optional[SecurityAlert]:
@@ -192,7 +191,7 @@ class SecurityService:
     ) -> Tuple[List[SecurityAlert], int]:
         """List alerts with filtering."""
         query = select(SecurityAlert)
-        
+
         if priority:
             query = query.where(SecurityAlert.priority == priority)
         if is_acknowledged is not None:
@@ -203,7 +202,7 @@ class SecurityService:
             count_stmt = count_stmt.where(SecurityAlert.priority == priority)
         if is_acknowledged is not None:
             count_stmt = count_stmt.where(SecurityAlert.is_acknowledged == is_acknowledged)
-        
+
         count_result = await self.db.execute(count_stmt)
         total = count_result.scalar()
 
@@ -228,7 +227,7 @@ class SecurityService:
 
         await self.db.flush()
         await self.db.refresh(alert)
-        
+
         await self._log_event(
             "alert_acknowledged",
             "SecurityAlert",
@@ -236,7 +235,7 @@ class SecurityService:
             user_id,
             f"Acknowledged alert",
         )
-        
+
         return alert
 
     async def escalate_alert(
@@ -253,7 +252,7 @@ class SecurityService:
 
         await self.db.flush()
         await self.db.refresh(alert)
-        
+
         await self._log_event(
             "alert_escalated",
             "SecurityAlert",
@@ -261,7 +260,7 @@ class SecurityService:
             user_id,
             f"Escalated alert: {reason}",
         )
-        
+
         return alert
 
     # ==================== RESPONSES ====================
@@ -279,7 +278,7 @@ class SecurityService:
         self.db.add(response)
         await self.db.flush()
         await self.db.refresh(response)
-        
+
         await self._log_event(
             "response_taken",
             "SecurityResponse",
@@ -287,7 +286,7 @@ class SecurityService:
             user_id,
             f"Response action: {data.response_type}",
         )
-        
+
         return response
 
     async def get_response(self, response_id: int) -> Optional[SecurityResponse]:
@@ -328,7 +327,7 @@ class SecurityService:
 
         await self.db.flush()
         await self.db.refresh(response)
-        
+
         await self._log_event(
             "response_updated",
             "SecurityResponse",
@@ -336,7 +335,7 @@ class SecurityService:
             user_id,
             f"Updated response effectiveness",
         )
-        
+
         return response
 
     # ==================== REPORTING ====================
@@ -379,7 +378,7 @@ class SecurityService:
     async def get_unacknowledged_alerts(self) -> int:
         """Get count of unacknowledged alerts."""
         stmt = select(func.count(SecurityAlert.id)).where(
-            SecurityAlert.is_acknowledged == False
+            SecurityAlert.is_acknowledged is False
         )
         result = await self.db.execute(stmt)
         return result.scalar() or 0

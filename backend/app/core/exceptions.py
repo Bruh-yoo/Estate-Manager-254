@@ -24,26 +24,26 @@ from pydantic import ConfigDict, BaseModel
 class AppException(Exception):
     """
     Application exception with error code and status.
-    
+
     Used for business logic errors that need to return a standardized
     error response to the client. This is the base exception for
     all custom application errors.
-    
+
     Attributes:
         message: Human-readable error message
         code: Machine-readable error code for client handling
         status: HTTP status code (default 400 Bad Request)
     """
-    
+
     def __init__(
-        self, 
-        message: str, 
-        code: str, 
+        self,
+        message: str,
+        code: str,
         status: int = status.HTTP_400_BAD_REQUEST,
     ):
         """
         Initialize the application exception.
-        
+
         Args:
             message: Human-readable error message
             code: Machine-readable error code (e.g., "VALIDATION_ERROR")
@@ -58,14 +58,14 @@ class AppException(Exception):
 class ErrorResponse(BaseModel):
     """
     Error response model for the envelope.
-    
+
     Represents a single error in the errors array of the response.
-    
+
     Attributes:
         code: Machine-readable error code
         message: Human-readable error message
     """
-    
+
     code: str
     message: str
 
@@ -73,7 +73,7 @@ class ErrorResponse(BaseModel):
 class ResponseEnvelope(BaseModel):
     """
     Standardized response envelope for all API responses.
-    
+
     All API responses follow this format to ensure consistency:
     {
         "success": bool,
@@ -81,55 +81,55 @@ class ResponseEnvelope(BaseModel):
         "message": str,
         "errors": list[ErrorResponse] | None
     }
-    
+
     This envelope provides:
     - success: Boolean indicating if the request was successful
     - data: The response data (null for errors)
     - message: Human-readable message
     - errors: Array of error objects (null for success)
-    
+
     Using a consistent format makes it easier for clients to handle
     both success and error responses uniformly.
     """
-    
+
     success: bool
     data: Any = None
     message: str = ""
     errors: Optional[list[ErrorResponse]] = None
-    
+
     model_config = ConfigDict(protected_namespaces=())
 
 
 def register_exception_handlers(app) -> None:
     """
     Register exception handlers with the FastAPI app.
-    
+
     This function registers handlers for:
     1. AppException - Custom application errors
     2. HTTPException - Standard HTTP errors
     3. Exception - Catch-all for unexpected errors
-    
+
     All handlers return responses in the standardized envelope format.
-    
+
     This should be called during app initialization, after the app
     is created but before it starts serving requests.
-    
+
     Args:
         app: FastAPI application instance
     """
-    
+
     @app.exception_handler(AppException)
     async def app_exception_handler(request: Request, exc: AppException):
         """
         Handle AppException with standardized envelope.
-        
+
         Converts the application exception to a JSON response
         following the standard envelope format.
-        
+
         Args:
             request: The incoming HTTP request
             exc: The AppException that was raised
-            
+
         Returns:
             JSONResponse with error details
         """
@@ -142,19 +142,19 @@ def register_exception_handlers(app) -> None:
                 errors=[ErrorResponse(code=exc.code, message=exc.message)],
             ).model_dump(),
         )
-    
+
     @app.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException):
         """
         Handle HTTPException with standardized envelope.
-        
+
         Converts standard HTTP exceptions to the application's
         error envelope format.
-        
+
         Args:
             request: The incoming HTTP request
             exc: The HTTPException that was raised
-            
+
         Returns:
             JSONResponse with error details
         """
@@ -167,22 +167,22 @@ def register_exception_handlers(app) -> None:
                 errors=[ErrorResponse(code="HTTP_ERROR", message=exc.detail)],
             ).model_dump(),
         )
-    
+
     @app.exception_handler(Exception)
     async def generic_exception_handler(request: Request, exc: Exception):
         """
         Handle unexpected exceptions with standardized envelope.
-        
+
         This is a catch-all handler for any exceptions not caught
         by more specific handlers. It returns a generic error message
         to avoid exposing internal details to clients.
-        
+
         In production, the actual error should be logged for debugging.
-        
+
         Args:
             request: The incoming HTTP request
             exc: The unexpected exception
-            
+
         Returns:
             JSONResponse with generic error message
         """

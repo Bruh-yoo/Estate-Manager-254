@@ -51,13 +51,13 @@ oauth2_scheme = OAuth2PasswordBearer(
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
     Verify a password against its hash.
-    
+
     Uses bcrypt's constant-time comparison to prevent timing attacks.
-    
+
     Args:
         plain_password: The plain text password to verify
         hashed_password: The stored bcrypt hash to compare against
-        
+
     Returns:
         True if the password matches, False otherwise
     """
@@ -67,13 +67,13 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 def get_password_hash(password: str) -> str:
     """
     Hash a password using bcrypt.
-    
+
     The password is hashed with a random salt and appropriate work factor.
     The resulting hash can be safely stored in the database.
-    
+
     Args:
         password: The plain text password to hash
-        
+
     Returns:
         The bcrypt hash of the password
     """
@@ -91,11 +91,11 @@ def create_access_token(
 ) -> str:
     """
     Create a JWT access token for authenticated users.
-    
+
     Access tokens are short-lived (default 30 minutes) and used for
     authenticating API requests. They contain the user's permissions
     for RBAC authorization.
-    
+
     Token payload structure:
     {
         "exp": expiration timestamp,
@@ -103,12 +103,12 @@ def create_access_token(
         "permissions": list of permission strings,
         "type": "access"
     }
-    
+
     Args:
         subject: The user ID to include in the token (as string)
         expires_delta: Optional custom expiration time. Defaults to 30 minutes.
         permissions: List of permission strings for RBAC. Defaults to empty list.
-        
+
     Returns:
         Encoded JWT access token string
     """
@@ -118,7 +118,7 @@ def create_access_token(
         expire = datetime.now(timezone.utc) + timedelta(
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
-    
+
     # Build the token payload with standard claims
     to_encode = {
         "exp": expire,
@@ -126,7 +126,7 @@ def create_access_token(
         "permissions": permissions or [],
         "type": "access",
     }
-    
+
     # Encode and sign the token
     encoded_jwt = jwt.encode(
         to_encode,
@@ -139,35 +139,35 @@ def create_access_token(
 def create_refresh_token(subject: str) -> str:
     """
     Create a JWT refresh token for session renewal.
-    
+
     Refresh tokens are longer-lived (7 days) and used to obtain
     new access tokens without re-authentication. They should be
     stored securely (httpOnly cookies recommended).
-    
+
     Token payload structure:
     {
         "exp": expiration timestamp,
         "sub": user ID (subject),
         "type": "refresh"
     }
-    
+
     Note: Refresh tokens do not include permissions to keep them
     smaller and reduce exposure if compromised.
-    
+
     Args:
         subject: The user ID to include in the token (as string)
-        
+
     Returns:
         Encoded JWT refresh token string
     """
     expire = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    
+
     to_encode = {
         "exp": expire,
         "sub": str(subject),
         "type": "refresh",
     }
-    
+
     encoded_jwt = jwt.encode(
         to_encode,
         settings.JWT_SECRET_KEY,
@@ -179,16 +179,16 @@ def create_refresh_token(subject: str) -> str:
 def decode_token(token: str) -> dict:
     """
     Decode and validate a JWT token.
-    
+
     Verifies the token signature and extracts the payload.
     Raises HTTPException if the token is invalid or expired.
-    
+
     Args:
         token: The JWT token string to decode
-        
+
     Returns:
         The decoded token payload as a dictionary
-        
+
     Raises:
         HTTPException: 401 Unauthorized if token is invalid
     """
@@ -213,16 +213,16 @@ def decode_token(token: str) -> dict:
 def setup_security(app):
     """
     Setup security headers middleware for the application.
-    
+
     Adds security-related HTTP headers to all responses to protect
     against common web vulnerabilities:
-    
+
     - X-Content-Type-Options: nosniff - Prevents MIME type sniffing
     - X-Frame-Options: DENY - Prevents clickjacking attacks
     - X-XSS-Protection: 1; mode=block - XSS filter (legacy browsers)
     - Strict-Transport-Security - Forces HTTPS connections
     - Content-Security-Policy - Restricts resource loading sources
-    
+
     Args:
         app: FastAPI application instance to add middleware to
     """
@@ -230,27 +230,27 @@ def setup_security(app):
     async def add_security_headers(request, call_next):
         """
         Add security headers to every HTTP response.
-        
+
         This middleware runs on every request and adds security headers
         to the response before it's sent to the client.
         """
         response = await call_next(request)
-        
+
         # Prevent MIME type sniffing
         response.headers["X-Content-Type-Options"] = "nosniff"
-        
+
         # Prevent clickjacking by disallowing framing
         response.headers["X-Frame-Options"] = "DENY"
-        
+
         # Enable XSS filter in browsers (deprecated but still useful)
         response.headers["X-XSS-Protection"] = "1; mode=block"
-        
+
         # Force HTTPS for 1 year, including all subdomains
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-        
+
         # Restrict content sources to same origin
         response.headers["Content-Security-Policy"] = "default-src 'self'"
-        
+
         return response
 
 
@@ -264,11 +264,15 @@ async def get_current_user(*args, **kwargs):
 async def verify_permission(user, permission: str, db) -> None:
     """Compatibility helper for route modules that still import verify_permission."""
     if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required")
 
     if permission == "admin":
         if not getattr(user, "is_superuser", False):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Admin access required")
         return
 
     permissions = set(getattr(user, "permissions", []) or [])

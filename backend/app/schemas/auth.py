@@ -20,15 +20,15 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 class LoginRequest(BaseModel):
     """
     Login request schema.
-    
+
     Contains the credentials needed for authentication.
     The password must be at least 8 characters.
-    
+
     Attributes:
         email: User's email address
         password: User's password (min 8 characters)
     """
-    
+
     email: EmailStr
     password: str = Field(
         ...,
@@ -51,15 +51,15 @@ class LoginRequest(BaseModel):
 class LoginResponse(BaseModel):
     """
     Login response schema.
-    
+
     Returns the authentication tokens and metadata.
-    
+
     Attributes:
         success: Always True for successful login
         data: Contains access_token, refresh_token, token_type, expires_in
         message: Success message
     """
-    
+
     success: bool
     data: dict
     message: str
@@ -68,9 +68,9 @@ class LoginResponse(BaseModel):
 class RegisterRequest(BaseModel):
     """
     Registration request schema.
-    
+
     Contains the data needed to create a new user account.
-    
+
     Attributes:
         email: User's email address (must be valid email format)
         phone: Optional phone number
@@ -78,7 +78,7 @@ class RegisterRequest(BaseModel):
         first_name: User's first name
         last_name: User's last name
     """
-    
+
     email: EmailStr
     phone: Optional[str] = Field(None, max_length=20)
     password: str = Field(
@@ -103,15 +103,15 @@ class RegisterRequest(BaseModel):
 class RegisterResponse(BaseModel):
     """
     Registration response schema.
-    
+
     Returns the created user's basic information.
-    
+
     Attributes:
         success: Always True for successful registration
         data: Contains user_id and email
         message: Success message
     """
-    
+
     success: bool
     data: dict
     message: str
@@ -120,28 +120,28 @@ class RegisterResponse(BaseModel):
 class RefreshTokenRequest(BaseModel):
     """
     Refresh token request schema.
-    
+
     Contains the refresh token to exchange for a new access token.
-    
+
     Attributes:
         refresh_token: The refresh token from a previous login
     """
-    
+
     refresh_token: str = Field(..., min_length=10)
 
 
 class RefreshTokenResponse(BaseModel):
     """
     Refresh token response schema.
-    
+
     Returns a new access token.
-    
+
     Attributes:
         success: Always True for successful refresh
         data: Contains access_token, token_type, expires_in
         message: Success message
     """
-    
+
     success: bool
     data: dict
     message: str
@@ -150,17 +150,17 @@ class RefreshTokenResponse(BaseModel):
 class TokenPayload(BaseModel):
     """
     Token payload schema.
-    
+
     Represents the decoded JWT token payload.
     Used for type-safe access to token claims.
-    
+
     Attributes:
         sub: Subject (user ID)
         exp: Expiration timestamp
         permissions: List of user permissions
         type: Token type ("access" or "refresh")
     """
-    
+
     sub: str
     exp: int
     permissions: list[str] = []

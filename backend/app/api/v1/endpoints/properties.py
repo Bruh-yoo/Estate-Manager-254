@@ -12,7 +12,6 @@ All endpoints require authentication via JWT token and appropriate permissions.
 """
 
 from typing import Any, List
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,16 +41,16 @@ async def get_plots(
 ) -> Any:
     """
     Get all plots.
-    
+
     Returns a paginated list of all properties in the estate.
     Requires 'properties:read' permission.
-    
+
     Args:
         skip: Number of records to skip (for pagination)
         limit: Maximum number of records to return
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Returns:
         List of PlotResponse objects
     """
@@ -69,18 +68,18 @@ async def get_plot(
 ) -> Any:
     """
     Get plot by ID.
-    
+
     Returns detailed information about a specific property.
     Requires 'properties:read' permission.
-    
+
     Args:
         plot_id: Integer ID of the plot to retrieve
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Returns:
         PlotDetailResponse with plot details
-        
+
     Raises:
         HTTPException: 404 if plot not found
     """
@@ -105,20 +104,20 @@ async def create_plot(
 ) -> Any:
     """
     Create a new plot.
-    
+
     Creates a new property record in the system.
     Requires 'properties:manage' permission.
-    
+
     Args:
         plot_data: Plot creation data
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Returns:
         PlotResponse with created plot
     """
     service = PropertyService(db)
-    
+
     try:
         plot = await service.create_plot(plot_data)
         return PlotResponse.model_validate(plot)
@@ -139,19 +138,19 @@ async def update_plot(
 ) -> Any:
     """
     Update plot data.
-    
+
     Updates only the fields provided in the request.
     Requires 'properties:manage' permission.
-    
+
     Args:
         plot_id: Integer ID of the plot to update
         plot_data: Plot update data
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Returns:
         PlotResponse with updated plot
-        
+
     Raises:
         HTTPException: 404 if plot not found
     """
@@ -176,15 +175,15 @@ async def delete_plot(
 ) -> None:
     """
     Delete a plot.
-    
+
     Removes the property record from the system.
     Requires 'properties:manage' permission.
-    
+
     Args:
         plot_id: Integer ID of the plot to delete
         db: Database session
         current_user: Authenticated user (loaded from JWT token)
-        
+
     Raises:
         HTTPException: 404 if plot not found
     """

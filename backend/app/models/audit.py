@@ -1,7 +1,7 @@
 """AI and audit models."""
 
 from datetime import datetime
-from typing import Optional, TYPE_CHECKING
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import String, DateTime, Boolean, JSON, ForeignKey, func

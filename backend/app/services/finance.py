@@ -2,7 +2,7 @@
 Finance service - Business logic for GL accounting, transactions, reconciliation.
 """
 
-from datetime import datetime, date, timedelta
+from datetime import datetime, date
 from decimal import Decimal
 from typing import List, Optional, Tuple
 from uuid import UUID
@@ -75,7 +75,7 @@ class FinanceService:
     ) -> Tuple[List[GLAccount], int]:
         """List GL accounts with filtering."""
         query = select(GLAccount)
-        
+
         if account_type:
             query = query.where(GLAccount.account_type == account_type)
         if is_active is not None:
@@ -87,7 +87,7 @@ class FinanceService:
             count_stmt = count_stmt.where(GLAccount.account_type == account_type)
         if is_active is not None:
             count_stmt = count_stmt.where(GLAccount.is_active == is_active)
-        
+
         count_result = await self.db.execute(count_stmt)
         total = count_result.scalar()
 
@@ -194,7 +194,7 @@ class FinanceService:
             count_stmt = count_stmt.where(Transaction.date <= end_date)
         if is_reconciled is not None:
             count_stmt = count_stmt.where(Transaction.is_reconciled == is_reconciled)
-        
+
         count_result = await self.db.execute(count_stmt)
         total = count_result.scalar()
 
@@ -246,7 +246,7 @@ class FinanceService:
             notes=data.notes,
         )
         self.db.add(db_recon)
-        
+
         # Mark related transactions as reconciled
         if is_balanced:
             stmt = (
@@ -255,7 +255,7 @@ class FinanceService:
                     and_(
                         Transaction.gl_account_id == data.gl_account_id,
                         Transaction.date <= data.reconciliation_date,
-                        Transaction.is_reconciled == False,
+                        Transaction.is_reconciled is False,
                     )
                 )
                 .values(is_reconciled=True, reconciled_at=datetime.utcnow())
@@ -302,7 +302,7 @@ class FinanceService:
             count_stmt = count_stmt.where(Reconciliation.reconciliation_date <= end_date)
         if is_balanced is not None:
             count_stmt = count_stmt.where(Reconciliation.is_balanced == is_balanced)
-        
+
         count_result = await self.db.execute(count_stmt)
         total = count_result.scalar()
 
@@ -318,7 +318,7 @@ class FinanceService:
     ) -> TrialBalance:
         """Generate trial balance for a specific date."""
         # Get all GL accounts
-        stmt = select(GLAccount).where(GLAccount.is_active == True)
+        stmt = select(GLAccount).where(GLAccount.is_active)
         result = await self.db.execute(stmt)
         accounts = result.scalars().all()
 
@@ -395,14 +395,14 @@ class FinanceService:
     ) -> Tuple[List[CashFlowForecast], int]:
         """List cash flow forecasts."""
         query = select(CashFlowForecast)
-        
+
         if year:
             query = query.where(CashFlowForecast.year == year)
 
         count_stmt = select(func.count(CashFlowForecast.id))
         if year:
             count_stmt = count_stmt.where(CashFlowForecast.year == year)
-        
+
         count_result = await self.db.execute(count_stmt)
         total = count_result.scalar()
 
@@ -459,7 +459,7 @@ class FinanceService:
     ) -> Optional[FinancialSummary]:
         """Get overall financial summary."""
         # Get all active accounts
-        stmt = select(GLAccount).where(GLAccount.is_active == True)
+        stmt = select(GLAccount).where(GLAccount.is_active)
         result = await self.db.execute(stmt)
         accounts = result.scalars().all()
 

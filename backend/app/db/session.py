@@ -33,15 +33,18 @@ def receive_connect(dbapi_conn, connection_record):
     """Log when a new connection is established."""
     logger.info("db_connection_opened")
 
+
 @event.listens_for(Pool, "checkin")
 def receive_checkin(dbapi_conn, connection_record):
     """Log when a connection is returned to the pool."""
     logger.debug("db_connection_returned")
 
+
 @event.listens_for(Pool, "checkout")
 def receive_checkout(dbapi_conn, connection_record, connection_proxy):
     """Log when a connection is taken from the pool."""
     logger.debug("db_connection_acquired")
+
 
 @event.listens_for(Pool, "detach")
 def receive_detach(dbapi_conn, connection_record):
@@ -91,22 +94,22 @@ AsyncSessionLocal = async_sessionmaker(
 class Base(AsyncAttrs, DeclarativeBase):
     """
     Base class for all SQLAlchemy models.
-    
+
     Combines:
     - AsyncAttrs: Provides async support for model operations
     - DeclarativeBase: SQLAlchemy's declarative base for ORM
-    
+
     Includes naming conventions for database constraints:
     - ix: Index names
     - uq: Unique constraint names
     - ck: Check constraint names
     - fk: Foreign key constraint names
     - pk: Primary key constraint names
-    
+
     These conventions ensure consistent naming in the database
     and make it easier to identify constraints in error messages.
     """
-    
+
     metadata = MetaData(
         naming_convention={
             "ix": "ix_%(column_0_label)s",
@@ -125,17 +128,17 @@ class Base(AsyncAttrs, DeclarativeBase):
 async def get_db():
     """
     Get database session for dependency injection.
-    
+
     This is a FastAPI dependency that provides a database session
     to route handlers. The session is automatically closed after
     the request is processed.
-    
+
     Usage in route handlers:
         @app.get("/users")
         async def get_users(db: AsyncSession = Depends(get_db)):
             result = await db.execute(select(User))
             return result.scalars().all()
-    
+
     Yields:
         AsyncSession: SQLAlchemy async session
     """

@@ -16,8 +16,10 @@ class MaintenanceRequestBase(BaseModel):
     priority: str = "medium"
     location: str
 
+
 class MaintenanceRequestCreate(MaintenanceRequestBase):
     pass
+
 
 class MaintenanceRequestResponse(MaintenanceRequestBase):
     id: int
@@ -26,14 +28,17 @@ class MaintenanceRequestResponse(MaintenanceRequestBase):
     requested_at: datetime
     completed_at: Optional[datetime] = None
     created_at: datetime
+
     class Config:
         from_attributes = True
+
 
 class MaintenanceWorkOrderCreate(BaseModel):
     request_id: int
     assigned_to: Optional[str] = None
     estimated_cost: Optional[Decimal] = None
     estimated_completion: Optional[datetime] = None
+
 
 class MaintenanceWorkOrderResponse(BaseModel):
     id: int
@@ -45,8 +50,10 @@ class MaintenanceWorkOrderResponse(BaseModel):
     status: str
     start_date: Optional[datetime] = None
     completion_date: Optional[datetime] = None
+
     class Config:
         from_attributes = True
+
 
 class MaintenanceAssetCreate(BaseModel):
     asset_type: str
@@ -56,11 +63,13 @@ class MaintenanceAssetCreate(BaseModel):
     warranty_end: Optional[datetime] = None
     maintenance_interval_days: Optional[int] = None
 
+
 class MaintenanceAssetResponse(MaintenanceAssetCreate):
     id: int
     status: str
     last_maintained: Optional[datetime] = None
     created_at: datetime
+
     class Config:
         from_attributes = True
 
@@ -76,6 +85,7 @@ class VisitorRegistrationCreate(BaseModel):
     expected_check_in: datetime
     expected_check_out: Optional[datetime] = None
 
+
 class VisitorRegistrationResponse(VisitorRegistrationCreate):
     id: int
     host_member_id: str
@@ -83,13 +93,16 @@ class VisitorRegistrationResponse(VisitorRegistrationCreate):
     registered_by: Optional[str] = None
     registered_at: datetime
     created_at: datetime
+
     class Config:
         from_attributes = True
+
 
 class VisitorCheckInOut(BaseModel):
     check_in_at: Optional[datetime] = None
     check_out_at: Optional[datetime] = None
     notes: Optional[str] = None
+
 
 class VisitorLogResponse(BaseModel):
     id: int
@@ -100,6 +113,7 @@ class VisitorLogResponse(BaseModel):
     checked_out_by: Optional[str] = None
     notes: Optional[str] = None
     created_at: datetime
+
     class Config:
         from_attributes = True
 
@@ -113,6 +127,7 @@ class CommunicationsMessageCreate(BaseModel):
     subject: Optional[str] = None
     content: str
 
+
 class CommunicationsMessageResponse(CommunicationsMessageCreate):
     id: int
     sender_id: str
@@ -123,8 +138,10 @@ class CommunicationsMessageResponse(CommunicationsMessageCreate):
     retry_count: int = 0
     error_message: Optional[str] = None
     created_at: datetime
+
     class Config:
         from_attributes = True
+
 
 class CommunicationsTemplateCreate(BaseModel):
     name: str
@@ -133,12 +150,15 @@ class CommunicationsTemplateCreate(BaseModel):
     subject: Optional[str] = None
     content: str
 
+
 class CommunicationsTemplateResponse(CommunicationsTemplateCreate):
     id: int
     created_by: Optional[str] = None
     created_at: datetime
+
     class Config:
         from_attributes = True
+
 
 class CommunicationsBulkSend(BaseModel):
     recipient_ids: List[str]
@@ -160,18 +180,22 @@ class GateAccessCreate(BaseModel):
     expires_at: Optional[datetime] = None
     reason: Optional[str] = None
 
+
 class GateAccessResponse(GateAccessCreate):
     id: int
     is_active: bool
     granted_by: Optional[str] = None
     granted_at: datetime
     created_at: datetime
+
     class Config:
         from_attributes = True
+
 
 class GateAccessValidation(BaseModel):
     access_id: int
     accessed_at: datetime = Field(default_factory=datetime.utcnow)
+
 
 class GateAccessLogResponse(BaseModel):
     id: int
@@ -179,5 +203,6 @@ class GateAccessLogResponse(BaseModel):
     access_granted: bool
     reason_denied: Optional[str] = None
     accessed_at: datetime
+
     class Config:
         from_attributes = True

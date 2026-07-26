@@ -14,7 +14,7 @@ from typing import Optional, TYPE_CHECKING
 from uuid import UUID
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Boolean, func, Index, Date, Numeric
+from sqlalchemy import DateTime, ForeignKey, String, Text, Boolean, func, Index, Date, Numeric
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -30,57 +30,57 @@ class MaintenanceRequest(Base):
     __tablename__ = "maintenance_requests"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    
+
     issue_type: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True
     )  # plumbing, electrical, painting, etc.
-    
+
     description: Mapped[str] = mapped_column(Text, nullable=False)
-    
+
     priority: Mapped[str] = mapped_column(
         String(20), default="medium", index=True
     )  # critical, high, medium, low
-    
+
     status: Mapped[str] = mapped_column(
         String(20), default="open", index=True
     )  # open, assigned, in_progress, completed, closed
-    
+
     plot_id: Mapped[int] = mapped_column(
         ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    
+
     member_id: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("members.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    
+
     requested_by: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     requested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )
-    
+
     completed_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     completion_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False, index=True
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), onupdate=func.now(), nullable=False
     )
-    
+
     # Relationships
     work_orders: Mapped[list["MaintenanceWorkOrder"]] = relationship(
         "MaintenanceWorkOrder", back_populates="request", cascade="all, delete-orphan"
     )
-    
+
     plot: Mapped["Plot"] = relationship(
         "Plot", back_populates="maintenance_requests", lazy="selectin"
     )
-    
+
     member: Mapped[Optional["Member"]] = relationship(
         "Member", back_populates="maintenance_requests", lazy="selectin"
     )
@@ -105,33 +105,35 @@ class MaintenanceWorkOrder(Base):
     plot_id: Mapped[int] = mapped_column(
         ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    
+
     work_order_number: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True, unique=True
     )
-    
+
     assigned_to: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)  # Vendor name
-    
+
     estimated_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
     actual_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
-    
+
     start_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    completion_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    estimated_completion: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    
+    completion_date: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+    estimated_completion: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+
     status: Mapped[str] = mapped_column(
         String(20), default="pending", index=True
     )  # pending, in_progress, completed, on_hold
-    
+
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), onupdate=func.now(), nullable=False
     )
-    
+
     # Relationships
     request: Mapped[MaintenanceRequest] = relationship(
         "MaintenanceRequest", back_populates="work_orders"
@@ -150,11 +152,11 @@ class MaintenanceAsset(Base):
     __tablename__ = "maintenance_assets"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    
+
     plot_id: Mapped[int] = mapped_column(
         ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    
+
     asset_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -162,7 +164,8 @@ class MaintenanceAsset(Base):
     purchase_date: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)
     warranty_end: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)
 
-    last_maintained: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_maintained: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True)
     maintenance_interval_days: Mapped[Optional[int]] = mapped_column(nullable=True)
 
     status: Mapped[str] = mapped_column(

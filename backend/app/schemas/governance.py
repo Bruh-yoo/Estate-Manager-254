@@ -22,7 +22,6 @@ class GovernanceMeetingBase(BaseModel):
 
 class GovernanceMeetingCreate(GovernanceMeetingBase):
     """Create meeting request."""
-    pass
 
 
 class GovernanceMeetingUpdate(BaseModel):
@@ -42,7 +41,7 @@ class GovernanceMeetingResponse(GovernanceMeetingBase):
     minutes_approved: bool = False
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -84,7 +83,7 @@ class GovernanceResolutionResponse(GovernanceResolutionBase):
     implementation_status: str
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -108,7 +107,7 @@ class GovernanceVoteResponse(BaseModel):
     rationale: Optional[str] = None
     proxy_voter_id: Optional[str] = None
     voted_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -147,7 +146,7 @@ class GovernanceMinutesResponse(BaseModel):
     approved_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -160,7 +159,7 @@ class GovernanceMeetingSummary(BaseModel):
     scheduled_count: int
     completed_count: int
     cancelled_count: int
-    
+
     by_type: dict = Field(default_factory=dict)
     attendance_average: Optional[float] = None
 
@@ -171,7 +170,7 @@ class GovernanceResolutionSummary(BaseModel):
     passed_count: int
     rejected_count: int
     pending_implementation: int
-    
+
     by_meeting: dict = Field(default_factory=dict)
     approval_rate: Optional[float] = None
 
@@ -182,7 +181,7 @@ class GovernanceDashboard(BaseModel):
     recent_resolutions: List[GovernanceResolutionResponse] = []
     pending_approvals: int
     unapproved_minutes: int
-    
+
     meeting_summary: GovernanceMeetingSummary
     resolution_summary: GovernanceResolutionSummary
 
@@ -200,7 +199,6 @@ class MeetingAttendeeBase(BaseModel):
 
 class MeetingAttendeeCreate(MeetingAttendeeBase):
     """Create meeting attendee request."""
-    pass
 
 
 class MeetingAttendeeUpdate(BaseModel):
@@ -214,7 +212,7 @@ class MeetingAttendeeResponse(MeetingAttendeeBase):
     id: int
     attended_at: Optional[datetime] = None
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -234,7 +232,6 @@ class BoardRoleBase(BaseModel):
 
 class BoardRoleCreate(BoardRoleBase):
     """Create board role request."""
-    pass
 
 
 class BoardRoleUpdate(BaseModel):
@@ -248,7 +245,7 @@ class BoardRoleResponse(BoardRoleBase):
     id: int
     is_active: bool = True
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 

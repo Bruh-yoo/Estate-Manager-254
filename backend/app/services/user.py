@@ -30,21 +30,21 @@ logger = structlog.get_logger()
 class UserService:
     """
     Service for user business logic.
-    
+
     This service provides methods for user management operations.
     It uses the database session directly for queries but could
     be refactored to use a repository pattern.
-    
+
     The service layer is responsible for:
     - Validating business rules
     - Coordinating database operations
     - Returning domain objects to the API layer
     """
-    
+
     def __init__(self, db: AsyncSession):
         """
         Initialize service with database session.
-        
+
         Args:
             db: SQLAlchemy async session for database operations
         """
@@ -53,10 +53,10 @@ class UserService:
     async def get_by_id(self, user_id: UUID) -> Optional[User]:
         """
         Get user by ID.
-        
+
         Args:
             user_id: UUID of the user to retrieve
-            
+
         Returns:
             User object if found, None otherwise
         """
@@ -66,12 +66,12 @@ class UserService:
     async def get_by_email(self, email: str) -> Optional[User]:
         """
         Get user by email address.
-        
+
         Email is used as the primary login identifier.
-        
+
         Args:
             email: Email address to search for
-            
+
         Returns:
             User object if found, None otherwise
         """
@@ -81,12 +81,12 @@ class UserService:
     async def get_by_phone(self, phone: str) -> Optional[User]:
         """
         Get user by phone number.
-        
+
         Phone can be used as an alternative login identifier.
-        
+
         Args:
             phone: Phone number to search for
-            
+
         Returns:
             User object if found, None otherwise
         """
@@ -96,18 +96,18 @@ class UserService:
     async def get_user_permissions(self, user_id: UUID) -> List[str]:
         """
         Get all permissions for a user based on their roles.
-        
+
         This method:
         1. Loads the user with their roles
         2. Extracts permissions from each role
         3. Returns a unique list of all permissions
-        
+
         Permissions are stored in the Role model as a JSON object
         and are used for RBAC authorization.
-        
+
         Args:
             user_id: UUID of the user
-            
+
         Returns:
             List of unique permission strings
         """
@@ -118,15 +118,15 @@ class UserService:
                 .options(selectinload(User.roles).selectinload(UserRole.role))
             )
             user = result.scalar_one_or_none()
-            
+
             if not user:
                 return []
-            
+
             permissions = set()
             for user_role in user.roles:
                 if not user_role.role:
                     continue
-                
+
                 # Validate permissions is a dict
                 if isinstance(user_role.role.permissions, dict):
                     permissions.update(user_role.role.permissions.keys())
@@ -136,7 +136,7 @@ class UserService:
                         user_id=str(user_id),
                         role_id=user_role.role_id,
                     )
-            
+
             return list(permissions)
         except Exception as e:
             logger.error("permission_fetch_error", user_id=str(user_id), error=str(e))
@@ -145,18 +145,18 @@ class UserService:
     async def create(self, user_data: RegisterRequest) -> User:
         """
         Create a new user.
-        
+
         This method:
         1. Creates a new User object from the registration data
         2. Hashes the password using bcrypt
         3. Persists the user to the database
-        
+
         Note: This method does not assign any roles. Roles should
         be assigned separately using assign_role().
-        
+
         Args:
             user_data: Registration data from the request
-            
+
         Returns:
             The created User object
         """
@@ -169,80 +169,80 @@ class UserService:
             is_active=True,
             is_verified=False,
         )
-        
+
         self.db.add(user)
         await self.db.commit()
         await self.db.refresh(user)
-        
+
         return user
 
     async def update(self, user_id: UUID, user_data: dict) -> Optional[User]:
         """
         Update user data.
-        
+
         Updates only the fields provided in user_data.
         Fields that don't exist on the User model are ignored.
-        
+
         Args:
             user_id: UUID of the user to update
             user_data: Dictionary of fields to update
-            
+
         Returns:
             Updated User object if found, None otherwise
         """
         user = await self.get_by_id(user_id)
-        
+
         if not user:
             return None
-        
+
         for field, value in user_data.items():
             if hasattr(user, field) and field != "id":
                 setattr(user, field, value)
-        
+
         await self.db.commit()
         await self.db.refresh(user)
-        
+
         return user
 
     async def assign_role(self, user_id: UUID, role_id: int) -> bool:
         """
         Assign a role to a user.
-        
+
         Creates a UserRole association record to link
         the user to the specified role.
-        
+
         Args:
             user_id: UUID of the user
             role_id: ID of the role to assign
-            
+
         Returns:
             True if role was assigned, False if user or role not found
         """
         user = await self.get_by_id(user_id)
         if not user:
             return False
-        
+
         result = await self.db.execute(select(Role).where(Role.id == role_id))
         role = result.scalar_one_or_none()
         if not role:
             return False
-        
+
         user_role = UserRole(user_id=user_id, role_id=role_id)
         self.db.add(user_role)
         await self.db.commit()
-        
+
         return True
 
     async def remove_role(self, user_id: UUID, role_id: int) -> bool:
         """
         Remove a role from a user.
-        
+
         Deletes the UserRole association record.
-        
+
         Args:
             user_id: UUID of the user
             role_id: ID of the role to remove
-            
+
         Returns:
             True if role was removed, False if association not found
         """
@@ -253,11 +253,11 @@ class UserService:
             )
         )
         user_role = result.scalar_one_or_none()
-        
+
         if not user_role:
             return False
-        
+
         await self.db.delete(user_role)
         await self.db.commit()
-        
+
         return True
