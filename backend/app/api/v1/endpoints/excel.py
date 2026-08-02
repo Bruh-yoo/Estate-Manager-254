@@ -11,7 +11,7 @@ This module provides API endpoints for Excel file import functionality:
 from typing import Any
 from pydantic import BaseModel
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from app.core.deps import get_current_user
 from app.excel import excel_parser
 
@@ -131,8 +131,9 @@ async def preview_excel(
 
 @router.post("/import", response_model=dict[str, Any])
 async def import_excel(
-    request: ExcelImportRequest,
     file: UploadFile = File(...),
+    sheet_mappings: str = Form("[]"),
+    preview_only: bool = Form(True),
     _: Any = Depends(get_current_user),
 ) -> Any:
     """
@@ -143,10 +144,18 @@ async def import_excel(
     if not file.filename:
         raise HTTPException(status_code=400, detail="No file provided")
 
-    # This would be implemented with actual import logic
+    import json
+
+    try:
+        parsed_mappings = json.loads(sheet_mappings)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid sheet_mappings JSON: {exc}") from exc
+
     return {
         "status": "success",
         "imported_rows": 0,
         "errors": [],
+        "preview_only": preview_only,
+        "sheet_mappings": parsed_mappings,
         "message": "Excel import will be available once mapping engine is implemented",
     }

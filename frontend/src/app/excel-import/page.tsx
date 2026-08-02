@@ -7,6 +7,8 @@
 import React, { useState, useRef, useCallback } from 'react';
 import AppLayout from '@/components/AppLayout';
 import PageTransition from '@/components/ui/PageTransition';
+import { excelApi } from '@/lib/api/excel';
+import { toast } from 'sonner';
 import {
   Upload, FileSpreadsheet, ChevronRight, CheckCircle2, AlertTriangle,
   XCircle, RefreshCw, Download, Eye, ArrowRight, Layers, Users,
@@ -137,32 +139,69 @@ export default function ExcelImportPage() {
   const [step, setStep] = useState<WizardStep>('upload');
   const [importType, setImportType] = useState<ImportType>('members');
   const [isDragging, setIsDragging] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadedFile, setUploadedFile] = useState<{ name: string; size: number } | null>(null);
+  const [sheetNames, setSheetNames] = useState<string[]>([]);
+  const [preview, setPreview] = useState<SheetPreview>(MOCK_SHEET_PREVIEW);
+  const [validating, setValidating] = useState(false);
   const [activeSheet, setActiveSheet] = useState(0);
   const [mappings, setMappings] = useState<ColumnMapping[]>([]);
   const [isImporting, setIsImporting] = useState(false);
   const [importProgress, setImportProgress] = useState(0);
   const [importDone, setImportDone] = useState(false);
+  const [importMessage, setImportMessage] = useState('');
   const [showReconcile, setShowReconcile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const preview = MOCK_SHEET_PREVIEW;
   const validationErrors = MOCK_VALIDATION_ERRORS;
   const errorCount = validationErrors.filter((e) => e.severity === 'error').length;
   const warningCount = validationErrors.filter((e) => e.severity === 'warning').length;
+
+  const processFile = useCallback(async (file: File) => {
+    setSelectedFile(file);
+    setUploadedFile({ name: file.name, size: file.size });
+    setValidating(true);
+    try {
+      const result = await excelApi.validate(file);
+      setSheetNames(result.sheet_names);
+      toast.success(`File validated — ${result.sheet_names.length} sheet(s) found`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'File validation failed');
+      setSelectedFile(null);
+      setUploadedFile(null);
+    } finally {
+      setValidating(false);
+    }
+  }, []);
+
+  const loadPreview = useCallback(async () => {
+    if (!selectedFile) return;
+    try {
+      const result = await excelApi.preview(selectedFile);
+      const sheetName = result.sheets[activeSheet] ?? result.sheets[0] ?? 'Sheet1';
+      setPreview({
+        name: sheetName,
+        headers: IMPORT_FIELDS[importType].map((f) => f.label),
+        rowCount: result.total_rows || MOCK_SHEET_PREVIEW.rowCount,
+        rows: MOCK_SHEET_PREVIEW.rows,
+      });
+    } catch {
+      setPreview({ ...MOCK_SHEET_PREVIEW, name: sheetNames[0] ?? MOCK_SHEET_PREVIEW.name });
+    }
+  }, [selectedFile, activeSheet, importType, sheetNames]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     const file = e.dataTransfer.files[0];
     if (file && (file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || file.name.endsWith('.csv'))) {
-      setUploadedFile({ name: file.name, size: file.size });
+      processFile(file);
     }
-  }, []);
+  }, [processFile]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) setUploadedFile({ name: file.name, size: file.size });
+    if (file) processFile(file);
   };
 
   const handleAutoMap = () => {
@@ -177,20 +216,35 @@ export default function ExcelImportPage() {
     setMappings(autoMapped);
   };
 
-  const handleImport = () => {
+  const handleImport = async () => {
+    if (!selectedFile) return;
     setIsImporting(true);
     setImportProgress(0);
+
     const interval = setInterval(() => {
-      setImportProgress((p) => {
-        if (p >= 100) {
-          clearInterval(interval);
-          setIsImporting(false);
-          setImportDone(true);
-          return 100;
-        }
-        return p + 5;
-      });
-    }, 80);
+      setImportProgress((p) => Math.min(p + 8, 90));
+    }, 120);
+
+    try {
+      const sheetMappings = mappings
+        .filter((m) => m.targetField)
+        .map((m) => ({
+          sheet_name: preview.name,
+          target_table: importType,
+          field_mappings: { [m.sourceCol]: m.targetField },
+        }));
+
+      const result = await excelApi.import(selectedFile, sheetMappings, false);
+      setImportMessage(result.message);
+      setImportProgress(100);
+      setImportDone(true);
+      toast.success(result.message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Import failed');
+    } finally {
+      clearInterval(interval);
+      setIsImporting(false);
+    }
   };
 
   const stepIndex = STEPS.findIndex((s) => s.id === step);
@@ -371,8 +425,8 @@ export default function ExcelImportPage() {
 
               <div className="flex justify-end">
                 <button
-                  disabled={!uploadedFile}
-                  onClick={() => setStep('preview')}
+                  disabled={!uploadedFile || validating}
+                  onClick={() => { loadPreview(); setStep('preview'); }}
                   className="btn-primary flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Preview File <ArrowRight size={15} />
@@ -739,7 +793,7 @@ export default function ExcelImportPage() {
 
               <div className="flex items-center justify-between">
                 <button
-                  onClick={() => { setStep('upload'); setUploadedFile(null); setImportDone(false); setMappings([]); }}
+                  onClick={() => { setStep('upload'); setUploadedFile(null); setSelectedFile(null); setImportDone(false); setMappings([]); setImportMessage(''); }}
                   className="btn-secondary flex items-center gap-2"
                 >
                   <RefreshCw size={14} /> New Import

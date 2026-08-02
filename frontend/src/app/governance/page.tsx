@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import AppLayout from '@/components/AppLayout';
 import PageTransition from '@/components/ui/PageTransition';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 
 import { Button } from '@/components/ui/button';
 import { Gavel, Users, Vote, Calendar, CheckCircle, XCircle, Plus, ChevronRight, FileText, TrendingUp, Award, AlertCircle, Download, Eye } from 'lucide-react';
+import { governanceApi, type BoardMeeting, type Resolution } from '@/lib/api/governance';
 
 const TABS = ['Board', 'Committees', 'Voting', 'Meetings', 'Resolutions'] as const;
 type Tab = typeof TABS[number];
@@ -72,12 +73,12 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function BoardTab() {
+function BoardTab({ members }: { members: typeof BOARD_MEMBERS }) {
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-6">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'Board Members', value: '6', icon: Users, color: '#45D15A' },
+          { label: 'Board Members', value: String(members.length), icon: Users, color: '#45D15A' },
           { label: 'Committees', value: '4', icon: Award, color: '#2DB7FF' },
           { label: 'Avg Attendance', value: '88%', icon: TrendingUp, color: '#F9B233' },
           { label: 'Open Tasks', value: '17', icon: AlertCircle, color: '#FF5252' },
@@ -98,7 +99,7 @@ function BoardTab() {
         ))}
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {BOARD_MEMBERS.map((m) => (
+        {members.map((m) => (
           <motion.div key={m.id} variants={itemVariants}>
             <Card className="border-0 shadow-sm card-hover cursor-pointer" style={{ backgroundColor: '#10291D' }}>
               <CardContent className="p-5">
@@ -174,16 +175,16 @@ function CommitteesTab() {
   );
 }
 
-function VotingTab() {
+function VotingTab({ votes }: { votes: typeof VOTES }) {
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
       <div className="flex justify-between items-center">
-        <p className="text-sm text-white/50">{VOTES.filter(v => v.status === 'active').length} active votes · {VOTES.filter(v => v.status === 'closed').length} closed</p>
+        <p className="text-sm text-white/50">{votes.filter(v => v.status === 'active').length} active votes · {votes.filter(v => v.status === 'closed').length} closed</p>
         <Button size="sm" className="gap-2" style={{ backgroundColor: '#45D15A', color: '#07140D' }}>
           <Plus size={14} /> New Vote
         </Button>
       </div>
-      {VOTES.map((v) => {
+      {votes.map((v) => {
         const total = v.yes + v.no + v.abstain;
         const yesP = total > 0 ? Math.round((v.yes / total) * 100) : 0;
         const noP = total > 0 ? Math.round((v.no / total) * 100) : 0;
@@ -234,16 +235,16 @@ function VotingTab() {
   );
 }
 
-function MeetingsTab() {
+function MeetingsTab({ meetings }: { meetings: typeof MEETINGS }) {
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
       <div className="flex justify-between items-center">
-        <p className="text-sm text-white/50">{MEETINGS.filter(m => m.status === 'upcoming').length} upcoming · {MEETINGS.filter(m => m.status === 'completed').length} completed</p>
+        <p className="text-sm text-white/50">{meetings.filter(m => m.status === 'upcoming').length} upcoming · {meetings.filter(m => m.status === 'completed').length} completed</p>
         <Button size="sm" className="gap-2" style={{ backgroundColor: '#45D15A', color: '#07140D' }}>
           <Plus size={14} /> Schedule Meeting
         </Button>
       </div>
-      {MEETINGS.map((m) => (
+      {meetings.map((m) => (
         <motion.div key={m.id} variants={itemVariants}>
           <Card className="border-0 shadow-sm card-hover" style={{ backgroundColor: '#10291D' }}>
             <CardContent className="p-5">
@@ -284,11 +285,11 @@ function MeetingsTab() {
   );
 }
 
-function ResolutionsTab() {
+function ResolutionsTab({ resolutions }: { resolutions: typeof RESOLUTIONS }) {
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
       <div className="flex justify-between items-center">
-        <p className="text-sm text-white/50">{RESOLUTIONS.length} resolutions on record</p>
+        <p className="text-sm text-white/50">{resolutions.length} resolutions on record</p>
         <Button size="sm" variant="outline" className="gap-2 border-white/20 text-white/70 hover:text-white">
           <Download size={14} /> Export PDF
         </Button>
@@ -304,10 +305,10 @@ function ResolutionsTab() {
               </tr>
             </thead>
             <tbody>
-              {RESOLUTIONS.map((r, i) => (
+              {resolutions.map((r, i) => (
                 <motion.tr key={r.id} variants={itemVariants}
                   className="transition-colors hover:bg-white/5"
-                  style={{ borderBottom: i < RESOLUTIONS.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
+                  style={{ borderBottom: i < resolutions.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
                   <td className="px-4 py-3 font-mono text-xs" style={{ color: '#45D15A' }}>{r.ref}</td>
                   <td className="px-4 py-3 text-white/80 max-w-xs truncate">{r.title}</td>
                   <td className="px-4 py-3 text-white/50">{r.date}</td>
@@ -328,6 +329,87 @@ function ResolutionsTab() {
 
 export default function GovernancePage() {
   const [activeTab, setActiveTab] = useState<Tab>('Board');
+  const [boardMembers, setBoardMembers] = useState(BOARD_MEMBERS);
+  const [meetings, setMeetings] = useState(MEETINGS);
+  const [votes, setVotes] = useState(VOTES);
+  const [resolutions, setResolutions] = useState(RESOLUTIONS);
+  const [usingMock, setUsingMock] = useState(false);
+
+  useEffect(() => {
+    Promise.all([
+      governanceApi.listMeetings(),
+      governanceApi.listResolutions(),
+      governanceApi.listBoardRoles(),
+    ])
+      .then(([liveMeetings, liveResolutions, boardRoles]) => {
+        if (liveMeetings.length > 0) {
+          setMeetings(liveMeetings.map((m: BoardMeeting) => {
+            const date = m.date.slice(0, 10);
+            const time = new Date(m.date).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' });
+            return {
+              id: m.id,
+              title: m.title,
+              type: m.meeting_type.toUpperCase(),
+              date,
+              time,
+              venue: m.location ?? 'TBD',
+              status: m.status === 'completed' ? 'completed' : 'upcoming',
+              attendees: 0,
+              quorum: 4,
+            };
+          }));
+        }
+
+        if (liveResolutions.length > 0) {
+          setVotes(liveResolutions.map((r: Resolution) => ({
+            id: r.id,
+            title: r.title,
+            status: r.status === 'voting' || r.status === 'draft' ? 'active' : 'closed',
+            deadline: '—',
+            yes: r.votesFor,
+            no: r.votesAgainst,
+            abstain: r.votesAbstain,
+            total: r.votesFor + r.votesAgainst + r.votesAbstain,
+            quorum: 60,
+          })));
+
+          setResolutions(liveResolutions.map((r: Resolution) => ({
+            id: r.id,
+            ref: `RES-${new Date().getFullYear()}-${String(r.id).padStart(3, '0')}`,
+            title: r.title,
+            date: '—',
+            status: r.status === 'approved' ? 'passed' : r.status === 'rejected' ? 'failed' : r.status === 'voting' ? 'active' : 'deferred',
+            votes: `${r.votesFor}-${r.votesAgainst}`,
+            category: 'Governance',
+          })));
+        }
+
+        const roles = boardRoles as Array<{
+          id: number;
+          member_id: string;
+          role_name: string;
+          start_date: string;
+          end_date?: string | null;
+          is_active?: boolean;
+        }>;
+
+        if (roles.length > 0) {
+          setBoardMembers(roles.map((role) => ({
+            id: role.id,
+            name: `Member ${role.member_id.slice(0, 8)}`,
+            role: role.role_name,
+            since: role.start_date?.slice(0, 7) ?? '—',
+            term: role.end_date?.slice(0, 7) ?? '—',
+            status: role.is_active === false ? 'inactive' : 'active',
+            avatar: role.role_name.slice(0, 2).toUpperCase(),
+            attendance: 85,
+          })));
+        }
+
+        setUsingMock(false);
+      })
+      .catch(() => setUsingMock(true));
+  }, []);
 
   return (
     <AppLayout activeRoute="/governance">
@@ -350,6 +432,9 @@ export default function GovernancePage() {
           </div>
 
           {/* Tabs */}
+          {usingMock && (
+            <p className="text-xs text-amber-400/80">Showing demo governance data — connect to the backend for live meetings and resolutions.</p>
+          )}
           <div className="flex gap-1 p-1 rounded-xl" style={{ backgroundColor: '#10291D' }}>
             {TABS.map((tab) => (
               <button key={tab} onClick={() => setActiveTab(tab)}
@@ -365,11 +450,11 @@ export default function GovernancePage() {
           {/* Tab Content */}
           <AnimatePresence mode="wait">
             <motion.div key={activeTab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
-              {activeTab === 'Board' && <BoardTab />}
+              {activeTab === 'Board' && <BoardTab members={boardMembers} />}
               {activeTab === 'Committees' && <CommitteesTab />}
-              {activeTab === 'Voting' && <VotingTab />}
-              {activeTab === 'Meetings' && <MeetingsTab />}
-              {activeTab === 'Resolutions' && <ResolutionsTab />}
+              {activeTab === 'Voting' && <VotingTab votes={votes} />}
+              {activeTab === 'Meetings' && <MeetingsTab meetings={meetings} />}
+              {activeTab === 'Resolutions' && <ResolutionsTab resolutions={resolutions} />}
             </motion.div>
           </AnimatePresence>
         </div>
