@@ -44,15 +44,16 @@ class MpesapaymentProcessor(PaymentProcessor):
         """
         Process M-Pesa payment.
 
-        In production, this would call the M-Pesa API.
-        For now, it's a stub that simulates processing.
+        Manual M-PESA entries (with receipt reference) are marked completed.
+        STK push payments are handled asynchronously via MpesaPaymentService.
         """
-        # Validate payment
         if not await self.validate(payment):
             raise ValueError("Invalid M-Pesa payment data")
 
-        # In production, call M-Pesa API here
-        # For now, just mark as completed
+        if payment.reference and payment.reference.startswith(("ws_CO_", "PENDING-")):
+            payment.status = "pending"
+            return True
+
         payment.status = "completed"
         return True
 

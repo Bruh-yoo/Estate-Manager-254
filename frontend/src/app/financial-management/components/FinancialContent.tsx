@@ -33,6 +33,16 @@ const FinancialCharts = dynamic(() => import('./FinancialCharts'), {
   ),
 });
 
+const CollectionArrearsCharts = dynamic(() => import('./CollectionArrearsCharts'), {
+  ssr: false,
+  loading: () => (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <Skeleton className="h-[280px] w-full" />
+      <Skeleton className="h-[280px] w-full" />
+    </div>
+  ),
+});
+
 const TYPE_FILTERS: { key: 'all' | TransactionType; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'levy', label: 'Levies' },
@@ -204,17 +214,25 @@ export default function FinancialContent() {
         </motion.div>
 
         {metrics && (
-          <FinancialCharts
-            monthlyData={metrics.monthlyRevenueExpenses}
-            expenseBreakdown={metrics.summary?.accounts
-              .filter((a) => a.account_type === 'expense' && a.closing_balance > 0)
-              .slice(0, 5)
-              .map((a, i) => ({
-                name: a.account_name,
-                value: a.closing_balance,
-                color: ['var(--accent)', 'var(--primary)', '#16A34A', '#7C3AED', '#2563EB'][i % 5],
-              }))}
-          />
+          <>
+            <CollectionArrearsCharts
+              levyTrend={metrics.levyTrend}
+              arrearsAging={metrics.arrearsAging}
+              collectionRate={metrics.collectionRate}
+              totalArrears={metrics.totalArrears}
+            />
+            <FinancialCharts
+              monthlyData={metrics.monthlyRevenueExpenses}
+              expenseBreakdown={metrics.summary?.accounts
+                .filter((a) => a.account_type === 'expense' && a.closing_balance > 0)
+                .slice(0, 5)
+                .map((a, i) => ({
+                  name: a.account_name,
+                  value: a.closing_balance,
+                  color: ['var(--accent)', 'var(--primary)', '#16A34A', '#7C3AED', '#2563EB'][i % 5],
+                }))}
+            />
+          </>
         )}
 
         <Card>

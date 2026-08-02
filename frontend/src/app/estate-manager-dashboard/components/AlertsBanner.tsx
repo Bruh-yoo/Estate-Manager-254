@@ -1,20 +1,48 @@
 /**
  * SilverBirch Estate Manager — Alerts Banner
- * Shows urgent notices at the top of the admin dashboard.
+ * Live arrears alert from finance metrics + static operational alerts
  */
 'use client';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, X, ChevronRight } from 'lucide-react';
+import { financeApi } from '@/lib/api/finance';
 
-const ALERTS = [
+interface AlertItem {
+  id: string;
+  type: 'critical' | 'warning';
+  msg: string;
+  href: string;
+}
+
+const STATIC_ALERTS: AlertItem[] = [
   { id: 'alert-1', type: 'critical', msg: 'WO-2026-0047: Burst geyser A201 — contractor on site', href: '/maintenance-work-orders' },
   { id: 'alert-2', type: 'warning', msg: 'Gate motor approval pending board sign-off (KES 68,000)', href: '/board-portal' },
-  { id: 'alert-3', type: 'warning', msg: '4 plots with overdue contributions — KES 323,000 total arrears', href: '/financial-management' },
 ];
 
 export default function AlertsBanner() {
   const [dismissed, setDismissed] = useState<string[]>([]);
-  const visible = ALERTS.filter((a) => !dismissed.includes(a.id));
+
+  const { data: metrics } = useQuery({
+    queryKey: ['finance-metrics'],
+    queryFn: () => financeApi.getLevyMetrics(),
+    staleTime: 60_000,
+  });
+
+  const alerts = useMemo(() => {
+    const items: AlertItem[] = [...STATIC_ALERTS];
+    if (metrics && metrics.totalArrears > 0) {
+      items.push({
+        id: 'alert-arrears',
+        type: 'warning',
+        msg: `${metrics.overduePlotCount} plots with overdue contributions — KES ${Math.round(metrics.totalArrears).toLocaleString()} total arrears`,
+        href: '/financial-management',
+      });
+    }
+    return items;
+  }, [metrics]);
+
+  const visible = alerts.filter((a) => !dismissed.includes(a.id));
   if (visible.length === 0) return null;
 
   return (

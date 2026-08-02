@@ -44,8 +44,36 @@ export const paymentsApi = {
     return rows.filter((row) => row.member_id === memberId);
   },
 
-  processMpesa(data: PaymentCreate & { phone_number?: string }) {
-    return apiClient.post<PaymentResponse>('/payments/mpesa', data);
+  processMpesa(data: {
+    member_id: string;
+    amount: number;
+    phone_number: string;
+    contribution_id?: number;
+    account_reference?: string;
+    description?: string;
+  }) {
+    return apiClient.post<{
+      payment_id: number;
+      mpesa_transaction_id: number;
+      checkout_request_id: string;
+      merchant_request_id: string;
+      status: string;
+      message: string;
+      simulated: boolean;
+    }>('/payments/mpesa/stk-push', data);
+  },
+
+  getMpesaStatus(checkoutRequestId: string) {
+    return apiClient.get<{
+      checkout_request_id: string;
+      payment_id?: number;
+      status: string;
+      result_code?: number;
+      result_description?: string;
+      mpesa_receipt_number?: string;
+      amount?: number;
+      phone_number?: string;
+    }>(`/payments/mpesa/status/${checkoutRequestId}`);
   },
 
   getStatus(reference: string) {
