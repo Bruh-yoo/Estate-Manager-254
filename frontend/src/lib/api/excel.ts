@@ -9,14 +9,31 @@ const FULL_API_URL = `${API_BASE_URL}/api/v1`;
 
 export interface ExcelValidateResult {
   valid: boolean;
+  file_type?: 'xlsx' | 'xls' | 'csv';
   sheet_names: string[];
   file_size?: number;
+  issues?: Array<{
+    severity: 'error' | 'warning';
+    message: string;
+    sheet?: string | null;
+    row?: number | null;
+    column?: string | null;
+  }>;
+}
+
+export interface TabularSheetPreview {
+  name: string;
+  headers: string[];
+  row_count: number;
+  sample_rows: string[][];
 }
 
 export interface ExcelPreviewResult {
-  sheets: string[];
+  file_type: 'xlsx' | 'xls' | 'csv';
+  filename: string;
   total_rows: number;
-  column_info: Record<string, unknown> | unknown[];
+  sheets: TabularSheetPreview[];
+  column_info: Record<string, unknown>;
 }
 
 export interface ExcelImportResult {

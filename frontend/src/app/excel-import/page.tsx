@@ -142,7 +142,8 @@ export default function ExcelImportPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadedFile, setUploadedFile] = useState<{ name: string; size: number } | null>(null);
   const [sheetNames, setSheetNames] = useState<string[]>([]);
-  const [preview, setPreview] = useState<SheetPreview>(MOCK_SHEET_PREVIEW);
+  const [sheetPreviews, setSheetPreviews] = useState<SheetPreview[]>([MOCK_SHEET_PREVIEW]);
+  const [fileType, setFileType] = useState<'xlsx' | 'xls' | 'csv' | null>(null);
   const [validating, setValidating] = useState(false);
   const [activeSheet, setActiveSheet] = useState(0);
   const [mappings, setMappings] = useState<ColumnMapping[]>([]);
@@ -153,6 +154,7 @@ export default function ExcelImportPage() {
   const [showReconcile, setShowReconcile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const preview = sheetPreviews[activeSheet] ?? sheetPreviews[0] ?? MOCK_SHEET_PREVIEW;
   const validationErrors = MOCK_VALIDATION_ERRORS;
   const errorCount = validationErrors.filter((e) => e.severity === 'error').length;
   const warningCount = validationErrors.filter((e) => e.severity === 'warning').length;
@@ -164,7 +166,13 @@ export default function ExcelImportPage() {
     try {
       const result = await excelApi.validate(file);
       setSheetNames(result.sheet_names);
-      toast.success(`File validated — ${result.sheet_names.length} sheet(s) found`);
+      setFileType(result.file_type ?? null);
+      const issueCount = result.issues?.filter((issue) => issue.severity === 'error').length ?? 0;
+      if (issueCount > 0) {
+        toast.warning(`Validated with ${issueCount} issue(s) — review before importing`);
+      } else {
+        toast.success(`File validated — ${result.sheet_names.length} sheet(s) found`);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'File validation failed');
       setSelectedFile(null);
@@ -178,17 +186,20 @@ export default function ExcelImportPage() {
     if (!selectedFile) return;
     try {
       const result = await excelApi.preview(selectedFile);
-      const sheetName = result.sheets[activeSheet] ?? result.sheets[0] ?? 'Sheet1';
-      setPreview({
-        name: sheetName,
-        headers: IMPORT_FIELDS[importType].map((f) => f.label),
-        rowCount: result.total_rows || MOCK_SHEET_PREVIEW.rowCount,
-        rows: MOCK_SHEET_PREVIEW.rows,
-      });
+      const previews: SheetPreview[] = result.sheets.map((sheet) => ({
+        name: sheet.name,
+        headers: sheet.headers,
+        rowCount: sheet.row_count,
+        rows: sheet.sample_rows,
+      }));
+      setSheetPreviews(previews.length > 0 ? previews : [MOCK_SHEET_PREVIEW]);
+      setSheetNames(previews.map((sheet) => sheet.name));
+      setFileType(result.file_type);
+      setActiveSheet(0);
     } catch {
-      setPreview({ ...MOCK_SHEET_PREVIEW, name: sheetNames[0] ?? MOCK_SHEET_PREVIEW.name });
+      setSheetPreviews([{ ...MOCK_SHEET_PREVIEW, name: sheetNames[0] ?? MOCK_SHEET_PREVIEW.name }]);
     }
-  }, [selectedFile, activeSheet, importType, sheetNames]);
+  }, [selectedFile, sheetNames]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -400,7 +411,11 @@ export default function ExcelImportPage() {
                     <p className="text-sm font-semibold text-foreground flex items-center justify-center gap-2">
                       <FileSpreadsheet size={16} className="text-green-400" /> {uploadedFile.name}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-1">{(uploadedFile.size / 1024).toFixed(1)} KB · Ready to preview</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {(uploadedFile.size / 1024).toFixed(1)} KB
+                      {fileType ? ` · ${fileType.toUpperCase()}` : ''}
+                      {sheetNames.length ? ` · ${sheetNames.length} sheet(s)` : ' · Ready to preview'}
+                    </p>
                   </div>
                 ) : (
                   <div>
@@ -439,8 +454,8 @@ export default function ExcelImportPage() {
           {step === 'preview' && (
             <div className="space-y-4">
               <div className="flex items-center gap-3">
-                <div className="flex gap-2">
-                  {['Members_July2026', 'Sheet2', 'Reference'].map((sheet, i) => (
+                <div className="flex gap-2 flex-wrap">
+                  {(sheetNames.length > 0 ? sheetNames : sheetPreviews.map((sheet) => sheet.name)).map((sheet, i) => (
                     <button
                       key={sheet}
                       onClick={() => setActiveSheet(i)}
@@ -793,7 +808,7 @@ export default function ExcelImportPage() {
 
               <div className="flex items-center justify-between">
                 <button
-                  onClick={() => { setStep('upload'); setUploadedFile(null); setSelectedFile(null); setImportDone(false); setMappings([]); setImportMessage(''); }}
+                  onClick={() => { setStep('upload'); setUploadedFile(null); setSelectedFile(null); setImportDone(false); setMappings([]); setImportMessage(''); setSheetPreviews([MOCK_SHEET_PREVIEW]); setSheetNames([]); setFileType(null); }}
                   className="btn-secondary flex items-center gap-2"
                 >
                   <RefreshCw size={14} /> New Import
