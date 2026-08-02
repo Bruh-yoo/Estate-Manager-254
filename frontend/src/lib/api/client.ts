@@ -155,18 +155,32 @@ export class ApiClient {
         throw new ApiError('Unauthorized', 401, 'Session expired. Please login again.');
       }
 
-      // Parse response
-      const data: ApiResponse<T> = await response.json();
-
-      if (!response.ok) {
-        throw new ApiError(
-          data.message || `HTTP ${response.status}`,
-          response.status,
-          data.errors
-        );
+      if (response.status === 204) {
+        return undefined as T;
       }
 
-      return data.data;
+      const payload = await response.json();
+
+      if (!response.ok) {
+        const envelope = payload as Partial<ApiResponse<T>>;
+        const message =
+          envelope.message ||
+          (typeof payload.detail === 'string' ? payload.detail : undefined) ||
+          `HTTP ${response.status}`;
+        throw new ApiError(message, response.status, envelope.errors ?? payload.detail);
+      }
+
+      // Auth endpoints use { success, data, message }; CRUD endpoints return raw JSON
+      if (
+        payload &&
+        typeof payload === 'object' &&
+        'success' in payload &&
+        'data' in payload
+      ) {
+        return (payload as ApiResponse<T>).data;
+      }
+
+      return payload as T;
     } catch (error) {
       clearTimeout(timeoutId);
       throw this.handleError(error);

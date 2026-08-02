@@ -4,6 +4,7 @@ Security API schemas - Incident, alert, and response models.
 
 from datetime import datetime
 from typing import Optional, List
+from uuid import UUID
 from pydantic import BaseModel, Field
 
 
@@ -18,6 +19,7 @@ class SecurityIncidentBase(BaseModel):
     occurred_at: datetime = Field(..., description="When incident occurred")
     witness_count: int = Field(0, ge=0, description="Number of witnesses")
     evidence_count: int = Field(0, ge=0, description="Pieces of evidence")
+    camera_id: Optional[int] = None
 
 
 class SecurityIncidentCreate(SecurityIncidentBase):
@@ -36,14 +38,13 @@ class SecurityIncidentResponse(SecurityIncidentBase):
     """Incident response."""
     id: int
     status: str
-    reported_by: Optional[str] = None
+    reported_by: Optional[UUID] = None
     reported_at: datetime
-    assigned_to: Optional[str] = None
+    assigned_to: Optional[UUID] = None
     resolved_at: Optional[datetime] = None
+    resolution_notes: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-    alert_count: int = 0
-    response_count: int = 0
 
     class Config:
         from_attributes = True
@@ -146,9 +147,9 @@ class CameraBase(BaseModel):
     """Base camera schema."""
     name: str = Field(..., max_length=255)
     location: str = Field(..., max_length=255)
-    camera_type: str = Field(..., description="cctv, ip, analog")
+    description: Optional[str] = None
+    rtsp_url: Optional[str] = None
     status: str = Field("active", description="active, inactive, maintenance")
-    stream_url: Optional[str] = None
 
 
 class CameraCreate(CameraBase):
@@ -159,14 +160,15 @@ class CameraUpdate(BaseModel):
     """Update camera request."""
     name: Optional[str] = None
     location: Optional[str] = None
+    description: Optional[str] = None
+    rtsp_url: Optional[str] = None
     status: Optional[str] = None
-    stream_url: Optional[str] = None
 
 
 class CameraResponse(CameraBase):
     """Camera response."""
     id: int
-    is_active: bool = True
+    is_ptz: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -178,10 +180,10 @@ class CameraResponse(CameraBase):
 
 class GateEntryBase(BaseModel):
     """Base gate entry schema."""
-    member_id: Optional[int] = None
-    visitor_id: Optional[int] = None
-    vehicle_plate: Optional[str] = None
-    purpose: Optional[str] = None
+    member_id: Optional[UUID] = None
+    vehicle_number: Optional[str] = None
+    entry_time: Optional[datetime] = None
+    method: Optional[str] = None
 
 
 class GateEntryCreate(GateEntryBase):
@@ -191,9 +193,8 @@ class GateEntryCreate(GateEntryBase):
 class GateEntryResponse(GateEntryBase):
     """Gate entry response."""
     id: int
-    entry_time: datetime
     exit_time: Optional[datetime] = None
-    status: str = "entered"
+    is_inbound: bool = True
     created_at: datetime
 
     class Config:

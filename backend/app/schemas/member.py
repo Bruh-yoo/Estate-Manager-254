@@ -100,6 +100,10 @@ class MemberResponse(BaseModel):
         kra_pin: Kenya Revenue Authority PIN
         address: Physical address
         status: Member status
+        first_name: From linked user account
+        last_name: From linked user account
+        email: From linked user account
+        phone: From linked user account
     """
 
     id: UUID
@@ -108,6 +112,10 @@ class MemberResponse(BaseModel):
     kra_pin: Optional[str] = None
     address: Optional[str] = None
     status: str
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
 
     class Config:
         """Pydantic configuration for ORM mode."""

@@ -238,28 +238,44 @@ class ContributionPlanResponse(ContributionPlanBase):
 # Contribution Schemas
 # =========================================================================
 
-class ContributionBase(BaseModel):
-    """Base contribution schema."""
-    member_id: UUID
-    contribution_plan_id: int
-    amount: Decimal = Field(..., gt=0)
-    payment_method: str = Field(..., description="mpesa, bank, cash")
-    reference: Optional[str] = None
-
-
-class ContributionCreate(ContributionBase):
+class ContributionCreate(BaseModel):
     """Contribution creation schema."""
+    member_id: UUID
+    plot_id: int
+    plan_id: Optional[int] = None
+    due_date: date
+    amount_due: Decimal = Field(..., gt=0)
+    amount_paid: Decimal = Field(default=Decimal("0"), ge=0)
+    penalty_applied: Decimal = Field(default=Decimal("0"), ge=0)
+    carry_forward: Decimal = Field(default=Decimal("0"), ge=0)
+    status: Optional[str] = "pending"
+    reference_number: Optional[str] = None
 
 
 class ContributionUpdate(BaseModel):
     """Contribution update schema."""
+    due_date: Optional[date] = None
+    amount_due: Optional[Decimal] = None
+    amount_paid: Optional[Decimal] = None
+    penalty_applied: Optional[Decimal] = None
+    carry_forward: Optional[Decimal] = None
     status: Optional[str] = None
+    reference_number: Optional[str] = None
 
 
-class ContributionResponse(ContributionBase):
+class ContributionResponse(BaseModel):
     """Contribution response schema."""
     id: int
-    status: str = "pending"
+    plan_id: Optional[int] = None
+    plot_id: int
+    member_id: UUID
+    due_date: date
+    amount_due: Decimal
+    amount_paid: Decimal
+    penalty_applied: Decimal
+    carry_forward: Decimal
+    status: str
+    reference_number: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -271,27 +287,36 @@ class ContributionResponse(ContributionBase):
 # Payment Schemas
 # =========================================================================
 
-class PaymentBase(BaseModel):
-    """Base payment schema."""
-    member_id: UUID
-    amount: Decimal = Field(..., gt=0)
-    payment_method: str = Field(..., description="mpesa, bank, cash")
-    reference: Optional[str] = None
-
-
-class PaymentCreate(PaymentBase):
+class PaymentCreate(BaseModel):
     """Payment creation schema."""
+    member_id: UUID
+    contribution_id: Optional[int] = None
+    amount: Decimal = Field(..., gt=0)
+    payment_date: date
+    payment_method: str = Field(..., description="mpesa, bank, cash, quickbooks")
+    reference: Optional[str] = None
+    status: Optional[str] = "completed"
 
 
 class PaymentUpdate(BaseModel):
     """Payment update schema."""
+    amount: Optional[Decimal] = None
+    payment_date: Optional[date] = None
+    payment_method: Optional[str] = None
+    reference: Optional[str] = None
     status: Optional[str] = None
 
 
-class PaymentResponse(PaymentBase):
+class PaymentResponse(BaseModel):
     """Payment response schema."""
     id: int
-    status: str = "pending"
+    member_id: UUID
+    contribution_id: Optional[int] = None
+    amount: Decimal
+    payment_date: date
+    payment_method: str
+    reference: Optional[str] = None
+    status: str
     created_at: datetime
     updated_at: datetime
 

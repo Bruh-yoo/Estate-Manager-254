@@ -44,7 +44,11 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+# Python virtualenv lib dirs only — do NOT ignore frontend/src/lib/
+/lib/
+venv/lib/
+env/lib/
+ENV/lib/
 lib64/
 parts/
 sdist/

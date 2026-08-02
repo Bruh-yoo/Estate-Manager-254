@@ -8,6 +8,7 @@ This module provides the security API endpoints:
 - Security patrol logging
 """
 
+from datetime import datetime, timezone
 from typing import Any, List
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -204,7 +205,10 @@ async def create_incident(
     Returns:
         Created SecurityIncidentResponse
     """
-    incident = SecurityIncident(**incident_data.model_dump())
+    incident = SecurityIncident(
+        **incident_data.model_dump(),
+        reported_at=datetime.now(timezone.utc),
+    )
     db.add(incident)
     await db.commit()
     await db.refresh(incident)
@@ -300,7 +304,10 @@ async def gate_entry(
     Returns:
         Created GateEntryResponse
     """
-    entry = GateEntry(**entry_data.model_dump(), is_inbound=True)
+    payload = entry_data.model_dump(exclude_unset=True)
+    if not payload.get("entry_time"):
+        payload["entry_time"] = datetime.now(timezone.utc)
+    entry = GateEntry(**payload, is_inbound=True)
     db.add(entry)
     await db.commit()
     await db.refresh(entry)
