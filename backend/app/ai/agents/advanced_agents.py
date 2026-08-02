@@ -544,3 +544,9 @@ class ForecastingAgent(BaseAIAgent):
                 "outcome": "Contraction"
             }
         ]
+
+
+advanced_collections_agent = CollectionsAgent()
+advanced_compliance_agent = ComplianceAgent()
+advanced_risk_agent = RiskAssessmentAgent()
+advanced_forecast_agent = ForecastingAgent()

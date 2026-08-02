@@ -8,6 +8,7 @@ information retrieval, and knowledge organization for estate operations.
 from datetime import datetime
 from typing import Any, Optional
 
+from app.ai.utils import extract_json_from_text, parse_agent_json
 from app.core.ai_config import openai_client
 from app.core.circuit_breaker import with_circuit_breaker
 
@@ -71,12 +72,27 @@ class KnowledgeAgent:
         Returns:
             List of relevant documents/knowledge entries
         """
-        # Would use vector search in production
+        response = await openai_client.chat_completion(
+            [
+                {"role": "system", "content": self.system_prompt},
+                {
+                    "role": "user",
+                    "content": f"""Search the estate knowledge base for: {query}
+                    Categories: {categories or 'all'}
+                    Return JSON array of results with title, content, relevance_score, category.""",
+                },
+            ]
+        )
+        parsed = extract_json_from_text(response)
+        if isinstance(parsed, list):
+            return parsed
+        if isinstance(parsed, dict) and "results" in parsed:
+            return parsed["results"]
         return [
             {
                 "title": f"Relevant information for: {query}",
-                "content": "Knowledge base search results would appear here after indexing.",
-                "relevance_score": 0.95,
+                "content": response.strip(),
+                "relevance_score": 0.85,
                 "category": categories[0] if categories else "general",
             }
         ]
@@ -110,11 +126,18 @@ class KnowledgeAgent:
             },
         ]
 
-        # Placeholder - would return parsed JSON from AI
+        response = await openai_client.chat_completion(messages)
+        parsed = extract_json_from_text(response)
+        if isinstance(parsed, list):
+            return parsed
+        if isinstance(parsed, dict):
+            faq = parsed.get("faq") or parsed.get("questions")
+            if isinstance(faq, list):
+                return faq
         return [
             {
                 "question": f"What is the policy for {topic}?",
-                "answer": "Please refer to the official documentation or contact the estate office.",
+                "answer": response.strip(),
             }
         ]
 

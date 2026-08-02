@@ -8,6 +8,7 @@ internal policies, providing compliance monitoring and recommendations.
 from datetime import datetime
 from typing import Any, Optional
 
+from app.ai.utils import parse_agent_json
 from app.core.ai_config import openai_client
 from app.core.circuit_breaker import with_circuit_breaker
 
@@ -76,16 +77,20 @@ class ComplianceAgent:
             },
         ]
 
-        return {
-            "regulation": "Kenya Data Protection Act, 2019",
-            "compliance_score": 85,  # Base score
-            "issues_found": [],
-            "recommendations": [
-                "Ensure all member data has documented consent",
-                "Implement data retention policy for inactive accounts",
-            ],
-            "next_review_date": datetime.utcnow().isoformat(),
-        }
+        response = await openai_client.chat_completion(messages)
+        return await parse_agent_json(
+            response,
+            {
+                "regulation": "Kenya Data Protection Act, 2019",
+                "compliance_score": 85,
+                "issues_found": [],
+                "recommendations": [
+                    "Ensure all member data has documented consent",
+                    "Implement data retention policy for inactive accounts",
+                ],
+                "next_review_date": datetime.utcnow().isoformat(),
+            },
+        )
 
     @with_circuit_breaker("compliance")
     async def check_financial_compliance(

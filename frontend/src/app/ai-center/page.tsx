@@ -36,12 +36,6 @@ interface ChatMessage {
   typing?: boolean;
 }
 
-const MOCK_RESPONSES: Record<string, string> = {
-  default: `Based on the current estate data, here is a summary:\n\n**Key Metrics (July 2026)**\n- Total Members: 247 active\n- Collection Rate: 84.3% (KES 8.2M of KES 9.7M due)\n- Outstanding Arrears: KES 1.5M across 38 units\n- Maintenance Jobs: 12 open, 3 critical\n\nWould you like me to drill down into any specific area?`,
-  arrears: `**Top 10 Members with Outstanding Arrears**\n\n1. Unit B101 — Amina Hassan — KES 126,000 (3 months)\n2. Unit C201 — Samuel Otieno — KES 91,500 (3 months)\n3. Unit A201 — Peter Mwangi — KES 68,000 (2 months)\n4. Unit D201 — James Njoroge — KES 55,000 (2 months)\n5. Unit A102 — Grace Wanjiku — KES 27,500 (1 month)\n\n*Recommendation: Send automated reminders to all 5 members. Escalate B101 and C201 to board review.*`,
-  report: `**Monthly Collection Report — July 2026**\n\n📊 Total Billed: KES 9,745,000\n✅ Collected: KES 8,214,000 (84.3%)\n⚠️ Outstanding: KES 1,531,000\n\n**By Payment Method:**\n- M-Pesa: 68% (KES 5.6M)\n- Bank Transfer: 24% (KES 2.0M)\n- Cash: 8% (KES 0.6M)\n\n*Collection rate improved by 3.2% vs June 2026.*`,
-};
-
 function TypingDots() {
   return (
     <div className="flex items-center gap-1 px-1">
@@ -65,36 +59,49 @@ function EstateGPTTab() {
   ]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [conversationId, setConversationId] = useState<number | undefined>();
+  const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const sendMessage = (text: string) => {
+  const sendMessage = async (text: string) => {
     if (!text.trim() || isTyping) return;
+
     const userMsg: ChatMessage = { id: Date.now().toString(), role: 'user', content: text, timestamp: new Date() };
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setIsTyping(true);
+    setError(null);
 
     const typingMsg: ChatMessage = { id: 'typing', role: 'assistant', content: '', timestamp: new Date(), typing: true };
     setMessages(prev => [...prev, typingMsg]);
 
-    const lower = text.toLowerCase();
-    const response = lower.includes('arrear') ? MOCK_RESPONSES.arrears
-      : lower.includes('report') || lower.includes('collection') ? MOCK_RESPONSES.report
-      : MOCK_RESPONSES.default;
+    try {
+      const { aiApi } = await import('@/lib/api/ai');
+      const response = await aiApi.chat({ message: text, conversation_id: conversationId, use_rag: true });
 
-    setTimeout(() => {
+      setConversationId(response.conversation_id);
       setIsTyping(false);
       setMessages(prev => prev.filter(m => m.id !== 'typing').concat({
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: response,
+        content: response.assistant_message,
+        timestamp: new Date(response.timestamp),
+      }));
+    } catch (err) {
+      setIsTyping(false);
+      const message = err instanceof Error ? err.message : 'Unable to reach EstateGPT';
+      setError(message);
+      setMessages(prev => prev.filter(m => m.id !== 'typing').concat({
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: `I couldn't reach the AI service right now.\n\n**Error:** ${message}\n\nPlease check that you're signed in and that \`OPENAI_API_KEY\` is configured on the backend.`,
         timestamp: new Date(),
       }));
-    }, 1800);
+    }
   };
 
   const renderContent = (content: string) => {

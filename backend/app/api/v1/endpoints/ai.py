@@ -14,12 +14,12 @@ This module provides the AI API endpoints:
 """
 
 import structlog
+from datetime import datetime
 from typing import Any, Optional
 from pydantic import BaseModel, Field, field_validator
 
 from fastapi import APIRouter, Depends, HTTPException
 from app.core.deps import get_current_user
-from app.core.circuit_breaker import with_circuit_breaker
 from app.ai.agents import (
     data_quality_agent,
     collections_agent,
@@ -102,48 +102,6 @@ class ForecastRequest(BaseModel):
 
     historical_data: list[dict]
     months_ahead: int = 6
-
-
-# ============================================================================
-# Chat Assistant Endpoints (EstateGPT)
-# ============================================================================
-
-@router.post("/chat", response_model=AIQueryResponse)
-@with_circuit_breaker("openai", fail_max=5, reset_timeout=60)
-async def chat_with_assistant(
-    query_data: AIQueryRequest,
-    _: Any = Depends(get_current_user),
-) -> Any:
-    """
-    Chat with the EstateGPT AI assistant.
-
-    This endpoint processes natural language queries about the estate
-    and returns relevant information.
-
-    Args:
-        query_data: Query with context
-
-    Returns:
-        AIQueryResponse with answer and confidence score
-    """
-    try:
-        response = await rag_service.query(
-            question=query_data.query,
-            context=query_data.context.get("text") if query_data.context else None,
-        )
-        return AIQueryResponse(
-            response=response.get("response", ""),
-            confidence=response.get("confidence", 0.95),
-            sources=response.get("sources", []),
-        )
-    except Exception as e:
-        logger.error("ai_chat_error", error=str(e))
-        # Return fallback response instead of error
-        return AIQueryResponse(
-            response="The AI assistant is temporarily unavailable. Please try again later.",
-            confidence=0.0,
-            sources=[],
-        )
 
 
 # ============================================================================
@@ -292,9 +250,15 @@ async def generate_reminder(
     Generate a payment reminder message for a member.
     """
     try:
+        message = await collections_agent.generate_reminder_message(
+            member={"id": member_id},
+            overdue_amount=0,
+            due_date=datetime.utcnow(),
+        )
         return {
             "status": "success",
-            "message": "Reminder generation will be available once member module is integrated",
+            "member_id": member_id,
+            "message": message,
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error: {str(e)}")

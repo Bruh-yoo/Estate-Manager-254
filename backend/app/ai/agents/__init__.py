@@ -1,117 +1,49 @@
 """
 AI Agents package for Estate Manager.
 
-This package contains specialist AI agents for various estate management functions:
-- Data Quality Agent: Data validation and quality analysis
-- Collections Agent: Debt collection and payment reminders
-- Finance Agent: Financial analysis and forecasting
-- Audit Agent: Automated audit and compliance checking
-- Security Agent: Security incident analysis
-- Compliance Agent: Regulatory compliance monitoring
-- Risk Agent: Risk prediction and assessment
-- Forecast Agent: Predictive analytics and forecasting
-- Knowledge Agent: Knowledge base management
-- Meeting Minutes Agent: Meeting transcription and minutes
-- Estate Assistant: Conversational AI for estate queries
+Re-exports specialist agents from the repository root ``ai/agents`` package.
 """
 
-# Import agents from the root ai directory or provide stubs
+from __future__ import annotations
 
-# Stub implementations for agents
+import sys
+from pathlib import Path
 
+_root_ai = Path(__file__).resolve().parents[4] / "ai"
+_root_ai_str = str(_root_ai)
+if _root_ai.exists() and _root_ai_str not in sys.path:
+    sys.path.insert(0, _root_ai_str)
 
-class DataQualityAgent:
-    """Data quality analysis agent."""
-
-    async def analyze_member_data(self, records):
-        return {"status": "ok", "issues": [], "recommendations": []}
-
-    async def analyze_property_data(self, records):
-        return {"status": "ok", "issues": [], "recommendations": []}
-
-    async def analyze_financial_data(self, records):
-        return {"status": "ok", "issues": [], "recommendations": []}
-
-
-class CollectionsAgent:
-    """Collections analysis agent."""
-
-    async def analyze_delinquency(self, records):
-        return {"total_overdue": 0, "trends": [], "recommendations": []}
-
-
-class FinanceAgent:
-    """Finance analysis agent."""
-
-    async def analyze_cash_flow(self, income, expense):
-        return {"cash_flow": "positive", "trends": []}
-
-    async def analyze_financial_health(self, member_balances, estate_metrics):
-        return {"health_score": 0.85, "recommendations": []}
-
-
-class AuditAgent:
-    """Audit analysis agent."""
-
-    async def audit_transactions(self, transactions, period=None):
-        return {"findings": [], "issues": []}
-
-    async def audit_members(self, member_data):
-        return {"completeness": 1.0, "issues": []}
-
-
-class ComplianceAgent:
-    """Compliance analysis agent."""
-
-    async def check_data_protection_compliance(self, data_practices):
-        return {"compliant": True, "recommendations": []}
-
-    async def check_financial_compliance(self, financial_records):
-        return {"compliant": True, "issues": []}
-
-
-class RiskAgent:
-    """Risk assessment agent."""
-
-    async def predict_payment_default(self, member_data):
-        return {"risk_score": 0.25, "factors": []}
-
-    async def assess_security_risk(self, estate_data):
-        return {"risk_level": "low", "recommendations": []}
-
-
-class ForecastAgent:
-    """Forecast agent."""
-
-    async def forecast_cash_flow(self, historical_data, months_ahead):
-        return {"forecast": [], "confidence": 0.8}
-
-    async def forecast_collections(self, member_data):
-        return {"expected_amount": 0, "confidence": 0.8}
-
-    async def forecast_member_growth(self, current_members, growth_history, months_ahead):
-        return {"projected_growth": 0, "confidence": 0.8}
-
-
-class KnowledgeAgent:
-    """Knowledge agent."""
-
-    async def search_knowledge(self, query, categories=None):
-        return {"results": [], "confidence": 0.9}
-
-    async def generate_faq(self, topic, context=None):
-        return {"questions": [], "answers": []}
-
-
-# Create agent instances
-data_quality_agent = DataQualityAgent()
-collections_agent = CollectionsAgent()
-finance_agent = FinanceAgent()
-audit_agent = AuditAgent()
-compliance_agent = ComplianceAgent()
-risk_agent = RiskAgent()
-forecast_agent = ForecastAgent()
-knowledge_agent = KnowledgeAgent()
+try:
+    from agents import (  # noqa: E402
+        AuditAgent,
+        CollectionsAgent,
+        ComplianceAgent,
+        DataQualityAgent,
+        EstateAssistantAgent,
+        FinanceAgent,
+        ForecastAgent,
+        KnowledgeAgent,
+        MeetingMinutesAgent,
+        RiskAgent,
+        SecurityAgent,
+        audit_agent,
+        collections_agent,
+        compliance_agent,
+        data_quality_agent,
+        estate_assistant_agent,
+        finance_agent,
+        forecast_agent,
+        knowledge_agent,
+        meeting_minutes_agent,
+        risk_agent,
+        security_agent,
+    )
+except ImportError as exc:  # pragma: no cover - development fallback
+    raise ImportError(
+        "Failed to import root ai/agents package. "
+        "Ensure the repository ai/agents directory is present."
+    ) from exc
 
 __all__ = [
     "DataQualityAgent",
@@ -122,6 +54,8 @@ __all__ = [
     "finance_agent",
     "AuditAgent",
     "audit_agent",
+    "SecurityAgent",
+    "security_agent",
     "ComplianceAgent",
     "compliance_agent",
     "RiskAgent",
@@ -130,4 +64,8 @@ __all__ = [
     "forecast_agent",
     "KnowledgeAgent",
     "knowledge_agent",
+    "MeetingMinutesAgent",
+    "meeting_minutes_agent",
+    "EstateAssistantAgent",
+    "estate_assistant_agent",
 ]

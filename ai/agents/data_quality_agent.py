@@ -8,6 +8,7 @@ inconsistencies, missing information, and data quality issues.
 from datetime import datetime
 from typing import Any, Optional
 
+from app.ai.utils import parse_agent_json
 from app.core.ai_config import openai_client
 from app.core.circuit_breaker import with_circuit_breaker
 
@@ -69,14 +70,16 @@ class DataQualityAgent:
 
         response = await openai_client.chat_completion(messages)
 
-        # Parse response and return structured result
-        return {
-            "quality_score": self._calculate_quality_score(member_records),
-            "issues_found": [],
-            "recommendations": [],
-            "analyzed_at": datetime.utcnow().isoformat(),
-            "total_records": len(member_records),
-        }
+        return await parse_agent_json(
+            response,
+            {
+                "quality_score": self._calculate_quality_score(member_records),
+                "issues_found": [],
+                "recommendations": [],
+                "analyzed_at": datetime.utcnow().isoformat(),
+                "total_records": len(member_records),
+            },
+        )
 
     @with_circuit_breaker("data_quality")
     async def analyze_property_data(
@@ -112,13 +115,16 @@ class DataQualityAgent:
 
         response = await openai_client.chat_completion(messages)
 
-        return {
-            "quality_score": self._calculate_quality_score(property_records),
-            "issues_found": [],
-            "recommendations": [],
-            "analyzed_at": datetime.utcnow().isoformat(),
-            "total_records": len(property_records),
-        }
+        return await parse_agent_json(
+            response,
+            {
+                "quality_score": self._calculate_quality_score(property_records),
+                "issues_found": [],
+                "recommendations": [],
+                "analyzed_at": datetime.utcnow().isoformat(),
+                "total_records": len(property_records),
+            },
+        )
 
     @with_circuit_breaker("data_quality")
     async def analyze_financial_data(
@@ -154,13 +160,16 @@ class DataQualityAgent:
 
         response = await openai_client.chat_completion(messages)
 
-        return {
-            "quality_score": self._calculate_quality_score(financial_records),
-            "issues_found": [],
-            "recommendations": [],
-            "analyzed_at": datetime.utcnow().isoformat(),
-            "total_records": len(financial_records),
-        }
+        return await parse_agent_json(
+            response,
+            {
+                "quality_score": self._calculate_quality_score(financial_records),
+                "issues_found": [],
+                "recommendations": [],
+                "analyzed_at": datetime.utcnow().isoformat(),
+                "total_records": len(financial_records),
+            },
+        )
 
     def _calculate_quality_score(self, records: list[dict[str, Any]]) -> int:
         """Calculate a basic quality score based on record completeness."""

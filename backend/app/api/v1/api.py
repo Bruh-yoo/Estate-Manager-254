@@ -30,6 +30,7 @@ from app.api.v1.endpoints import (
     visitor,
     communications,
     gate,
+    ai_estategpt,
 )
 from fastapi import APIRouter
 
@@ -56,3 +57,4 @@ api_router.include_router(quickbooks.router, prefix="/quickbooks", tags=["quickb
 api_router.include_router(visitor.router, prefix="/visitor", tags=["visitor"])
 api_router.include_router(communications.router, prefix="/communications", tags=["communications"])
 api_router.include_router(gate.router, prefix="/gate", tags=["gate"])
+api_router.include_router(ai_estategpt.router, prefix="/ai", tags=["ai-platform"])

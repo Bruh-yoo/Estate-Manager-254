@@ -8,6 +8,7 @@ financial management including cash flow analysis, budget variance, and financia
 from datetime import datetime
 from typing import Any, Optional
 
+from app.ai.utils import parse_agent_json
 from app.core.ai_config import openai_client
 from app.core.circuit_breaker import with_circuit_breaker
 
@@ -70,16 +71,19 @@ class FinanceAgent:
 
         response = await openai_client.chat_completion(messages)
 
-        return {
-            "total_income": sum(i.get("amount", 0) for i in income_data),
-            "total_expenses": sum(e.get("amount", 0) for e in expense_data),
-            "net_cash_flow": sum(i.get("amount", 0) for i in income_data)
-            - sum(e.get("amount", 0) for e in expense_data),
-            "trends": [],
-            "risk_level": "low",
-            "recommendations": [],
-            "analyzed_at": datetime.utcnow().isoformat(),
-        }
+        return await parse_agent_json(
+            response,
+            {
+                "total_income": sum(i.get("amount", 0) for i in income_data),
+                "total_expenses": sum(e.get("amount", 0) for e in expense_data),
+                "net_cash_flow": sum(i.get("amount", 0) for i in income_data)
+                - sum(e.get("amount", 0) for e in expense_data),
+                "trends": [],
+                "risk_level": "low",
+                "recommendations": [],
+                "analyzed_at": datetime.utcnow().isoformat(),
+            },
+        )
 
     @with_circuit_breaker("finance")
     async def analyze_budget_variance(
@@ -260,13 +264,17 @@ class FinanceAgent:
             },
         ]
 
-        return {
-            "monthly_breakdown": [],
-            "confidence_score": 0,
-            "key_assumptions": [],
-            "risk_factors": [],
-            "forecasted_at": datetime.utcnow().isoformat(),
-        }
+        response = await openai_client.chat_completion(messages)
+        return await parse_agent_json(
+            response,
+            {
+                "monthly_breakdown": [],
+                "confidence_score": 0,
+                "key_assumptions": [],
+                "risk_factors": [],
+                "forecasted_at": datetime.utcnow().isoformat(),
+            },
+        )
 
 
 # Global agent instance
