@@ -125,6 +125,84 @@ class RAGImplementation:
         )
         return {"doc_id": doc_id, "indexed": True}
 
+    async def ingest_document(
+        self,
+        title: str,
+        content: str,
+        category: str = "general",
+        source: str = "upload",
+    ) -> dict[str, Any]:
+        """Ingest a full document, splitting into chunks when needed."""
+        import hashlib
+        import re
+        from datetime import datetime
+
+        base_id = hashlib.sha256(f"{title}-{datetime.utcnow().isoformat()}".encode()).hexdigest()[:12]
+        normalized = re.sub(r"\s+", " ", content.strip())
+        if not normalized:
+            raise ValueError("Document content cannot be empty")
+
+        chunk_size = 1000
+        chunks = [
+            normalized[i : i + chunk_size]
+            for i in range(0, len(normalized), chunk_size)
+        ]
+
+        for index, chunk in enumerate(chunks):
+            await self.ingest(
+                chunk,
+                f"{base_id}-chunk-{index}",
+                {
+                    "title": title,
+                    "category": category,
+                    "source": source,
+                    "chunk_index": index,
+                    "chunk_total": len(chunks),
+                },
+            )
+
+        return {
+            "doc_id": base_id,
+            "title": title,
+            "category": category,
+            "chunks_indexed": len(chunks),
+            "indexed": True,
+        }
+
+    async def list_documents(self) -> list[dict[str, Any]]:
+        """List indexed knowledge documents grouped by base document id."""
+        await self._ensure_seeded()
+        collection = self._get_collection()
+        if collection.count() == 0:
+            return []
+
+        data = collection.get(include=["documents", "metadatas"])
+        grouped: dict[str, dict[str, Any]] = {}
+
+        for doc_id, document, metadata in zip(
+            data.get("ids", []),
+            data.get("documents", []),
+            data.get("metadatas", []),
+        ):
+            meta = metadata or {}
+            base_id = doc_id.split("-chunk-")[0] if "-chunk-" in doc_id else doc_id
+            entry = grouped.setdefault(
+                base_id,
+                {
+                    "doc_id": base_id,
+                    "title": meta.get("title", base_id),
+                    "category": meta.get("category", "general"),
+                    "source": meta.get("source", "system"),
+                    "chunks": 0,
+                    "preview": document[:160] if document else "",
+                },
+            )
+            entry["chunks"] += 1
+            if document and len(document) > len(entry.get("preview", "")):
+                entry["preview"] = document[:160]
+
+        return sorted(grouped.values(), key=lambda item: item["title"])
+
     async def retrieve(self, question: str, k: int = 5) -> tuple[list[str], list[dict[str, Any]]]:
         """Retrieve relevant document chunks for a query."""
         await self._ensure_seeded()

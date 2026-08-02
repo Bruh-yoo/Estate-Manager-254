@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Any, Optional
 from pydantic import BaseModel, Field, field_validator
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from app.core.deps import get_current_user
 from app.ai.agents import (
     data_quality_agent,
@@ -29,6 +29,12 @@ from app.ai.agents import (
     risk_agent,
     forecast_agent,
     knowledge_agent,
+)
+from app.ai.agents.advanced_agents import (
+    advanced_collections_agent,
+    advanced_compliance_agent,
+    advanced_risk_agent,
+    advanced_forecast_agent,
 )
 from app.ai.services import rag_service
 
@@ -102,6 +108,66 @@ class ForecastRequest(BaseModel):
 
     historical_data: list[dict]
     months_ahead: int = 6
+
+
+class KnowledgeUploadRequest(BaseModel):
+    """Upload text into the RAG knowledge base."""
+
+    title: str = Field(..., min_length=1, max_length=255)
+    content: str = Field(..., min_length=10, max_length=50000)
+    category: str = Field(default="general", max_length=50)
+
+
+class AgentRunRequest(BaseModel):
+    """Optional payload when running an agent."""
+
+    params: Optional[dict] = Field(default_factory=dict)
+
+
+AGENT_REGISTRY = [
+    {
+        "id": "finance",
+        "name": "Finance Agent",
+        "description": "Collections, arrears, forecasting",
+        "category": "finance",
+        "color": "#45D15A",
+    },
+    {
+        "id": "security",
+        "name": "Security Agent",
+        "description": "Threat detection, incident analysis",
+        "category": "security",
+        "color": "#FF5252",
+    },
+    {
+        "id": "maintenance",
+        "name": "Maintenance Agent",
+        "description": "Predictive maintenance, scheduling",
+        "category": "maintenance",
+        "color": "#F9B233",
+    },
+    {
+        "id": "compliance",
+        "name": "Compliance Agent",
+        "description": "Audit trails, regulatory checks",
+        "category": "compliance",
+        "color": "#2DB7FF",
+    },
+    {
+        "id": "collections",
+        "name": "Collections Agent",
+        "description": "Automated reminders, payment tracking",
+        "category": "collections",
+        "color": "#6CFF74",
+    },
+    {
+        "id": "data_quality",
+        "name": "Data Quality Agent",
+        "description": "Deduplication, validation, enrichment",
+        "category": "data",
+        "color": "#C9CED6",
+    },
+]
 
 
 # ============================================================================
@@ -451,23 +517,223 @@ async def forecast_member_growth(
 
 
 # ============================================================================
+# Agent Control Center
+# ============================================================================
+
+@router.get("/agents/status")
+async def get_agents_status(_: Any = Depends(get_current_user)) -> Any:
+    """Return registered AI agents for the control center UI."""
+    return {
+        "status": "success",
+        "active_count": len(AGENT_REGISTRY),
+        "agents": AGENT_REGISTRY,
+    }
+
+
+@router.post("/agents/{agent_id}/run")
+async def run_agent(
+    agent_id: str,
+    request: AgentRunRequest = AgentRunRequest(),
+    _: Any = Depends(get_current_user),
+) -> Any:
+    """Execute a specialist agent and return its latest analysis."""
+    params = request.params or {}
+
+    try:
+        if agent_id == "finance":
+            result = await advanced_forecast_agent.forecast_cash_flow(
+                int(params.get("months", 6))
+            )
+        elif agent_id == "security":
+            result = await risk_agent.assess_security_risk(
+                params.get(
+                    "estate_data",
+                    {"recent_incidents": 2, "security_staff": 4, "cctv_coverage_pct": 75, "members_count": 200},
+                )
+            )
+        elif agent_id == "maintenance":
+            result = await risk_agent.predict_maintenance_risk(
+                params.get(
+                    "asset_data",
+                    {"assets": [{"id": 1, "days_since_last_maintenance": 200}]},
+                )
+            )
+        elif agent_id == "compliance":
+            result = await advanced_compliance_agent.audit_compliance_status()
+        elif agent_id == "collections":
+            member_id = int(params.get("member_id", 1))
+            result = await advanced_collections_agent.execute(member_id=member_id)
+        elif agent_id == "data_quality":
+            sample_records = params.get(
+                "member_records",
+                [{"id": 1, "email": "", "phone": "0712345678", "balance": 0}],
+            )
+            result = await data_quality_agent.analyze_member_data(sample_records)
+        else:
+            raise HTTPException(status_code=404, detail=f"Unknown agent: {agent_id}")
+
+        return {
+            "status": "success",
+            "agent_id": agent_id,
+            "result": result,
+            "ran_at": datetime.utcnow().isoformat(),
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Agent run failed: {str(e)}")
+
+
+# ============================================================================
+# Insights Dashboard
+# ============================================================================
+
+@router.get("/insights")
+async def get_ai_insights(_: Any = Depends(get_current_user)) -> Any:
+    """Aggregate AI-generated insights for the control center."""
+    insights: list[dict[str, Any]] = []
+
+    try:
+        violations = await advanced_compliance_agent.identify_violations()
+        for violation in violations[:3]:
+            severity = violation.get("severity", "medium")
+            insights.append(
+                {
+                    "id": f"compliance-{violation.get('id')}",
+                    "type": "warning" if severity in {"high", "critical"} else "info",
+                    "title": violation.get("description", "Compliance issue detected")[:80],
+                    "description": violation.get("description", ""),
+                    "action": "Review Compliance",
+                    "category": "compliance",
+                    "severity": severity,
+                }
+            )
+    except Exception as e:
+        logger.warning("insights_compliance_error", error=str(e))
+
+    try:
+        scorecard = await advanced_risk_agent.generate_risk_scorecard()
+        insights.append(
+            {
+                "id": "risk-scorecard",
+                "type": "warning" if scorecard.get("risk_level") == "Medium" else "info",
+                "title": f"Overall risk level: {scorecard.get('risk_level', 'Unknown')}",
+                "description": "; ".join(scorecard.get("recommendations", [])[:2])
+                or "Risk scorecard generated from current estate signals.",
+                "action": "View Risk Scorecard",
+                "category": "risk",
+                "severity": scorecard.get("risk_level", "medium").lower(),
+            }
+        )
+    except Exception as e:
+        logger.warning("insights_risk_error", error=str(e))
+
+    try:
+        forecast = await advanced_forecast_agent.forecast_cash_flow(3)
+        net_values = [
+            month.get("net", 0)
+            for month in forecast.get("forecast_data", {}).values()
+        ]
+        min_net = min(net_values) if net_values else 0
+        if min_net < 0:
+            insights.append(
+                {
+                    "id": "cash-flow-warning",
+                    "type": "danger",
+                    "title": "Cash flow pressure forecast",
+                    "description": "Projected net cash flow turns negative within the next 3 months.",
+                    "action": "Review Budget",
+                    "category": "finance",
+                    "severity": "high",
+                }
+            )
+        else:
+            insights.append(
+                {
+                    "id": "cash-flow-stable",
+                    "type": "success",
+                    "title": "Cash flow forecast stable",
+                    "description": "Three-month cash flow forecast shows positive net inflows.",
+                    "action": "View Forecast",
+                    "category": "finance",
+                    "severity": "low",
+                }
+            )
+    except Exception as e:
+        logger.warning("insights_forecast_error", error=str(e))
+
+    risk_level = "Medium"
+    for item in insights:
+        if item.get("severity") in {"high", "critical"}:
+            risk_level = "High"
+            break
+
+    return {
+        "status": "success",
+        "insights": insights,
+        "kpis": {
+            "ai_score": max(55, 100 - len(insights) * 5),
+            "risk_level": risk_level,
+            "insight_count": len(insights),
+            "automation_tasks": len(AGENT_REGISTRY),
+        },
+    }
+
+
+# ============================================================================
 # Knowledge Endpoints
 # ============================================================================
 
-@router.post("/knowledge/search")
-async def search_knowledge(
-    query: str,
-    categories: Optional[list[str]] = None,
+@router.post("/knowledge/upload")
+async def upload_knowledge(
+    request: KnowledgeUploadRequest,
     _: Any = Depends(get_current_user),
 ) -> Any:
-    """
-    Search the knowledge base.
-    """
+    """Upload a document into the RAG knowledge base."""
     try:
-        results = await knowledge_agent.search_knowledge(query, categories)
+        result = await rag_service.ingest_document(
+            title=request.title,
+            content=request.content,
+            category=request.category,
+            source="upload",
+        )
+        return {"status": "success", **result}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}")
+
+
+@router.get("/knowledge/documents")
+async def list_knowledge_documents(_: Any = Depends(get_current_user)) -> Any:
+    """List documents indexed in the knowledge base."""
+    try:
+        documents = await rag_service.list_documents()
         return {
             "status": "success",
-            "results": results,
+            "total": len(documents),
+            "documents": documents,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"List failed: {str(e)}")
+
+
+@router.post("/knowledge/search")
+async def search_knowledge(
+    query: str = Query(..., min_length=1),
+    categories: Optional[list[str]] = Query(None),
+    _: Any = Depends(get_current_user),
+) -> Any:
+    """Search the knowledge base using RAG retrieval."""
+    try:
+        rag_result = await rag_service.query(question=query)
+        structured = await knowledge_agent.search_knowledge(query, categories)
+        return {
+            "status": "success",
+            "answer": rag_result.get("response"),
+            "confidence": rag_result.get("confidence"),
+            "sources": rag_result.get("sources", []),
+            "results": structured,
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Knowledge error: {str(e)}")

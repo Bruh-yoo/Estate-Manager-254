@@ -1,5 +1,5 @@
 /**
- * AI API — EstateGPT chat and platform endpoints
+ * AI API — EstateGPT, agents, insights, and knowledge base
  */
 
 import { tokenStorage } from './client';
@@ -20,6 +20,63 @@ export interface ChatResponse {
   assistant_message: string;
   timestamp: string;
   tokens_used?: number;
+}
+
+export interface AgentInfo {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  color: string;
+}
+
+export interface AgentStatusResponse {
+  status: string;
+  active_count: number;
+  agents: AgentInfo[];
+}
+
+export interface AgentRunResponse {
+  status: string;
+  agent_id: string;
+  result: Record<string, unknown>;
+  ran_at: string;
+}
+
+export interface InsightItem {
+  id: string;
+  type: 'warning' | 'info' | 'success' | 'danger';
+  title: string;
+  description: string;
+  action: string;
+  category: string;
+  severity?: string;
+}
+
+export interface InsightsResponse {
+  status: string;
+  insights: InsightItem[];
+  kpis: {
+    ai_score: number;
+    risk_level: string;
+    insight_count: number;
+    automation_tasks: number;
+  };
+}
+
+export interface KnowledgeDocument {
+  doc_id: string;
+  title: string;
+  category: string;
+  source: string;
+  chunks: number;
+  preview: string;
+}
+
+export interface KnowledgeUploadRequest {
+  title: string;
+  content: string;
+  category?: string;
 }
 
 async function aiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
@@ -44,11 +101,14 @@ async function aiRequest<T>(endpoint: string, options: RequestInit = {}): Promis
     throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   return response.json() as Promise<T>;
 }
 
 export const aiApi = {
-  /** POST /api/v1/ai/chat — EstateGPT conversational assistant */
   chat(data: ChatRequest): Promise<ChatResponse> {
     return aiRequest<ChatResponse>('/ai/chat', {
       method: 'POST',
@@ -61,16 +121,63 @@ export const aiApi = {
     });
   },
 
-  /** GET /api/v1/ai/conversations */
   listConversations(skip = 0, limit = 20) {
     return aiRequest<{ items: unknown[]; total: number }>(
       `/ai/conversations?skip=${skip}&limit=${limit}`
     );
   },
 
-  /** POST /api/v1/ai/clear-context */
   clearContext() {
     return aiRequest<void>('/ai/clear-context', { method: 'POST' });
+  },
+
+  getAgentsStatus(): Promise<AgentStatusResponse> {
+    return aiRequest<AgentStatusResponse>('/ai/agents/status');
+  },
+
+  runAgent(agentId: string, params?: Record<string, unknown>): Promise<AgentRunResponse> {
+    return aiRequest<AgentRunResponse>(`/ai/agents/${agentId}/run`, {
+      method: 'POST',
+      body: JSON.stringify({ params: params ?? {} }),
+    });
+  },
+
+  getInsights(): Promise<InsightsResponse> {
+    return aiRequest<InsightsResponse>('/ai/insights');
+  },
+
+  uploadKnowledge(data: KnowledgeUploadRequest) {
+    return aiRequest<{ status: string; doc_id: string; chunks_indexed: number; title: string }>(
+      '/ai/knowledge/upload',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          title: data.title,
+          content: data.content,
+          category: data.category ?? 'general',
+        }),
+      }
+    );
+  },
+
+  listKnowledgeDocuments() {
+    return aiRequest<{ status: string; total: number; documents: KnowledgeDocument[] }>(
+      '/ai/knowledge/documents'
+    );
+  },
+
+  searchKnowledge(query: string, categories?: string[]) {
+    const params = new URLSearchParams({ query });
+    if (categories?.length) {
+      categories.forEach((category) => params.append('categories', category));
+    }
+    return aiRequest<{
+      status: string;
+      answer: string;
+      confidence: number;
+      sources: Array<{ content: string; metadata: Record<string, unknown> }>;
+      results: unknown[];
+    }>(`/ai/knowledge/search?${params.toString()}`, { method: 'POST' });
   },
 };
 

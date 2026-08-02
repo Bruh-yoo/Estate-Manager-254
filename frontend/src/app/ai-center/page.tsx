@@ -1,23 +1,31 @@
 'use client';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import AppLayout from '@/components/AppLayout';
 import PageTransition from '@/components/ui/PageTransition';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Bot, Cpu, Send, Paperclip, Mic, TrendingUp, Shield, Wrench, DollarSign, CheckCircle, AlertCircle, Zap, Brain, FileSpreadsheet, ChevronRight, Sparkles, Database } from 'lucide-react';
+import { Bot, Cpu, Send, Paperclip, TrendingUp, Shield, Wrench, DollarSign, CheckCircle, AlertCircle, Zap, Brain, FileSpreadsheet, ChevronRight, Sparkles, Database, Upload, Loader2, BookOpen } from 'lucide-react';
+import type { AgentInfo, InsightItem, KnowledgeDocument } from '@/lib/api/ai';
 
 const TABS = ['EstateGPT', 'AI Agents', 'Insights'] as const;
 type Tab = typeof TABS[number];
 
-const AI_AGENTS = [
-  { id: 1, name: 'Finance Agent', desc: 'Collections, arrears, forecasting', icon: DollarSign, color: '#45D15A', status: 'active', cpu: 12, mem: 34, tasks: 8, confidence: 94 },
-  { id: 2, name: 'Security Agent', desc: 'Threat detection, incident analysis', icon: Shield, color: '#FF5252', status: 'active', cpu: 28, mem: 52, tasks: 3, confidence: 89 },
-  { id: 3, name: 'Maintenance Agent', desc: 'Predictive maintenance, scheduling', icon: Wrench, color: '#F9B233', status: 'active', cpu: 8, mem: 28, tasks: 12, confidence: 91 },
-  { id: 4, name: 'Compliance Agent', desc: 'Audit trails, regulatory checks', icon: CheckCircle, color: '#2DB7FF', status: 'idle', cpu: 2, mem: 18, tasks: 1, confidence: 97 },
-  { id: 5, name: 'Collections Agent', desc: 'Automated reminders, payment tracking', icon: TrendingUp, color: '#6CFF74', status: 'active', cpu: 15, mem: 40, tasks: 24, confidence: 88 },
-  { id: 6, name: 'Data Quality Agent', desc: 'Deduplication, validation, enrichment', icon: Database, color: '#C9CED6', status: 'processing', cpu: 45, mem: 68, tasks: 6, confidence: 96 },
-];
+const AGENT_ICONS: Record<string, React.ComponentType<{ size?: number; style?: React.CSSProperties }>> = {
+  finance: DollarSign,
+  security: Shield,
+  maintenance: Wrench,
+  compliance: CheckCircle,
+  collections: TrendingUp,
+  data_quality: Database,
+};
+
+const INSIGHT_COLORS: Record<string, string> = {
+  warning: '#F9B233',
+  info: '#2DB7FF',
+  success: '#45D15A',
+  danger: '#FF5252',
+};
 
 const SUGGESTED_PROMPTS = [
   'Show me the top 10 members with outstanding arrears',
@@ -61,7 +69,9 @@ function EstateGPTTab() {
   const [isTyping, setIsTyping] = useState(false);
   const [conversationId, setConversationId] = useState<number | undefined>();
   const [error, setError] = useState<string | null>(null);
+  const [showUpload, setShowUpload] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -99,6 +109,33 @@ function EstateGPTTab() {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
         content: `I couldn't reach the AI service right now.\n\n**Error:** ${message}\n\nPlease check that you're signed in and that \`OPENAI_API_KEY\` is configured on the backend.`,
+        timestamp: new Date(),
+      }));
+    }
+  };
+
+  const handleKnowledgeFile = async (file: File) => {
+    try {
+      const { aiApi } = await import('@/lib/api/ai');
+      const content = await file.text();
+      await aiApi.uploadKnowledge({
+        title: file.name,
+        content,
+        category: 'general',
+      });
+      setMessages(prev => prev.concat({
+        id: Date.now().toString(),
+        role: 'assistant',
+        content: `**Knowledge uploaded:** ${file.name}\n\nThis document is now indexed in the knowledge base and EstateGPT can use it in future answers.`,
+        timestamp: new Date(),
+      }));
+      setShowUpload(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Upload failed';
+      setMessages(prev => prev.concat({
+        id: Date.now().toString(),
+        role: 'assistant',
+        content: `Knowledge upload failed: ${message}`,
         timestamp: new Date(),
       }));
     }
@@ -179,14 +216,32 @@ function EstateGPTTab() {
             style={{ maxHeight: '120px' }}
           />
           <div className="flex items-center gap-1 flex-shrink-0">
-            <button className="p-1.5 rounded-lg text-white/30 hover:text-white/60 transition-colors">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".txt,.md,.csv,.json,.pdf,text/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleKnowledgeFile(file);
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="p-1.5 rounded-lg text-white/30 hover:text-white/60 transition-colors"
+              title="Upload to knowledge base"
+            >
               <Paperclip size={16} />
             </button>
-            <button className="p-1.5 rounded-lg text-white/30 hover:text-white/60 transition-colors">
+            <button
+              type="button"
+              onClick={() => setShowUpload(v => !v)}
+              className="p-1.5 rounded-lg text-white/30 hover:text-white/60 transition-colors"
+              title="Paste document text"
+            >
               <FileSpreadsheet size={16} />
-            </button>
-            <button className="p-1.5 rounded-lg text-white/30 hover:text-white/60 transition-colors">
-              <Mic size={16} />
             </button>
           </div>
         </div>
@@ -196,84 +251,270 @@ function EstateGPTTab() {
           <Send size={16} className="text-white" />
         </motion.button>
       </div>
+      {showUpload && <KnowledgeUploadForm onUploaded={() => setShowUpload(false)} />}
+      {error && <p className="text-xs text-red-400 mt-2">{error}</p>}
     </div>
   );
 }
 
-function AgentsTab() {
+function KnowledgeUploadForm({ onUploaded }: { onUploaded: () => void }) {
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('general');
+  const [content, setContent] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const submit = async () => {
+    if (!title.trim() || content.trim().length < 10) return;
+    setUploading(true);
+    setMessage(null);
+    try {
+      const { aiApi } = await import('@/lib/api/ai');
+      const result = await aiApi.uploadKnowledge({ title, content, category });
+      setMessage(`Indexed ${result.chunks_indexed} chunk(s) for "${result.title}".`);
+      setTitle('');
+      setContent('');
+      onUploaded();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
-    <motion.div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
-      initial="hidden" animate="visible" variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.07 } } }}>
-      {AI_AGENTS.map((agent) => (
-        <motion.div key={agent.id} variants={{ hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0, transition: { duration: 0.3 } } }}>
-          <Card className="border-0 shadow-sm card-hover" style={{ backgroundColor: '#10291D' }}>
-            <CardContent className="p-5 space-y-4">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${agent.color}20` }}>
-                    <agent.icon size={18} style={{ color: agent.color }} />
+    <Card className="border-0 mt-3" style={{ backgroundColor: '#10291D' }}>
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-center gap-2 text-white text-sm font-semibold">
+          <Upload size={16} /> Upload Knowledge Document
+        </div>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Document title (e.g. Estate Bylaws 2026)"
+          className="w-full rounded-lg px-3 py-2 text-sm bg-black/20 text-white border border-white/10 outline-none"
+        />
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="w-full rounded-lg px-3 py-2 text-sm bg-black/20 text-white border border-white/10 outline-none"
+        >
+          <option value="general">General</option>
+          <option value="finance">Finance</option>
+          <option value="governance">Governance</option>
+          <option value="security">Security</option>
+          <option value="maintenance">Maintenance</option>
+        </select>
+        <textarea
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          placeholder="Paste bylaws, policies, AGM minutes, or estate documentation..."
+          rows={4}
+          className="w-full rounded-lg px-3 py-2 text-sm bg-black/20 text-white border border-white/10 outline-none resize-none"
+        />
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-white/40">Uploaded documents are embedded into the RAG knowledge base.</p>
+          <Button size="sm" onClick={submit} disabled={uploading || !title.trim() || content.trim().length < 10}>
+            {uploading ? <Loader2 size={14} className="animate-spin" /> : 'Upload'}
+          </Button>
+        </div>
+        {message && <p className="text-xs text-green-400">{message}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+function AgentsTab() {
+  const [agents, setAgents] = useState<AgentInfo[]>([]);
+  const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
+  const [runningId, setRunningId] = useState<string | null>(null);
+  const [results, setResults] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { aiApi } = await import('@/lib/api/ai');
+      const [status, docs] = await Promise.all([
+        aiApi.getAgentsStatus(),
+        aiApi.listKnowledgeDocuments(),
+      ]);
+      setAgents(status.agents);
+      setDocuments(docs.documents);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load agents');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const runAgent = async (agentId: string) => {
+    setRunningId(agentId);
+    try {
+      const { aiApi } = await import('@/lib/api/ai');
+      const response = await aiApi.runAgent(agentId);
+      setResults(prev => ({
+        ...prev,
+        [agentId]: JSON.stringify(response.result, null, 2),
+      }));
+    } catch (err) {
+      setResults(prev => ({
+        ...prev,
+        [agentId]: err instanceof Error ? err.message : 'Run failed',
+      }));
+    } finally {
+      setRunningId(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-16 text-white/50 gap-2">
+        <Loader2 size={18} className="animate-spin" /> Loading agents...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {error && <p className="text-sm text-red-400">{error}</p>}
+
+      <motion.div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+        initial="hidden" animate="visible" variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.07 } } }}>
+        {agents.map((agent) => {
+          const Icon = AGENT_ICONS[agent.id] ?? Cpu;
+          const hasResult = Boolean(results[agent.id]);
+          return (
+            <motion.div key={agent.id} variants={{ hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0, transition: { duration: 0.3 } } }}>
+              <Card className="border-0 shadow-sm card-hover" style={{ backgroundColor: '#10291D' }}>
+                <CardContent className="p-5 space-y-4">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${agent.color}20` }}>
+                        <Icon size={18} style={{ color: agent.color }} />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-white text-sm">{agent.name}</p>
+                        <p className="text-xs text-white/40 mt-0.5">{agent.description}</p>
+                      </div>
+                    </div>
+                    <span className="text-xs px-2 py-0.5 rounded-full font-semibold capitalize"
+                      style={{ backgroundColor: 'rgba(69,209,90,0.15)', color: '#45D15A' }}>
+                      {runningId === agent.id ? 'running' : hasResult ? 'ready' : 'active'}
+                    </span>
                   </div>
-                  <div>
-                    <p className="font-semibold text-white text-sm">{agent.name}</p>
-                    <p className="text-xs text-white/40 mt-0.5">{agent.desc}</p>
+
+                  {hasResult && (
+                    <pre className="text-[11px] text-white/60 bg-black/20 rounded-lg p-3 overflow-auto max-h-32 whitespace-pre-wrap">
+                      {results[agent.id]}
+                    </pre>
+                  )}
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-xs text-white/40 capitalize">{agent.category}</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-xs text-white/50 hover:text-white gap-1 h-7 px-2"
+                      disabled={runningId === agent.id}
+                      onClick={() => void runAgent(agent.id)}
+                    >
+                      {runningId === agent.id ? <Loader2 size={12} className="animate-spin" /> : null}
+                      Run Agent <ChevronRight size={12} />
+                    </Button>
                   </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          );
+        })}
+      </motion.div>
+
+      <Card className="border-0" style={{ backgroundColor: '#10291D' }}>
+        <CardContent className="p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-white font-semibold text-sm">
+              <BookOpen size={16} /> Knowledge Base ({documents.length})
+            </div>
+            <Button size="sm" variant="ghost" className="text-xs text-white/50" onClick={() => void load()}>
+              Refresh
+            </Button>
+          </div>
+          <KnowledgeUploadForm onUploaded={() => void load()} />
+          <div className="space-y-2 max-h-64 overflow-auto">
+            {documents.length === 0 ? (
+              <p className="text-xs text-white/40">No uploaded documents yet. Add bylaws, policies, or minutes above.</p>
+            ) : (
+              documents.map((doc) => (
+                <div key={doc.doc_id} className="rounded-lg p-3 bg-black/20 border border-white/5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm text-white font-medium">{doc.title}</p>
+                    <span className="text-[10px] uppercase text-white/40">{doc.category}</span>
+                  </div>
+                  <p className="text-xs text-white/50 mt-1 line-clamp-2">{doc.preview}</p>
+                  <p className="text-[10px] text-white/30 mt-2">{doc.chunks} chunk(s) · {doc.source}</p>
                 </div>
-                <span className="text-xs px-2 py-0.5 rounded-full font-semibold capitalize"
-                  style={{
-                    backgroundColor: agent.status === 'active' ? 'rgba(69,209,90,0.15)' : agent.status === 'processing' ? 'rgba(45,183,255,0.15)' : 'rgba(201,206,214,0.1)',
-                    color: agent.status === 'active' ? '#45D15A' : agent.status === 'processing' ? '#2DB7FF' : '#C9CED6'
-                  }}>
-                  {agent.status}
-                </span>
-              </div>
-              <div className="space-y-2">
-                {[
-                  { label: 'CPU', value: agent.cpu, color: agent.cpu > 40 ? '#F9B233' : '#45D15A' },
-                  { label: 'Memory', value: agent.mem, color: agent.mem > 60 ? '#F9B233' : '#2DB7FF' },
-                  { label: 'Confidence', value: agent.confidence, color: '#6CFF74' },
-                ].map((m) => (
-                  <div key={m.label}>
-                    <div className="flex justify-between text-xs text-white/40 mb-1">
-                      <span>{m.label}</span>
-                      <span className="font-semibold" style={{ color: m.color }}>{m.value}%</span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-white/10">
-                      <motion.div className="h-full rounded-full" style={{ backgroundColor: m.color }}
-                        initial={{ width: 0 }} animate={{ width: `${m.value}%` }} transition={{ duration: 0.8, delay: 0.2 }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-xs text-white/40">{agent.tasks} active tasks</span>
-                <Button size="sm" variant="ghost" className="text-xs text-white/50 hover:text-white gap-1 h-7 px-2">
-                  View Logs <ChevronRight size={12} />
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      ))}
-    </motion.div>
+              ))
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
 function InsightsTab() {
-  const insights = [
-    { id: 1, type: 'warning', title: 'Arrears Spike Detected', desc: '8 units have not paid for 2+ months. Recommend escalation.', action: 'View Arrears', color: '#F9B233' },
-    { id: 2, type: 'info', title: 'Maintenance Prediction', desc: 'Pump in Block C likely to fail within 30 days based on usage patterns.', action: 'Schedule Service', color: '#2DB7FF' },
-    { id: 3, type: 'success', title: 'Collection Improvement', desc: 'July collections up 3.2% vs June. Automated reminders are working.', action: 'View Report', color: '#45D15A' },
-    { id: 4, type: 'danger', title: 'Security Anomaly', desc: 'Unusual vehicle activity at Gate A between 02:00–04:00 AM this week.', action: 'Review Footage', color: '#FF5252' },
-    { id: 5, type: 'info', title: 'Budget Forecast', desc: 'At current spend rate, Q3 maintenance budget will be exhausted by August 20.', action: 'Review Budget', color: '#2DB7FF' },
-  ];
+  const [insights, setInsights] = useState<InsightItem[]>([]);
+  const [kpis, setKpis] = useState({
+    ai_score: 0,
+    risk_level: '—',
+    insight_count: 0,
+    automation_tasks: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const { aiApi } = await import('@/lib/api/ai');
+        const data = await aiApi.getInsights();
+        setInsights(data.insights);
+        setKpis(data.kpis);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to load insights');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-16 text-white/50 gap-2">
+        <Loader2 size={18} className="animate-spin" /> Loading insights...
+      </div>
+    );
+  }
+
   return (
     <motion.div className="space-y-4" initial="hidden" animate="visible" variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.08 } } }}>
+      {error && <p className="text-sm text-red-400">{error}</p>}
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'AI Score', value: '87/100', icon: Brain, color: '#45D15A' },
-          { label: 'Risk Level', value: 'Medium', icon: AlertCircle, color: '#F9B233' },
-          { label: 'Insights', value: '5 new', icon: Sparkles, color: '#2DB7FF' },
-          { label: 'Automation', value: '24 tasks', icon: Zap, color: '#6CFF74' },
+          { label: 'AI Score', value: `${kpis.ai_score}/100`, icon: Brain, color: '#45D15A' },
+          { label: 'Risk Level', value: kpis.risk_level, icon: AlertCircle, color: '#F9B233' },
+          { label: 'Insights', value: `${kpis.insight_count} live`, icon: Sparkles, color: '#2DB7FF' },
+          { label: 'Automation', value: `${kpis.automation_tasks} agents`, icon: Zap, color: '#6CFF74' },
         ].map((kpi) => (
           <motion.div key={kpi.label} variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}>
             <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D' }}>
@@ -290,30 +531,53 @@ function InsightsTab() {
           </motion.div>
         ))}
       </div>
-      {insights.map((ins) => (
-        <motion.div key={ins.id} variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}>
-          <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D', borderLeft: `3px solid ${ins.color}` }}>
-            <CardContent className="p-4 flex items-start justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor: `${ins.color}20` }}>
-                  <Sparkles size={14} style={{ color: ins.color }} />
+
+      {insights.length === 0 ? (
+        <Card className="border-0" style={{ backgroundColor: '#10291D' }}>
+          <CardContent className="p-6 text-sm text-white/50">
+            No insights generated yet. Run agents from the AI Agents tab to populate this feed.
+          </CardContent>
+        </Card>
+      ) : (
+        insights.map((ins) => (
+          <motion.div key={ins.id} variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}>
+            <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D', borderLeft: `3px solid ${INSIGHT_COLORS[ins.type] || '#2DB7FF'}` }}>
+              <CardContent className="p-4 flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor: `${INSIGHT_COLORS[ins.type] || '#2DB7FF'}20` }}>
+                    <Sparkles size={14} style={{ color: INSIGHT_COLORS[ins.type] || '#2DB7FF' }} />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-white text-sm">{ins.title}</p>
+                    <p className="text-xs text-white/50 mt-1">{ins.description}</p>
+                    <p className="text-[10px] text-white/30 mt-2 uppercase">{ins.category}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-semibold text-white text-sm">{ins.title}</p>
-                  <p className="text-xs text-white/50 mt-1">{ins.desc}</p>
-                </div>
-              </div>
-              <Button size="sm" variant="ghost" className="text-xs flex-shrink-0 text-white/50 hover:text-white">{ins.action}</Button>
-            </CardContent>
-          </Card>
-        </motion.div>
-      ))}
+                <Button size="sm" variant="ghost" className="text-xs flex-shrink-0 text-white/50 hover:text-white">{ins.action}</Button>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ))
+      )}
     </motion.div>
   );
 }
 
 export default function AICenterPage() {
   const [activeTab, setActiveTab] = useState<Tab>('EstateGPT');
+  const [agentCount, setAgentCount] = useState(6);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const { aiApi } = await import('@/lib/api/ai');
+        const status = await aiApi.getAgentsStatus();
+        setAgentCount(status.active_count);
+      } catch {
+        // keep default badge count
+      }
+    })();
+  }, []);
 
   return (
     <AppLayout activeRoute="/ai-center">
@@ -332,7 +596,7 @@ export default function AICenterPage() {
             </div>
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full" style={{ backgroundColor: 'rgba(69,209,90,0.1)', border: '1px solid rgba(69,209,90,0.2)' }}>
               <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-xs text-green-400 font-semibold">6 Agents Running</span>
+              <span className="text-xs text-green-400 font-semibold">{agentCount} Agents Available</span>
             </div>
           </div>
 
