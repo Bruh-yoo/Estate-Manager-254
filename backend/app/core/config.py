@@ -201,7 +201,7 @@ class Settings(BaseSettings):
     # CORS Configuration
     # =========================================================================
 
-    BACKEND_CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:8000"]
+    BACKEND_CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:4028", "http://localhost:8000"]
     """
     List of allowed CORS origins.
 

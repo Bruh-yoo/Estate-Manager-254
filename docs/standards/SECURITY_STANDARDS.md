@@ -25,7 +25,7 @@ This document defines the security standards for the Estate Manager platform. Al
 
 - **Access Token Expiration**: 30 minutes
 - **Refresh Token Expiration**: 7 days
-- **Algorithm**: RS256 (asymmetric) for production, HS256 for development
+- **Algorithm**: HS256 (default); RS256 (asymmetric) recommended for production
 - **Token Storage**: HttpOnly, Secure, SameSite=Strict cookies
 
 ### Password Security

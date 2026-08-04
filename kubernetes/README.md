@@ -17,7 +17,21 @@ Kubernetes manifests for:
 - **Secrets** - Secret management
 - **PersistentVolumes** - Storage configuration
 
+## Current State
+
+The following manifests are present in the repository:
+
+```
+kubernetes/
+├── namespace.yaml
+├── backend-deployment.yaml
+├── frontend-deployment.yaml
+└── README.md
+```
+
 ## Planned Structure
+
+> The directory layout below is the target structure. Overlays and additional manifests will be added as the production deployment matures.
 
 ```
 kubernetes/

@@ -9,68 +9,66 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
+# Prerequisites — set these repository secrets before enabling deployment:
+#   SSH_KEY   - private key for SSH access to the production server
+#   SSH_HOST  - production server hostname or IP
+#   SSH_USER  - SSH username on the production server
+# Until those secrets are configured this job is intentionally a no-op.
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Set up SSH for deployment
-        uses: webfactory/ssh-agent@v0.10.0
-        with:
-          ssh-private-key: ${{ secrets.SSH_KEY }}
 
-      - name: Deploy to production server
+      - name: Deploy (manual gate — configure SSH secrets to enable)
         run: |
+          echo "Deployment gate: SSH_HOST=${{ secrets.SSH_HOST || '(not set)' }}"
+          if [ -z "${{ secrets.SSH_HOST }}" ]; then
+            echo "SSH_HOST secret not set — skipping automated deploy."
+            echo "To enable: add SSH_KEY, SSH_HOST, SSH_USER to repository secrets."
+            exit 0
+          fi
+
+          VERSION=$(grep -oP 'version = "\K[^"]+' backend/pyproject.toml || echo "1.0.0")
+          echo "Deploying ${VERSION} to production..."
+
+          eval "$(ssh-agent -s)"
+          echo "${{ secrets.SSH_KEY }}" | ssh-add -
+
           ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
-            docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} &&
-            docker stop estate-manager-backend || true &&
-            docker rm estate-manager-backend || true &&
-            docker run -d --name estate-manager-backend \
+            docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }} &&
+            docker stop estate-backend || true &&
+            docker rm estate-backend || true &&
+            docker run -d --name estate-backend \
               -p 8000:8000 \
               --restart unless-stopped \
-              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
           "
-        env:
-          SSH_KEY: ${{ secrets.SSH_KEY }}
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
 
       - name: Run database migrations
+        if: ${{ secrets.SSH_HOST != '' }}
         run: |
           ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
             docker run --rm \
-              -e DATABASE_URL=${{ secrets.DATABASE_URL }} \
-              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} \
+              -e DATABASE_URL='${{ secrets.DATABASE_URL }}' \
+              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }} \
               alembic upgrade head
-          " || echo "Migrations skipped - ensure ALEMBIC is configured in Dockerfile"
+          " || echo "Migrations skipped — configure DATABASE_URL secret to enable."
 
-      - name: Create semantic version tag
+      - name: Create version tag
+        if: ${{ secrets.SSH_HOST != '' }}
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
           VERSION=$(grep -oP 'version = "\K[^"]+' backend/pyproject.toml || echo "1.0.0")
           TAG="v${VERSION}"
-          # Only create the tag if it does not already exist
           if ! git ls-remote --tags origin "refs/tags/${TAG}" | grep -q "${TAG}"; then
             git tag -a "${TAG}" -m "Release ${TAG}"
             git push origin "${TAG}"
           else
             echo "Tag ${TAG} already exists, skipping."
           fi
-
-      - name: Publish release
-        uses: actions/create-release@v1
-        with:
-          tag_name: v${{ github.ref_name }}
-          release_name: Release v${{ github.ref_name }}
-          draft: false
-          prerelease: false
-
-  # Prerequisites for deployment:
-  # 1. SSH_KEY - Private key for SSH access to production server
-  # 2. SSH_HOST - Production server hostname
-  # 3. SSH_USER - SSH user for deployment
-  # 4. DATABASE_URL - Database connection string (if running migrations)
-  # 5. GITHUB_TOKEN - For pushing version tags (auto-provided)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

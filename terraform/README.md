@@ -17,7 +17,21 @@ Infrastructure provisioning for:
 - **Storage** - S3-compatible object storage
 - **Monitoring** - Prometheus, Grafana, logging
 
+## Current State
+
+The following files are present in the repository:
+
+```
+terraform/
+├── main.tf
+├── variables.tf
+├── modules/vpc/
+└── README.md
+```
+
 ## Planned Structure
+
+> The layout below is the target structure. Environment-specific directories and additional modules will be added as cloud provisioning is formalised.
 
 ```
 terraform/

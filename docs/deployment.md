@@ -51,10 +51,10 @@ docker-compose up -d
 docker-compose exec backend alembic upgrade head
 
 # Access the services
-# Backend API: http://localhost:8000
-# Frontend: http://localhost:3000
+# Backend API:   http://localhost:8000
+# Swagger UI:    http://localhost:8000/api/v1/docs
+# Frontend:      http://localhost:4028
 # MinIO Console: http://localhost:9001
-# Flower: http://localhost:5555 (deferred — see note below)
 ```
 
 ### Services
@@ -64,9 +64,10 @@ docker-compose exec backend alembic upgrade head
 | postgres | 5432 | PostgreSQL database |
 | redis | 6379 | Redis cache and queue |
 | backend | 8000 | FastAPI backend |
-| frontend | 3000 | Next.js frontend |
-| celery | - | Background worker (deferred until Phase 2) |
-| flower | 5555 | Celery monitoring (deferred until Phase 2) |
+| frontend | 4028 | Next.js frontend |
+| worker | - | Celery background worker |
+| beat | - | Celery beat scheduler |
+| flower | 5555 | Celery monitoring (not in compose — add manually if needed) |
 | minio | 9000/9001 | Object storage |
 
 ### Environment Variables
@@ -164,65 +165,16 @@ data:
 
 ## CI/CD Pipeline
 
-### GitHub Actions
+The pipeline is defined in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). The source file is the single source of truth — do not duplicate it here.
 
-The CI/CD pipeline is defined in `.github/workflows/ci.yml`:
+### Pipeline Jobs (summary)
 
-```yaml
-name: CI/CD Pipeline
-
-on:
-  push:
-    branches: [main, develop]
-  pull_request:
-    branches: [main, develop]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - name: Set up Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: '3.11'
-      - name: Install dependencies
-        run: |
-          pip install -r backend/requirements.txt
-          pip install -r backend/requirements-dev.txt
-      - name: Run tests
-        run: pytest backend/tests/ --cov=app
-
-  build:
-    needs: test
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    steps:
-      - uses: actions/checkout@v3
-      - name: Build and push Docker images
-        run: |
-          docker build -t estate-manager/backend:latest backend/
-          docker push estate-manager/backend:latest
-```
-
-### Pipeline Stages
-
-1. **Test Stage**
-   - Run unit tests
-   - Run integration tests
-   - Check code coverage
-   - Lint code
-
-2. **Build Stage**
-   - Build Docker images
-   - Push to container registry
-   - Run security scans
-
-3. **Deploy Stage**
-   - Deploy to staging (on develop branch)
-   - Deploy to production (on main branch)
-   - Run database migrations
-   - Health checks
+| Job | Trigger | What it does |
+|-----|---------|-------------|
+| `backend-test` | push/PR to main or develop | Spins up Postgres 15 service container; installs deps via `pip install -r requirements.txt -r requirements-dev.txt`; runs flake8, mypy, pytest with coverage; uploads to Codecov |
+| `frontend-test` | push/PR to main or develop | `npm ci`, ESLint, Jest (`--passWithNoTests`) |
+| `build-and-push` | push to main only | Builds backend + frontend Docker images; pushes to `ghcr.io` tagged `latest`, semver, and commit SHA |
+| `deploy` | push to main only | Gated — exits cleanly until `SSH_KEY`, `SSH_HOST`, `SSH_USER` repository secrets are configured |
 
 ---
 
@@ -241,18 +193,6 @@ Response:
   "version": "1.0.0"
 }
 ```
-
-### Metrics Endpoint
-
-```
-GET /metrics
-```
-
-Returns Prometheus metrics for:
-- Request count
-- Request duration
-- Database connection pool
-- Cache hit rate
 
 ### Logs
 
@@ -322,8 +262,8 @@ MinIO provides S3-compatible storage for documents. Configure lifecycle policies
 # Scale backend services
 docker-compose up -d --scale backend=3
 
-# Scale workers
-# docker-compose up -d --scale celery=2  # Celery deferred until Phase 2
+# Scale Celery workers
+docker-compose up -d --scale worker=2
 ```
 
 ### Database

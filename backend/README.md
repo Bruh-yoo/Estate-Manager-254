@@ -31,8 +31,8 @@ The backend runtime path is now verified against the PostgreSQL-backed async ses
 ### Installation
 
 ```bash
-# Install dependencies
-poetry install
+# Install dependencies (matches CI)
+pip install -r requirements.txt -r requirements-dev.txt
 
 # Set the required environment variables for local runtime
 $env:SECRET_KEY="dev-secret-key-do-not-use-in-production-2024"
@@ -46,12 +46,16 @@ $env:DEBUG="true"
 uvicorn app.main:app --reload
 ```
 
+> Note: `pyproject.toml` and `poetry.lock` are present for tooling compatibility.
+> The canonical install path used by CI is `pip install -r requirements.txt -r requirements-dev.txt`.
+
 ### Testing
 
 ```bash
-# Run the real auth suite against the Postgres-backed test DB
+# Run the full test suite against the Postgres-backed test DB
 $env:DATABASE_URL="postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db"
-python -m pytest tests/test_auth.py -q
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest tests/ -q
 
 # Run tests with coverage
 pytest --cov=app --cov-report=html

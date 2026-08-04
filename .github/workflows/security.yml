@@ -48,13 +48,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-      
-      - name: Check backend dependencies (poetry)
+
+      - name: Check backend dependencies (pip-audit)
         run: |
-          cd backend
-          pip install poetry
-          poetry lock --check || echo "poetry.lock is out of sync"
-      
+          pip install pip-audit
+          pip-audit -r backend/requirements.txt --format json || true
+
       - name: Check frontend dependencies (npm audit)
         run: |
           cd frontend

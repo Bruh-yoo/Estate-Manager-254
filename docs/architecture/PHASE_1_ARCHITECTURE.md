@@ -45,10 +45,10 @@ graph TB
 ### Container Diagram
 
 The container diagram shows the application containers and data stores:
-- **Web**: Next.js 15 frontend application (PLANNED)
-- **Mobile**: React Native mobile application (PLANNED)
+- **Web**: Next.js 16 frontend application (IMPLEMENTED)
+- **Mobile**: React Native mobile application (Prototype/Scaffold)
 - **API**: FastAPI backend application (IMPLEMENTED)
-- **AI**: Python AI services (PLANNED)
+- **AI**: Python AI services (IMPLEMENTED — agents and RAG skeleton)
 - **Data Stores**: PostgreSQL, Redis, MinIO/S3 (IMPLEMENTED)
 
 > **Legend**: Containers marked as **IMPLEMENTED** are currently in active development. Containers marked as **PLANNED** are scaffolded for future implementation.
@@ -56,10 +56,10 @@ The container diagram shows the application containers and data stores:
 ```mermaid
 graph TB
     subgraph "Estate Manager"
-        Web[Web Application<br/>Next.js 15<br/><i>PLANNED</i>]
-        Mobile[Mobile Application<br/>React Native<br/><i>PLANNED</i>]
+        Web[Web Application<br/>Next.js 16<br/><i>IMPLEMENTED</i>]
+        Mobile[Mobile Application<br/>React Native<br/><i>Prototype/Scaffold</i>]
         API[API Application<br/>FastAPI<br/><i>IMPLEMENTED</i>]
-        AI[AI Services<br/>Python<br/><i>PLANNED</i>]
+        AI[AI Services<br/>Python<br/><i>IMPLEMENTED</i>]
         DB[(PostgreSQL 15<br/><i>IMPLEMENTED</i>)]
         Cache[(Redis 7<br/><i>IMPLEMENTED</i>)]
         Storage[(Object Storage<br/>MinIO/S3<br/><i>IMPLEMENTED</i>)]

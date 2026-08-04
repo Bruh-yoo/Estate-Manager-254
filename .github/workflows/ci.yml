@@ -148,16 +148,21 @@ jobs:
     needs: build-and-push
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
+    # Prerequisites: set these repository secrets before enabling deployment:
+    #   SSH_KEY   - private key for SSH access to the production server
+    #   SSH_HOST  - production server hostname or IP
+    #   SSH_USER  - SSH username on the production server
+    # Until those secrets are configured this job is intentionally a no-op.
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download build artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: backend-artifact
-          path: ./artifact
-
-      - name: Deploy to Kubernetes
+      - name: Deploy (manual gate — configure SSH secrets to enable)
         run: |
-          echo "Deploy to Kubernetes cluster using kubectl"
-          echo "kubectl apply -f kubernetes/"
+          echo "Deployment gate: SSH_HOST=${{ secrets.SSH_HOST || '(not set)' }}"
+          if [ -z "${{ secrets.SSH_HOST }}" ]; then
+            echo "SSH_HOST secret not set — skipping automated deploy."
+            echo "To enable: add SSH_KEY, SSH_HOST, SSH_USER to repository secrets."
+            exit 0
+          fi
+          echo "Deploying ${{ needs.build-and-push.outputs.version }} to production..."
+          # kubectl apply -f kubernetes/   # uncomment when K8s cluster is configured

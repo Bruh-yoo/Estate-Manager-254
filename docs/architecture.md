@@ -125,11 +125,11 @@ API rate limiting using `slowapi` to prevent abuse.
 
 ## Technology Stack
 
-- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS
+- **Frontend**: Next.js 16, React 19, TypeScript, Tailwind CSS
 - **Backend**: FastAPI, Python 3.11+, SQLAlchemy, PostgreSQL
 - **Mobile**: React Native, Expo
 - **Infrastructure**: Docker, Docker Compose, Kubernetes
-- **CI/CD**: GitHub Actions, Docker Hub
+- **CI/CD**: GitHub Actions, GitHub Container Registry
 
 ## Related Documentation
 

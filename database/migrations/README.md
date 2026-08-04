@@ -95,4 +95,4 @@ alembic upgrade head
 
 - [Testing Standards](docs/standards/TESTING_STANDARDS.md)
 - [Async SQLAlchemy ADR](docs/architecture/adr/0003-async-sqlalchemy-alembic.md)
-- [Database Architecture](docs/03_Database_Architecture.md)
+- [Database Architecture](../erd/DATABASE_ERD.md)
