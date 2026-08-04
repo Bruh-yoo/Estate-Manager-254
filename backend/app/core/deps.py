@@ -155,54 +155,27 @@ def require_permissions(*required_permissions: str):
 
 def require_roles(*required_roles: str):
     """
-    Dependency factory that checks if user has required roles.
+    Dependency factory that checks if the authenticated user has required roles.
 
-    This creates a dependency that validates the JWT token contains
-    all the required roles. If any role is missing, a 403 Forbidden
-    error is raised.
+    Loads the user's roles from the database (via get_current_user) rather than
+    reading from the JWT, because the JWT only carries permissions, not role names.
 
-    Roles are stored in the JWT token payload and represent the
-    user's role assignments (e.g., "admin", "finance", "board").
-
-    Note: This function expects roles to be in the token payload.
-    The current implementation stores permissions, not roles.
-    You may need to modify the token creation to include roles.
-
-    Usage in route handlers:
+    Usage:
         @app.get("/finance")
-        async def finance_route(
-            _ = Depends(require_roles("finance", "admin"))
-        ):
-            return {"message": "Finance access granted"}
-
-    Args:
-        *required_roles: Variable list of required role strings
-
-    Returns:
-        A FastAPI dependency that validates roles
+        async def finance_route(_ = Depends(require_roles("finance", "admin"))):
+            ...
     """
     async def role_checker(
-        token: str = Depends(oauth2_scheme),
+        current_user: User = Depends(get_current_user),
     ) -> List[str]:
-        """
-        Check that the user has all required roles.
+        # Collect role names from the user's loaded relationships
+        user_role_names: List[str] = [
+            ur.role.name for ur in (current_user.roles or []) if ur.role
+        ]
 
-        Args:
-            token: JWT token from OAuth2PasswordBearer
-
-        Returns:
-            List of user roles (for potential use in handler)
-
-        Raises:
-            HTTPException: 403 if any required role is missing
-        """
-        payload = decode_token(token)
-        user_roles: List[str] = payload.get("roles", [])
-
-        # Check if user has all required roles
         missing_roles = [
             role for role in required_roles
-            if role not in user_roles
+            if role not in user_role_names
         ]
 
         if missing_roles:
@@ -211,6 +184,6 @@ def require_roles(*required_roles: str):
                 detail=f"Missing required roles: {', '.join(missing_roles)}",
             )
 
-        return user_roles
+        return user_role_names
 
     return role_checker

@@ -60,7 +60,7 @@ jobs:
       - name: Type check (mypy)
         run: |
           cd backend
-          mypy app/ --ignore-missing-imports || true
+          mypy app/ --ignore-missing-imports
 
       - name: Run tests with coverage (against Postgres)
         env:
@@ -91,11 +91,11 @@ jobs:
       - name: Run frontend linting
         run: |
           cd frontend
-          npm run lint -- --max-warnings=0 || true
+          npm run lint -- --max-warnings=0
       - name: Run frontend tests
         run: |
           cd frontend
-          npm run test -- --passWithNoTests || true
+          npm run test -- --passWithNoTests
 
   build-and-push:
     needs: [backend-test, frontend-test]
@@ -124,15 +124,25 @@ jobs:
 
       - name: Build and push Backend image
         run: |
-          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:latest -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ steps.version.outputs.version }} ./backend
+          docker build \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:latest \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ steps.version.outputs.version }} \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }} \
+            ./backend
           docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:latest
           docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ steps.version.outputs.version }}
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
 
       - name: Build and push Frontend image
         run: |
-          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:latest -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ steps.version.outputs.version }} ./frontend
+          docker build \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:latest \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ steps.version.outputs.version }} \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ github.sha }} \
+            ./frontend
           docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:latest
           docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ steps.version.outputs.version }}
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ github.sha }}
 
   deploy:
     needs: build-and-push

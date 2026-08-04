@@ -21,14 +21,15 @@ export interface StoredTokens {
 }
 
 /**
- * Token storage with localStorage fallback to memory
- * (localStorage not available in some SSR contexts)
+ * Token storage using sessionStorage (cleared on tab close).
+ * Tokens are also sent via HttpOnly cookies by the backend for middleware auth.
+ * sessionStorage is preferred over localStorage to limit XSS exposure window.
  */
 export const tokenStorage = {
   get(): StoredTokens | null {
     try {
       if (typeof window === 'undefined') return null;
-      const stored = localStorage.getItem('auth_tokens');
+      const stored = sessionStorage.getItem('auth_tokens');
       return stored ? JSON.parse(stored) : null;
     } catch {
       return null;
@@ -38,7 +39,7 @@ export const tokenStorage = {
   set(tokens: StoredTokens): void {
     try {
       if (typeof window === 'undefined') return;
-      localStorage.setItem('auth_tokens', JSON.stringify(tokens));
+      sessionStorage.setItem('auth_tokens', JSON.stringify(tokens));
     } catch {
       // Silent fail for SSR
     }
@@ -47,7 +48,7 @@ export const tokenStorage = {
   clear(): void {
     try {
       if (typeof window === 'undefined') return;
-      localStorage.removeItem('auth_tokens');
+      sessionStorage.removeItem('auth_tokens');
     } catch {
       // Silent fail
     }
@@ -132,7 +133,7 @@ export class ApiClient {
     };
 
     if (tokens && !this.isTokenExpired(tokens)) {
-      headers['Authorization'] = `Bearer ${tokens.accessToken}`;
+      (headers as Record<string, string>)['Authorization'] = `Bearer ${tokens.accessToken}`;
     }
 
     // Setup abort controller for timeout

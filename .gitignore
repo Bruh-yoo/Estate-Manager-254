@@ -6,14 +6,20 @@
 
 # ─── Environment Files ────────────────────────────────────────────────────
 # Keep .env.example and .env.development as templates (committed)
-# Ignore all production/local environment files
+# Ignore all actual environment files with real or placeholder secrets
 .env
 .env.production
 .env.production.local
 .env.local
 .env.*.local
+backend/.env
+frontend/.env.local
+mobile/.env
 !.env.example
 !.env.development
+!backend/.env.example
+!frontend/.env.local.example
+!mobile/.env.example
 
 # ─── Node.js / npm ────────────────────────────────────────────────────────
 node_modules/

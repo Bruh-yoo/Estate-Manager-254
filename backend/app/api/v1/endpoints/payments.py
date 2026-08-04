@@ -50,9 +50,30 @@ async def mpesa_callback(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> Any:
-    """Safaricom Daraja STK callback (public — no JWT)."""
+    """Safaricom Daraja STK callback (public — no JWT).
+
+    Security: cross-checks CheckoutRequestID against a pending DB record
+    before updating payment status, preventing forged callback attacks.
+    """
     payload = await request.json()
+
+    # Extract callback data before touching the DB
+    from app.services.mpesa_daraja import MpesaDarajaService
+    parsed = MpesaDarajaService.parse_callback(payload)
+    checkout_id = parsed.get("checkout_request_id")
+
+    if not checkout_id:
+        # Malformed callback — reject silently (Safaricom expects 200)
+        return {"ResultCode": 0, "ResultDesc": "Accepted"}
+
     service = MpesaPaymentService(db)
+
+    # Verify the CheckoutRequestID exists as a pending transaction in our DB
+    # before processing — prevents forged callbacks marking arbitrary payments paid
+    existing = await service.get_status(checkout_id)
+    if not existing:
+        return {"ResultCode": 0, "ResultDesc": "Accepted"}
+
     return await service.handle_callback(payload)
 
 

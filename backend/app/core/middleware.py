@@ -136,19 +136,28 @@ def setup_middleware(app):
         """
         Prevent oversized requests (DoS protection).
 
-        This middleware checks the Content-Length header for POST, PUT, and PATCH
-        requests and rejects requests that exceed the maximum allowed size.
+        Streams the request body and counts actual bytes received,
+        which cannot be bypassed by omitting the Content-Length header
+        (e.g. chunked transfer encoding attacks).
         """
         if request.method in ["POST", "PUT", "PATCH"]:
+            # Fast-path: reject immediately if Content-Length is declared and too large
             content_length = request.headers.get("content-length")
             if content_length and int(content_length) > MAX_REQUEST_SIZE:
                 return JSONResponse(
                     status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
-                    content={
-                        "success": False,
-                        "message": "Request body too large",
-                    }
+                    content={"success": False, "message": "Request body too large"},
                 )
+
+            # Slow-path: stream and count bytes for chunked / no Content-Length requests
+            body_size = 0
+            async for chunk in request.stream():
+                body_size += len(chunk)
+                if body_size > MAX_REQUEST_SIZE:
+                    return JSONResponse(
+                        status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
+                        content={"success": False, "message": "Request body too large"},
+                    )
 
         return await call_next(request)
 
