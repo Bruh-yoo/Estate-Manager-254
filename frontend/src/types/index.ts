@@ -158,7 +158,7 @@ export interface ContributionPlan {
 // ─── Payments — matches backend/app/schemas/finance.py ───────────────────────
 
 export type PaymentMethod = 'mpesa' | 'bank' | 'cash' | 'quickbooks';
-export type PaymentStatus = 'completed' | 'pending' | 'failed' | 'reversed';
+export type PaymentStatus = 'paid' | 'pending' | 'overdue' | 'partial' | 'written_off';
 
 export interface PaymentResponse {
   id: number;

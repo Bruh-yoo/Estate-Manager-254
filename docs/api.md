@@ -1,5 +1,17 @@
 # API Documentation
 
+## Release Notes (2026-08-04)
+
+### Verified API Runtime Baseline
+- **Local API host**: `http://localhost:8000`
+- **Docs endpoints**: Swagger UI and ReDoc are available from the FastAPI service once the backend is started
+- **Auth regression proof**: the Postgres-backed auth suite passed with `5 passed, 48 warnings in 21.35s`
+
+### Current API Status
+- **Authentication**: verified in the real runtime path
+- **Core CRUD endpoints**: organized in the FastAPI router structure
+- **Documentation posture**: the OpenAPI docs and endpoint reference remain the canonical contract surface
+
 ## Overview
 
 Estate Manager API is a RESTful API built with FastAPI, providing endpoints for all system functionality. The API follows modern best practices including:

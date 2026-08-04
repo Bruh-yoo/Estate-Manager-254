@@ -12,7 +12,7 @@ This directory contains the React Native mobile application for Estate Manager.
 
 ## Status
 
-**Partially Implemented** - Core infrastructure is in place.
+**Prototype / Scaffold Runtime** - The mobile workspace is configured for Expo-style development, but the currently verified runtime baseline for the monorepo is the Next.js frontend and the FastAPI backend.
 
 ## Structure
 

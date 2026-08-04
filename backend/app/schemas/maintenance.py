@@ -15,7 +15,7 @@ from datetime import datetime, date
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # =========================================================================
@@ -77,9 +77,7 @@ class MaintenanceRequestResponse(MaintenanceRequestBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        """Pydantic configuration for ORM mode."""
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # =========================================================================
@@ -140,9 +138,7 @@ class WorkOrderResponse(WorkOrderBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        """Pydantic configuration for ORM mode."""
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # =========================================================================
@@ -194,9 +190,7 @@ class VendorResponse(VendorBase):
     rating: Optional[float] = None
     created_at: datetime
 
-    class Config:
-        """Pydantic configuration for ORM mode."""
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # =========================================================================
@@ -255,6 +249,4 @@ class AssetResponse(AssetBase):
     maintenance_history: Optional[list] = None
     created_at: datetime
 
-    class Config:
-        """Pydantic configuration for ORM mode."""
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

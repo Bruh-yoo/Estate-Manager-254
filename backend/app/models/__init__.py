@@ -16,8 +16,9 @@ from app.models.finance import (
 from app.models.security import Camera, SecurityIncident, GateEntry, PatrolLog
 from app.models.visitor import VisitorLog
 from app.models.governance import Meeting, MeetingAttendee, Resolution, ResolutionVote, BoardRole
-from app.models.audit import AIFinding, AuditLog, ExcelImport, ExcelSheet, ExcelCell
+from app.models.audit import AuditLog, ExcelImport, ExcelSheet, ExcelCell
 from app.models.maintenance import MaintenanceRequest, MaintenanceWorkOrder, MaintenanceAsset
+from app.models.ai import AIFinding, AIConversation, AIMessage, AIModel, AIUsageLog
 
 __all__ = [
     # User models
@@ -53,11 +54,16 @@ __all__ = [
     "ResolutionVote",
     "BoardRole",
     # Audit models
-    "AIFinding",
     "AuditLog",
     "ExcelImport",
     "ExcelSheet",
     "ExcelCell",
+    # AI models
+    "AIFinding",
+    "AIConversation",
+    "AIMessage",
+    "AIModel",
+    "AIUsageLog",
     # Maintenance models
     "MaintenanceRequest",
     "MaintenanceWorkOrder",

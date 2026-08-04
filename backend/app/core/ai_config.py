@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from pydantic import Field
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class AISettings(BaseSettings):
@@ -57,13 +57,12 @@ class AISettings(BaseSettings):
     # Cache Configuration
     AI_CACHE_TTL: int = Field(default=3600, description="AI response cache TTL in seconds")
 
-    class Config:
-        """Pydantic configuration."""
-
-        case_sensitive = True
-        env_file = "backend/.env"
-        env_file_encoding = "utf-8"
-        extra = "ignore"
+    model_config = SettingsConfigDict(
+        case_sensitive=True,
+        env_file="backend/.env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
 
 # Global AI settings instance

@@ -59,9 +59,11 @@ function ResolutionStatusBadge({ status }: { status: Resolution['status'] }) {
     voting: 'default',
     approved: 'outline',
     rejected: 'destructive',
+    proposed: 'default',
   };
   const labelMap: Record<Resolution['status'], string> = {
     draft: 'Draft',
+    proposed: 'Proposed',
     voting: 'Voting',
     approved: 'Approved',
     rejected: 'Rejected',

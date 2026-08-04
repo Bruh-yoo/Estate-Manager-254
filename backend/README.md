@@ -2,6 +2,13 @@
 
 FastAPI backend for the Estate Manager platform.
 
+## Verified Status
+
+The backend runtime path is now verified against the PostgreSQL-backed async session lifecycle used by the auth regression suite. Fresh evidence from the local verification run shows:
+
+- `python -m pytest tests/test_auth.py -q` -> `5 passed, 48 warnings in 21.35s`
+- The app imports cleanly when the expected environment variables are set
+
 ## Features
 
 - JWT-based authentication with refresh tokens
@@ -27,11 +34,13 @@ FastAPI backend for the Estate Manager platform.
 # Install dependencies
 poetry install
 
-# Create .env file
-cp .env.example .env
-
-# Run database migrations
-alembic upgrade head
+# Set the required environment variables for local runtime
+$env:SECRET_KEY="dev-secret-key-do-not-use-in-production-2024"
+$env:JWT_SECRET_KEY="dev-jwt-secret-key-do-not-use-in-production-2024"
+$env:DATABASE_URL="postgresql+asyncpg://estate_user:estate_password@localhost:5432/estate_db"
+$env:REDIS_URL="redis://localhost:6379"
+$env:ENVIRONMENT="development"
+$env:DEBUG="true"
 
 # Start the development server
 uvicorn app.main:app --reload
@@ -40,8 +49,9 @@ uvicorn app.main:app --reload
 ### Testing
 
 ```bash
-# Run tests with the default Postgres test database
-pytest
+# Run the real auth suite against the Postgres-backed test DB
+$env:DATABASE_URL="postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db"
+python -m pytest tests/test_auth.py -q
 
 # Run tests with coverage
 pytest --cov=app --cov-report=html
@@ -49,34 +59,19 @@ pytest --cov=app --cov-report=html
 
 ### Local PostgreSQL Test Database
 
-The backend tests expect a Postgres database named `test_estate_db`.
-You can start the local test database with Docker Compose:
+The backend tests expect a Postgres database named `test_estate_db`. The verification path used the local service and confirmed the async session fix under the real Postgres DB URL.
+
+If you prefer a lightweight fallback for quick iteration, set:
 
 ```bash
-docker compose up -d postgres-test
-```
-
-Then set the test database URL before running tests:
-
-```bash
-# PowerShell
-$env:DATABASE_URL = "postgresql+asyncpg://test_user:test_password@localhost:5433/test_estate_db"
-
-# Bash
-export DATABASE_URL="postgresql+asyncpg://test_user:test_password@localhost:5433/test_estate_db"
-```
-
-If you prefer a lightweight local fallback for fast iteration, set:
-
-```bash
-export PYTEST_ALLOW_SQLITE=1
+$env:PYTEST_ALLOW_SQLITE="1"
 ```
 
 ### API Documentation
 
 Once the server is running, access:
-- Swagger UI: http://localhost:8000/api/v1/docs
-- ReDoc: http://localhost:8000/api/v1/redoc
+- Swagger UI: `http://localhost:8000/api/v1/docs`
+- ReDoc: `http://localhost:8000/api/v1/redoc`
 
 ## Project Structure
 

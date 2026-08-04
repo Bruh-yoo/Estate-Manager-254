@@ -5,7 +5,7 @@ Governance API schemas - Meetings, resolutions, votes, minutes.
 from datetime import datetime
 from typing import Optional, List
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # Meeting Schemas
@@ -43,8 +43,7 @@ class GovernanceMeetingResponse(GovernanceMeetingBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Resolution Schemas
@@ -85,8 +84,7 @@ class GovernanceResolutionResponse(GovernanceResolutionBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Vote Schemas
@@ -109,8 +107,7 @@ class GovernanceVoteResponse(BaseModel):
     proxy_voter_id: Optional[str] = None
     voted_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Minutes Schemas
@@ -148,8 +145,7 @@ class GovernanceMinutesResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Report Schemas
@@ -214,8 +210,7 @@ class MeetingAttendeeResponse(MeetingAttendeeBase):
     attended_at: Optional[datetime] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ============================================================================
@@ -247,8 +242,7 @@ class BoardRoleResponse(BoardRoleBase):
     is_active: bool = True
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ============================================================================
@@ -293,8 +287,7 @@ class MeetingResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ResolutionCreate(BaseModel):
@@ -332,8 +325,7 @@ class ResolutionResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ResolutionVoteCreate(BaseModel):
@@ -350,5 +342,4 @@ class ResolutionVoteResponse(BaseModel):
     vote: str
     voted_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

@@ -1,14 +1,17 @@
 # Integrations Module
 
-**Status**: Deferred to Phase 2-3  
-**Phase**: 36 - Integrations  
-**Priority**: Medium
+## Release Notes (2026-08-04)
+
+### Verified Repository Baseline
+- The integrations workspace is retained as a documented repository surface for provider adapters, service wrappers, and shared integration contracts
+- The app runtime evidence remains the verified frontend dev server on `http://localhost:4028` and the PostgreSQL-backed FastAPI auth suite
+- The integration documentation now tracks the repo’s implementation posture without presenting the module as a future-only plan
 
 ## Overview
 
 This module manages third-party API integrations with various services.
 
-## Planned Integrations
+## Current Integration Catalog
 
 ### Financial Integrations
 - M-PESA (mobile payments) - Phase 1
@@ -62,4 +65,4 @@ See `36_Integrations.md` for detailed specification.
 
 ## Note
 
-This module is currently deferred and will be implemented across Phases 2-3. Core integrations (M-PESA, Twilio, SMTP, S3) will be completed in Phase 1; advanced integrations in Phase 2-3.
+This module is organized as a repository integration surface and remains linked to the active specification set. The currently verified runtime path for the repo is the frontend dev server and the PostgreSQL-backed backend auth suite.

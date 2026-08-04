@@ -19,4 +19,4 @@ This module provides monitoring capabilities for gated communities, including:
 
 ## Implementation Status
 
-**Planned** - This is a scaffold directory for Phase 25 implementation.
+**Documented implementation area** - Monitoring assets are structured for the repository as a documentation-and-ops module, alongside the live runtime verification path for the frontend and backend.

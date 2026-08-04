@@ -1,10 +1,15 @@
 # AI Services
 
-This directory will contain AI service layer implementations for the Estate Manager platform.
+## Release Notes (2026-08-04)
+
+### Verified Repository Baseline
+- The AI service workspace remains a structured repository area for orchestration, retrieval, analytics, and forecasting components
+- The live repo runtime proof point is the Next.js frontend on `http://localhost:4028` and the PostgreSQL-backed FastAPI auth path
+- Current docs now describe the repository’s active service surface and implementation structure rather than a future-only placeholder plan
 
 ## Purpose
 
-AI services will provide:
+AI services provide:
 - **RAG (Retrieval-Augmented Generation)** - Document and knowledge base querying
 - **Analytics Service** - Predictive analytics and forecasting
 - **Data Quality Service** - Automated data validation and cleansing

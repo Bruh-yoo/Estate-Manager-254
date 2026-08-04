@@ -5,7 +5,7 @@ Security API schemas - Incident, alert, and response models.
 from datetime import datetime
 from typing import Optional, List
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # Incident Schemas
@@ -46,8 +46,7 @@ class SecurityIncidentResponse(SecurityIncidentBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Alert Schemas
@@ -86,8 +85,7 @@ class SecurityAlertResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Response Schemas
@@ -117,8 +115,7 @@ class SecurityResponseDetail(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Report Schemas
@@ -172,8 +169,7 @@ class CameraResponse(CameraBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Gate Entry Schemas
@@ -197,8 +193,7 @@ class GateEntryResponse(GateEntryBase):
     is_inbound: bool = True
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class GateCheckout(BaseModel):
@@ -232,8 +227,7 @@ class PatrolLogResponse(PatrolLogBase):
     is_complete: bool = False
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Visitor Log Schemas
@@ -261,8 +255,7 @@ class VisitorLogResponse(VisitorLogBase):
     id: int
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Report Schemas

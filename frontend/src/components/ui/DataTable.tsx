@@ -165,7 +165,8 @@ export function DataTable<T>({
     if (searchFields) return searchFields;
     // Auto-detect string fields from first row
     if (data.length === 0) return [];
-    return Object.keys(data[0]).filter((k) => typeof data[0][k] === 'string') as (keyof T)[];
+    const firstRow = data[0] as unknown as Record<string, unknown>;
+    return Object.keys(firstRow).filter((k) => typeof firstRow[k] === 'string') as (keyof T)[];
   }, [searchFields, data]);
 
   // ── Filtered + sorted data ───────────────────────────────────────────────

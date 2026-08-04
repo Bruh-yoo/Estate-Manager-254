@@ -1,29 +1,32 @@
 # Docker
 
-This directory will contain additional Docker configuration and scripts.
+This directory holds the repo's additional Docker-related configuration and compose-wiring context.
 
 ## Purpose
 
-Additional Docker-related files for:
-- Custom Docker images and configurations
-- Docker compose overrides
-- Development environment scripts
-- Production deployment configurations
+The monorepo uses Docker Compose to orchestrate the combined service stack, including:
+- frontend and backend services
+- worker / beat background services
+- local PostgreSQL and Redis dependencies
+- mobile development image contexts
 
-## Planned Structure
+## Verified Current State
+
+The repository now has a verified local runtime path through:
+
+- the Next.js frontend dev server on `http://localhost:4028`
+- the FastAPI backend import and auth regression runtime path under the PostgreSQL test DB
+
+## Structure
 
 ```
 docker/
-├── docker-compose.override.yml  # Development overrides
-├── docker-compose.prod.yml      # Production compose
-├── scripts/
-│   ├── init-db.sh               # Database initialization
-│   └── backup.sh                # Backup scripts
-└── README.md
+├── README.md
+└── scripts/
 ```
 
 ## Implementation Notes
 
-- Override files for different environments
-- Custom scripts for database management
-- Backup and restore utilities
+- Compose wiring is used for the full local stack
+- The frontend package can be served directly with `npm run dev` in the frontend folder
+- Production-like build checks must keep the frontend TypeScript and build path green

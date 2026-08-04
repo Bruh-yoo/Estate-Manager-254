@@ -1,6 +1,11 @@
 # Terraform
 
-This directory will contain Terraform infrastructure as code configurations.
+## Release Notes (2026-08-04)
+
+### Verified Repository Baseline
+- The Terraform directory remains a documented infrastructure-as-code workspace for environment provisioning and deployment scaffolding
+- The active runtime proof for the application remains the verified frontend and FastAPI backend path rather than a speculative infra rollout claim
+- Module documentation now reflects the current repo posture: repository structure, deployment intent, and infra linkage are documented together
 
 ## Purpose
 

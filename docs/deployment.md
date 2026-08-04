@@ -1,5 +1,20 @@
 # Deployment Guide
 
+## Release Notes (2026-08-04)
+
+### Verified Deployment Baseline
+- **Frontend runtime**: `next dev -p 4028` served successfully on `http://localhost:4028`
+- **Backend runtime**: app import and auth regression path validated under local Postgres settings
+- **Compose orchestration**: repository-level docker compose remains available, but the direct frontend dev entrypoint is the verified live path for local serving
+
+### Current Environment Mapping
+| Service | Verified Local Target | Notes |
+|---------|----------------------|-------|
+| Frontend | `http://localhost:4028` | Verified via Next.js dev server |
+| Backend | `http://localhost:8000` | API runtime path is defined via FastAPI |
+| Database | local PostgreSQL service | Auth suite validated against the Postgres test DB |
+| Redis | `redis://localhost:6379` | Required for backend runtime context |
+
 ## Overview
 
 Estate Manager is deployed using Docker containers orchestrated with Docker Compose for development and Kubernetes for production. The deployment follows best practices for:

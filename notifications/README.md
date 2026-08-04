@@ -19,4 +19,4 @@ This module provides notification capabilities for gated communities, including:
 
 ## Implementation Status
 
-**Planned** - This is a scaffold directory for Phase 31 implementation.
+**Documented implementation area** - Notification integrations are organized as repository guidance and specification-linked modules, while the live validation baseline remains the frontend runtime and the backend auth regression path.

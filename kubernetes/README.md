@@ -1,6 +1,11 @@
 # Kubernetes
 
-This directory will contain Kubernetes deployment configurations.
+## Release Notes (2026-08-04)
+
+### Verified Repository Baseline
+- The Kubernetes workspace remains a deployment-oriented repository area for manifests, overlays, and ingress configuration
+- The live application verification path is the Next.js frontend dev server and the FastAPI backend auth regression path under PostgreSQL
+- Documentation now frames the directory as a deployment reference surface rather than a future-only placeholder
 
 ## Purpose
 

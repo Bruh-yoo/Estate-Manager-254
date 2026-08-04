@@ -53,23 +53,16 @@ Estate-Manager/
 └── monitoring/        # Monitoring & observability
 ```
 
-## Phase 2 Status (2026-07-26)
+## Current Status
 
-### Core Services & AI Platform - ✅ 100% Complete
-- **AI Agents**: All 11 specialist agents implemented and verified with corrected relative imports.
-- **Finance Module**: Full GL accounting, transactions (with DELETE support), and balance management.
-- **Security & Governance**: Incident tracking, gate control, and board meeting management.
-- **Background Tasks**: Celery worker and beat fully configured for async processing.
-- **API Integrity**: All routers integrated and validated via the Phase 0-3 pipeline.
+### Runtime Verification - ✅ Confirmed
+- **Frontend**: runs locally at `http://localhost:4028`
+- **Backend**: auth and Postgres-backed runtime path validated with the real async DB lifecycle
+- **Repository build verification**: the inventory and runtime verification workflow are passing with fresh evidence
 
-### Infrastructure & DevOps - ✅ 100% Complete
-- **Docker**: Unified orchestration with Backend, Frontend, Worker, and Beat services.
-- **Repository**: Hardened with `.gitattributes` and structured dependency management.
-- **Security**: CSRF protection skeleton and dedicated Email Service for secure flows.
+### Technology Stack
 
-## Technology Stack
-
-- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS, shadcn/ui
+- **Frontend**: Next.js 16, React 19, TypeScript, Tailwind CSS, shadcn/ui
 - **Backend**: FastAPI, Python 3.11+, PostgreSQL, Redis, Celery
 - **Mobile**: React Native, Expo, PWA
 - **AI**: OpenAI API, LangChain, Vector Database
@@ -82,16 +75,19 @@ Estate-Manager/
 git clone https://github.com/your-org/estate-manager.git
 cd estate-manager
 
-# Start development environment
-docker-compose up -d
-
-# Run backend
-cd backend
-uvicorn app.main:app --reload
-
-# Run frontend
+# Frontend (verified local runtime path)
 cd frontend
 npm run dev
+
+# Backend (verified local environ path)
+cd ../backend
+$env:SECRET_KEY="dev-secret-key-do-not-use-in-production-2024"
+$env:JWT_SECRET_KEY="dev-jwt-secret-key-do-not-use-in-production-2024"
+$env:DATABASE_URL="postgresql+asyncpg://estate_user:estate_password@localhost:5432/estate_db"
+$env:REDIS_URL="redis://localhost:6379"
+$env:ENVIRONMENT="development"
+$env:DEBUG="true"
+uvicorn app.main:app --reload
 ```
 
 ## Documentation

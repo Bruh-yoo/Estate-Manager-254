@@ -4,7 +4,7 @@ AI API schemas - Chat, conversations, findings.
 
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # Chat Request/Response
@@ -25,8 +25,7 @@ class ChatResponse(BaseModel):
     timestamp: datetime
     tokens_used: Optional[int] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Conversation Management
@@ -39,8 +38,7 @@ class ConversationMessage(BaseModel):
     tokens_used: Optional[int] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ConversationResponse(BaseModel):
@@ -51,8 +49,7 @@ class ConversationResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ConversationDetailResponse(BaseModel):
@@ -66,8 +63,7 @@ class ConversationDetailResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # AI Findings
@@ -100,8 +96,7 @@ class AIFindingResponse(BaseModel):
     resolved_at: Optional[datetime] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AIFindingSummary(BaseModel):
@@ -140,8 +135,7 @@ class AIModelResponse(BaseModel):
     max_tokens: int
     temperature: float
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Usage & Analytics

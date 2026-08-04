@@ -1,5 +1,12 @@
 # AI Department
 
+## Release Notes (2026-08-04)
+
+### Verified Repository Baseline
+- **AI service modules**: present in the active monorepo layout and integrated alongside the FastAPI service layer
+- **Runtime proof point**: the backend and frontend service path were verified independently, giving the AI department documentation a current, live runtime anchor
+- **Current focus**: orchestration and agent package structure remain the stable reference surface for the Department docs
+
 ## Overview
 
 The AI Department is a comprehensive AI system for Estate Manager, with EstateGPT as the central assistant.
