@@ -14,7 +14,7 @@ from typing import Optional, TYPE_CHECKING
 from uuid import UUID
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, Boolean, func, Index, Date, Numeric
+from sqlalchemy import DateTime, ForeignKey, String, Text, Boolean, func, Index, Date, Numeric, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -34,6 +34,14 @@ class MaintenanceRequest(Base):
     issue_type: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True
     )  # plumbing, electrical, painting, etc.
+
+    @property
+    def category(self):
+        return self.issue_type
+
+    @category.setter
+    def category(self, value):
+        self.issue_type = value
 
     description: Mapped[str] = mapped_column(Text, nullable=False)
 
@@ -110,6 +118,10 @@ class MaintenanceWorkOrder(Base):
         String(50), nullable=False, index=True, unique=True
     )
 
+    title: Mapped[str] = mapped_column(String(255))
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    priority: Mapped[str] = mapped_column(String(20), default="medium")
+
     assigned_to: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)  # Vendor name
 
     estimated_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
@@ -159,6 +171,7 @@ class MaintenanceAsset(Base):
 
     asset_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
+    serial_number: Mapped[Optional[str]] = mapped_column(String(100))
     location: Mapped[str] = mapped_column(String(255), nullable=False)
 
     purchase_date: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)
@@ -197,7 +210,7 @@ class Vendor(Base):
     contact_person: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    services: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    services: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     rating: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(

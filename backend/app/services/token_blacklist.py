@@ -31,14 +31,7 @@ class TokenBlacklistService:
 
     async def blacklist_token(self, token: str, expires_in_seconds: int) -> bool:
         """
-        Add a token to the blacklist.
-
-        Args:
-            token: The JWT token to blacklist
-            expires_in_seconds: Seconds until token expiration
-
-        Returns:
-            True if successful, False if Redis unavailable
+        Add a token (or its JTI) to the blacklist.
         """
         if not self.redis:
             return False
@@ -53,24 +46,66 @@ class TokenBlacklistService:
             logger.error("blacklist_error", error=str(e))
             return False
 
+    async def blacklist_jti(self, jti: str, expires_in_seconds: int) -> bool:
+        """
+        Add a JTI to the blacklist for RTR.
+        """
+        if not self.redis:
+            return False
+        try:
+            key = f"jti_blacklist:{jti}"
+            self.redis.setex(key, expires_in_seconds, "1")
+            return True
+        except Exception as e:
+            logger.error("jti_blacklist_error", error=str(e))
+            return False
+
     async def is_blacklisted(self, token: str) -> bool:
         """
-        Check if a token is blacklisted.
-
-        Args:
-            token: The JWT token to check
-
-        Returns:
-            True if blacklisted, False otherwise
+        Check if a token or its JTI is blacklisted.
         """
         if not self.redis:
             return False
 
         try:
-            key = f"blacklist:{token}"
-            return self.redis.exists(key) > 0
+            # Check if token itself is blacklisted (for logout)
+            if self.redis.exists(f"blacklist:{token}"):
+                return True
+
+            # Note: JTI check should happen in the decoding process if JTI is available
+            return False
         except Exception as e:
             logger.error("blacklist_check_error", error=str(e))
+            return False
+
+    async def is_jti_blacklisted(self, jti: str) -> bool:
+        """Check if JTI is blacklisted."""
+        if not self.redis:
+            return False
+        try:
+            return self.redis.exists(f"jti_blacklist:{jti}") > 0
+        except Exception as e:
+            return False
+
+    async def revoke_user_sessions(self, user_id: str) -> bool:
+        """Revoke all sessions for a user (e.g., after security breach)."""
+        if not self.redis:
+            return False
+        try:
+            key = f"user_revoked:{user_id}"
+            # Revoke for 24 hours
+            self.redis.setex(key, 86400, "1")
+            return True
+        except Exception as e:
+            return False
+
+    async def is_user_revoked(self, user_id: str) -> bool:
+        """Check if user sessions are revoked."""
+        if not self.redis:
+            return False
+        try:
+            return self.redis.exists(f"user_revoked:{user_id}") > 0
+        except Exception as e:
             return False
 
 

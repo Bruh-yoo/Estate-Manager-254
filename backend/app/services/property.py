@@ -101,3 +101,9 @@ class PropertyService:
     async def get_member_plots(self, member_id: UUID) -> list[PlotOwner]:
         """Get all plots owned by a member."""
         return await self.owner_repository.get_by_member(member_id)
+
+    async def is_owner(self, plot_id: int, user_id: UUID) -> bool:
+        """Check if a user is an owner of a plot."""
+        owners = await self.get_plot_owners(plot_id)
+        # Note: member_id in PlotOwner matches User.id
+        return any(o.member_id == user_id for o in owners)

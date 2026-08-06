@@ -137,7 +137,7 @@ function SortIcon({ dir }: { dir: SortDir }) {
 
 // ─── DataTable Component ──────────────────────────────────────────────────────
 
-export function DataTable<T>({
+export function DataTable<T extends object>({
   columns,
   data,
   rowKey,
@@ -165,7 +165,7 @@ export function DataTable<T>({
     if (searchFields) return searchFields;
     // Auto-detect string fields from first row
     if (data.length === 0) return [];
-    return Object.keys(data[0]).filter((k) => typeof data[0][k] === 'string') as (keyof T)[];
+    return Object.keys(data[0]).filter((k) => typeof (data[0] as any)[k] === 'string') as (keyof T)[];
   }, [searchFields, data]);
 
   // ── Filtered + sorted data ───────────────────────────────────────────────

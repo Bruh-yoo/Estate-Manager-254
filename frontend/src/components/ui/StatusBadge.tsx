@@ -29,6 +29,9 @@ const PAYMENT_STATUS_MAP: Record<PaymentStatus, BadgeConfig> = {
   overdue: { label: 'Overdue', variant: 'danger' },
   partial: { label: 'Partial', variant: 'warning' },
   written_off: { label: 'Written Off', variant: 'muted' },
+  completed: { label: 'Completed', variant: 'success' },
+  failed: { label: 'Failed', variant: 'danger' },
+  reversed: { label: 'Reversed', variant: 'warning' },
 };
 
 const WO_STATUS_MAP: Record<WorkOrderStatus, BadgeConfig> = {

@@ -180,7 +180,12 @@ async def add_attendee(
     Returns:
         Created MeetingAttendeeResponse
     """
-    attendee = MeetingAttendee(meeting_id=meeting_id, **attendee_data.model_dump())
+    from uuid import UUID
+    data = attendee_data.model_dump()
+    data.pop("meeting_id", None)
+    if isinstance(data.get("member_id"), str):
+        data["member_id"] = UUID(data["member_id"])
+    attendee = MeetingAttendee(meeting_id=meeting_id, **data)
     db.add(attendee)
     await db.commit()
     await db.refresh(attendee)
@@ -258,7 +263,13 @@ async def create_resolution(
     Returns:
         Created ResolutionResponse
     """
-    resolution = Resolution(**resolution_data.model_dump())
+    from datetime import datetime
+    data = resolution_data.model_dump()
+    if not data.get("resolution_number"):
+        # Generate a temporary resolution number for compatibility
+        data["resolution_number"] = f"RES-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+
+    resolution = Resolution(**data)
     db.add(resolution)
     await db.commit()
     await db.refresh(resolution)
@@ -311,10 +322,15 @@ async def vote_on_resolution(
     Returns:
         Created ResolutionVoteResponse
     """
+    from uuid import UUID
+    data = vote_data.model_dump()
+    if isinstance(data.get("member_id"), str):
+        data["member_id"] = UUID(data["member_id"])
+
     result = await db.execute(
         select(ResolutionVote).where(
             ResolutionVote.resolution_id == resolution_id,
-            ResolutionVote.member_id == vote_data.member_id,
+            ResolutionVote.member_id == data["member_id"],
         )
     )
     existing_vote = result.scalar_one_or_none()
@@ -325,7 +341,8 @@ async def vote_on_resolution(
             detail="Member has already voted on this resolution",
         )
 
-    vote = ResolutionVote(resolution_id=resolution_id, **vote_data.model_dump())
+    data.pop("resolution_id", None)
+    vote = ResolutionVote(resolution_id=resolution_id, **data)
     db.add(vote)
     await db.commit()
     await db.refresh(vote)
@@ -380,7 +397,12 @@ async def create_board_role(
     Returns:
         Created BoardRoleResponse
     """
-    role = BoardRole(**role_data.model_dump())
+    from uuid import UUID
+    data = role_data.model_dump()
+    if isinstance(data.get("member_id"), str):
+        data["member_id"] = UUID(data["member_id"])
+
+    role = BoardRole(**data)
     db.add(role)
     await db.commit()
     await db.refresh(role)

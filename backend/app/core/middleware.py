@@ -156,25 +156,10 @@ def setup_middleware(app):
     async def log_requests(request, call_next):
         """
         Log all HTTP requests.
-
-        This middleware logs request information after the response is generated,
-        including:
-        - HTTP method (GET, POST, etc.)
-        - Request path
-        - Response status code
-        - Request duration in milliseconds
-
-        The log entry is structured for easy parsing and analysis.
-
-        Args:
-            request: The incoming HTTP request
-            call_next: Function to call the next middleware/handler
-
-        Returns:
-            The HTTP response
         """
         # Record start time for duration calculation
         start_time = time.time()
+        request_id = getattr(request.state, "request_id", "unknown")
 
         # Process the request through the application
         response = await call_next(request)
@@ -189,6 +174,7 @@ def setup_middleware(app):
             path=request.url.path,
             status_code=response.status_code,
             duration_ms=round(duration * 1000, 2),
+            request_id=request_id,
         )
 
         return response

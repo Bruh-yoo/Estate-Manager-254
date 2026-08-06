@@ -103,7 +103,10 @@ PHASE_1_CONFIG = PhaseConfig(
 PHASE_2_CONFIG = PhaseConfig(
     name="Phase 2: Core Domain Services",
     status=PhaseStatus.CORE_SERVICES,
-    description="8 domain modules, finance, AI platform, security, governance, maintenance, visitor, communications, gate",
+    description=(
+        "8 domain modules, finance, AI platform, security, governance, "
+        "maintenance, visitor, communications, gate"
+    ),
     modules=[
         # Finance Module
         "models/finance.py",

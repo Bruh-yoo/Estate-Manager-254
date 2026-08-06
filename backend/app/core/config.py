@@ -87,7 +87,7 @@ class Settings(BaseSettings):
     @classmethod
     def assemble_db_connection(cls, v: Optional[str], info) -> str:
         """Assemble a database connection string, falling back to SQLite for local tests."""
-        if isinstance(v, str):
+        if isinstance(v, str) and v:
             return v
 
         if info.data.get("ENVIRONMENT") == "test" or info.data.get("PYTEST_ALLOW_SQLITE") == "1":
@@ -152,26 +152,36 @@ class Settings(BaseSettings):
     """Application secret key for general cryptographic operations."""
 
     JWT_SECRET_KEY: str = ""
-    """Secret key for JWT token signing."""
+    """Secret key for JWT token signing (fallback for HS256)."""
 
-    @field_validator("SECRET_KEY", check_fields=False)
+    JWT_PRIVATE_KEY: Optional[str] = None
+    """RSA Private Key for RS256 signing."""
+
+    JWT_PUBLIC_KEY: Optional[str] = None
+    """RSA Public Key for RS256 verification."""
+
+    @field_validator("JWT_PRIVATE_KEY", check_fields=False)
     @classmethod
-    def validate_secret_key(cls, v: str, info: ValidationInfo) -> str:
-        """Ensure SECRET_KEY is set in environment."""
-        if not v:
-            raise ValueError("SECRET_KEY must be set in environment variables")
-        return v
+    def load_private_key(cls, v: Optional[str]) -> str:
+        if v: return v
+        try:
+            with open("certs/private_key.pem", "r") as f:
+                return f.read()
+        except Exception:
+            return ""
 
-    @field_validator("JWT_SECRET_KEY", check_fields=False)
+    @field_validator("JWT_PUBLIC_KEY", check_fields=False)
     @classmethod
-    def validate_jwt_secret_key(cls, v: str, info: ValidationInfo) -> str:
-        """Ensure JWT_SECRET_KEY is set in environment."""
-        if not v:
-            raise ValueError("JWT_SECRET_KEY must be set in environment variables")
-        return v
+    def load_public_key(cls, v: Optional[str]) -> str:
+        if v: return v
+        try:
+            with open("certs/public_key.pem", "r") as f:
+                return f.read()
+        except Exception:
+            return ""
 
-    JWT_ALGORITHM: str = "HS256"
-    """Algorithm used for JWT signing. HS256 is HMAC with SHA-256."""
+    JWT_ALGORITHM: str = "RS256"
+    """Algorithm used for JWT signing. RS256 is recommended for production."""
 
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     """

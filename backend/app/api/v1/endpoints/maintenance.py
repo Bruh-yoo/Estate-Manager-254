@@ -82,7 +82,7 @@ async def list_maintenance_requests(
 async def create_maintenance_request(
     request_data: MaintenanceRequestCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    current_user: dict = Depends(get_current_user),
 ) -> Any:
     """
     Create a new maintenance request.
@@ -94,7 +94,23 @@ async def create_maintenance_request(
     Returns:
         Created MaintenanceRequestResponse
     """
-    request = MaintenanceRequest(**request_data.model_dump())
+    from datetime import datetime
+    from uuid import UUID
+
+    data = request_data.model_dump()
+
+    # Map category to issue_type for the model
+    if "category" in data:
+        data["issue_type"] = data.pop("category")
+
+    # Set required model fields
+    data["requested_by"] = UUID(current_user["id"]) if isinstance(current_user.get("id"), str) else current_user.get("id")
+    data["requested_at"] = datetime.utcnow()
+
+    if isinstance(data.get("member_id"), str):
+        data["member_id"] = UUID(data["member_id"])
+
+    request = MaintenanceRequest(**data)
     db.add(request)
     await db.commit()
     await db.refresh(request)
@@ -218,7 +234,12 @@ async def create_work_order(
     Returns:
         Created WorkOrderResponse
     """
-    order = MaintenanceWorkOrder(**order_data.model_dump())
+    from datetime import datetime
+    data = order_data.model_dump()
+    if not data.get("work_order_number"):
+        data["work_order_number"] = f"WO-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+
+    order = MaintenanceWorkOrder(**data)
     db.add(order)
     await db.commit()
     await db.refresh(order)

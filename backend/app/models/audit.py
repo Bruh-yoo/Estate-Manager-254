@@ -56,6 +56,10 @@ class AuditLog(Base):
     new_values: Mapped[Optional[dict]] = mapped_column(JSON)
     ip_address: Mapped[Optional[str]] = mapped_column(String(45))
     user_agent: Mapped[Optional[str]] = mapped_column(String(500))
+    session_id: Mapped[Optional[str]] = mapped_column(String(100))
+    request_id: Mapped[Optional[str]] = mapped_column(String(100))
+    correlation_id: Mapped[Optional[str]] = mapped_column(String(100))
+    risk_score: Mapped[float] = mapped_column(default=0.0)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

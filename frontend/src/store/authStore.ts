@@ -39,6 +39,8 @@ interface AuthState {
   refreshToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  mfaRequired: boolean;
+  mfaToken: string | null;
 
   // Actions
   login: (email: string, password: string) => Promise<void>;
@@ -47,6 +49,7 @@ interface AuthState {
   hasPermission: (permission: Permission) => boolean;
   canAccess: (resource: string, action: string) => boolean;
   initFromStorage: () => void;
+  resetMfaState: () => void;
 }
 
 // ─── Permission Helpers ───────────────────────────────────────────────────────
@@ -108,7 +111,7 @@ function buildUserFromJWT(accessToken: string, refreshToken: string): AuthUser |
  * Used as fallback when the real backend is unreachable.
  * ⚠️ ONLY enabled in development — removed in production builds.
  */
-const MOCK_DEMO_USERS: Record<string, { password: string; role: SilverBirchRole; first_name: string; last_name: string }> = 
+const MOCK_DEMO_USERS: Record<string, { password: string; role: SilverBirchRole; first_name: string; last_name: string }> =
   process.env.NODE_ENV !== 'production'
     ? {
         'admin@silverbirch.co.ke':    { password: 'Admin@2026',    role: 'admin',      first_name: 'Admin',    last_name: 'User' },
@@ -145,16 +148,27 @@ export const useAuthStore = create<AuthState>()(
       refreshToken: null,
       isAuthenticated: false,
       isLoading: false,
+      mfaRequired: false,
+      mfaToken: null,
 
       /**
        * Login — calls POST /auth/login, stores tokens, decodes JWT into user.
-       * Falls back to mock demo credentials if the backend is unreachable.
        */
       login: async (email: string, password: string) => {
-        set({ isLoading: true });
+        set({ isLoading: true, mfaRequired: false, mfaToken: null });
         try {
-          const tokens = await authApi.login({ email, password });
-          const { access_token, refresh_token } = tokens;
+          const response: any = await authApi.login({ email, password });
+
+          if (response.mfa_required || response.mfa_enrollment_required) {
+            set({
+              mfaRequired: true,
+              mfaToken: response.mfa_token,
+              isLoading: false
+            });
+            return;
+          }
+
+          const { access_token, refresh_token } = response;
           const user = buildUserFromJWT(access_token, refresh_token);
 
           // ✅ NEW: Set cookie so middleware recognizes the session
@@ -175,7 +189,7 @@ export const useAuthStore = create<AuthState>()(
           if (mockUser && mockUser.password === password) {
             const user = buildMockUser(email, mockUser.role, mockUser.first_name, mockUser.last_name);
             const mockToken = `mock-token-${mockUser.role}`;
-            
+
             // ✅ Set cookie for mock token too
             if (typeof window !== 'undefined') {
               document.cookie = `auth_token=${mockToken}; path=/; SameSite=Strict`;
@@ -203,7 +217,7 @@ export const useAuthStore = create<AuthState>()(
           await authApi.logout();
         } finally {
           tokenStorage.clearTokens();
-          
+
           // ✅ NEW: Clear the auth_token cookie
           if (typeof window !== 'undefined') {
             document.cookie = 'auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
@@ -257,6 +271,10 @@ export const useAuthStore = create<AuthState>()(
             set({ user, accessToken: access, refreshToken: refresh, isAuthenticated: true });
           }
         }
+      },
+
+      resetMfaState: () => {
+        set({ mfaRequired: false, mfaToken: null });
       },
     }),
     {

@@ -55,14 +55,52 @@ class LoginResponse(BaseModel):
     Returns the authentication tokens and metadata.
 
     Attributes:
-        success: Always True for successful login
-        data: Contains access_token, refresh_token, token_type, expires_in
+        success: Always True for successful login attempt
+        data: Contains access_token, refresh_token, token_type, expires_in OR mfa_required, mfa_token
         message: Success message
     """
 
     success: bool
     data: dict
     message: str
+
+
+class MFASetupResponse(BaseModel):
+    """Schema for MFA setup response."""
+    success: bool
+    data: dict  # contains secret, qr_code_base64, backup_codes
+    message: str
+
+
+class MFAVerifyRequest(BaseModel):
+    """Schema for verifying MFA setup."""
+    code: str = Field(..., min_length=6, max_length=6)
+    secret: str  # The temporary secret from setup
+
+
+class MFALoginRequest(BaseModel):
+    """Schema for second-factor login."""
+    mfa_token: str
+    code: str = Field(..., min_length=6, max_length=12)  # Allow for backup codes (8 chars)
+
+
+class MFARecoveryRequest(BaseModel):
+    """Schema for account recovery using backup code."""
+    mfa_token: str
+    backup_code: str = Field(..., min_length=8, max_length=12)
+
+
+class WebAuthnRegisterVerifyRequest(BaseModel):
+    """Schema for WebAuthn registration verification."""
+    response: dict
+    challenge: str
+
+
+class WebAuthnLoginVerifyRequest(BaseModel):
+    """Schema for WebAuthn login verification."""
+    mfa_token: str
+    response: dict
+    challenge: str
 
 
 class RegisterRequest(BaseModel):

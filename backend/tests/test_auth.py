@@ -30,7 +30,7 @@ async def test_register_user(client: AsyncClient):
         "/api/v1/auth/register",
         json={
             "email": "newuser@example.com",
-            "password": "securepassword123",
+            "password": "Securepassword123",
             "first_name": "New",
             "last_name": "User",
         },
@@ -48,7 +48,7 @@ async def test_login_user(client: AsyncClient, test_user: dict):
         "/api/v1/auth/login",
         json={
             "email": test_user["email"],
-            "password": "testpassword123",
+            "password": "Testpassword123",
         },
     )
     assert response.status_code == 200

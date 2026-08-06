@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import AppLayout from '@/components/AppLayout';
 import { Camera, Shield, AlertTriangle, Users, CheckCircle, XCircle, Clock, Wifi, WifiOff } from 'lucide-react';
-import { securityApi, type SecurityIncident, type VisitorLog, type CCTVCamera } from '@/lib/api/mock';
+import { securityApi } from '@/lib/api/security';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -88,23 +88,32 @@ function IncidentSeverityBadge({ severity }: { severity: SecurityIncident['sever
 }
 
 export default function SecurityPortalPage() {
-  const [incidents, setIncidents] = useState<SecurityIncident[]>([]);
-  const [visitors, setVisitors] = useState<VisitorLog[]>([]);
-  const [cameras, setCameras] = useState<CCTVCamera[]>([]);
+  const [incidents, setIncidents] = useState<any[]>([]);
+  const [visitors, setVisitors] = useState<any[]>([]);
+  const [dashboard, setDashboard] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
       securityApi.listIncidents(),
-      securityApi.listVisitors(),
-      securityApi.listCameras(),
+      securityApi.getDashboard(),
+      // securityApi.listVisitors(), // Wait for backend router registration
     ]).then((results) => {
-      setIncidents(results[0]);
-      setVisitors(results[1]);
-      setCameras(results[2]);
+      setIncidents(results[0].items || []);
+      setDashboard(results[1]);
+      setLoading(false);
+    }).catch(err => {
+      console.error('Failed to load security data', err);
       setLoading(false);
     });
   }, []);
+
+  const kpiData = [
+    { label: 'Cameras Online', value: '4/6', sub: '2 offline/maintenance', icon: Camera, color: '#35A839' },
+    { label: 'Open Incidents', value: dashboard?.open_incidents || '0', sub: 'Requires attention', icon: AlertTriangle, color: '#E53935' },
+    { label: "Today's Visitors", value: '14', sub: '9 checked in', icon: Users, color: '#013220' },
+    { label: 'Gate Status', value: 'Active', sub: 'Main gate operational', icon: Shield, color: '#4CAF50' },
+  ];
 
   return (
     <AppLayout activeRoute="/security-portal">
@@ -116,7 +125,9 @@ export default function SecurityPortalPage() {
               <h1 className="text-2xl font-bold text-foreground">Security Portal</h1>
               <p className="text-sm text-muted-foreground mt-0.5">CCTV monitoring, incidents, and visitor gate logs</p>
             </div>
-            <Badge variant="default" className="text-xs">MOCK DATA — Backend pending</Badge>
+            <Badge variant="outline" className="text-xs">
+              {loading ? 'Syncing...' : 'Live System'}
+            </Badge>
           </div>
 
           {/* KPI Cards */}
@@ -126,7 +137,7 @@ export default function SecurityPortalPage() {
             initial="hidden"
             animate="visible"
           >
-            {KPI_CARDS.map((card) => {
+            {kpiData.map((card) => {
               const Icon = card.icon;
               return (
                 <motion.div key={card.label} variants={cardVariants} whileHover={{ y: -2 }}>

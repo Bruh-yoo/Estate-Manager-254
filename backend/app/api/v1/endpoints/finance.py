@@ -154,25 +154,6 @@ async def update_gl_account(
     return account
 
 
-@router.delete("/gl-accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_gl_account(
-    account_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> None:
-    """Delete GL account."""
-    await verify_permission(current_user, "finance:write", db)
-
-    service = FinanceService(db)
-    try:
-        success = await service.delete_gl_account(account_id)
-        if not success:
-            raise HTTPException(status_code=404, detail="GL account not found")
-        await db.commit()
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-
 # ==================== TRANSACTIONS ====================
 
 @router.post("/transactions",

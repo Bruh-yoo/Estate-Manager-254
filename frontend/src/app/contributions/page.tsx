@@ -171,7 +171,7 @@ export default function ContributionsPage() {
     queryKey: ['contributions'],
     queryFn: async () => {
       try {
-        return await contributionsApi.list(0, 500);
+        return await contributionsApi.list({ skip: 0, limit: 500 });
       } catch {
         // MOCK: backend unavailable — using seed data
         return MOCK_CONTRIBUTIONS;

@@ -27,6 +27,7 @@ import {
 import { useAuthStore } from '@/store/authStore';
 import { membersApi } from '@/lib/api/members';
 
+import { authApi } from '@/lib/api/auth';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -555,6 +556,8 @@ export default function ProfilePage() {
                     </div>
                   </form>
 
+                  <MfaSettingsSection />
+
                   {/* Account info */}
                   <div className="mt-8 pt-6 border-t border-border">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-1.5">
@@ -576,7 +579,92 @@ export default function ProfilePage() {
   );
 }
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
+function MfaSettingsSection() {
+  const { user } = useAuthStore();
+  const [setupData, setSetupData] = useState<{ secret: string; qr_code: string; backup_codes: string[] } | null>(null);
+  const [code, setCode] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [enabling, setEnabling] = useState(false);
+
+  const handleSetup = async () => {
+    setLoading(true);
+    try {
+      const response = await authApi.setupMfa();
+      setSetupData(response.data);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to initialize MFA setup');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerify = async () => {
+    if (!setupData || code.length !== 6) return;
+    setEnabling(true);
+    try {
+      await authApi.verifyMfaSetup(setupData.secret, code);
+      toast.success('MFA enabled successfully');
+      setSetupData(null);
+      // Refresh user state or just show success
+    } catch (error: any) {
+      toast.error(error.message || 'Invalid verification code');
+    } finally {
+      setEnabling(false);
+    }
+  };
+
+  return (
+    <div className="mt-8 pt-6 border-t border-border">
+      <h3 className="font-semibold text-foreground flex items-center gap-2 mb-4">
+        <Shield size={16} className="text-primary" /> Multi-Factor Authentication
+      </h3>
+
+      {setupData ? (
+        <div className="space-y-4 bg-muted/30 p-4 rounded-xl border border-border">
+          <p className="text-sm font-medium">Scan this QR code with your authenticator app:</p>
+          <div className="bg-white p-2 inline-block rounded-lg">
+            <img src={`data:image/png;base64,${setupData.qr_code}`} alt="MFA QR Code" className="w-48 h-48" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="mfa-code">Verification Code</Label>
+            <div className="flex gap-2">
+              <Input
+                id="mfa-code"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                placeholder="000000"
+                className="max-w-[120px] font-mono text-center tracking-widest"
+              />
+              <Button onClick={handleVerify} disabled={enabling || code.length !== 6}>
+                {enabling ? 'Enabling...' : 'Enable MFA'}
+              </Button>
+            </div>
+          </div>
+          <div className="mt-4">
+            <p className="text-xs font-semibold text-muted-foreground uppercase mb-2">Backup Codes</p>
+            <div className="grid grid-cols-2 gap-2">
+              {setupData.backup_codes.map((c) => (
+                <code key={c} className="text-xs bg-background p-1 rounded border border-border text-center">{c}</code>
+              ))}
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-2 italic">Save these codes in a safe place. You can use them if you lose access to your authenticator app.</p>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-medium">Two-Factor Authentication (TOTP)</p>
+            <p className="text-xs text-muted-foreground">Add an extra layer of security to your account.</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={handleSetup} disabled={loading}>
+            {loading ? 'Initializing...' : 'Setup MFA'}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface InfoFieldProps {
   icon?: React.ReactNode;
