@@ -10,11 +10,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy dependency files
-COPY requirements.txt ./
+# Copy pinned lock file — exact versions, reproducible builds
+# requirements.lock.txt is generated from requirements.txt via:
+#   pip-compile requirements.txt --output-file requirements.lock.txt --no-config
+# Regenerate after any change to requirements.txt
+COPY requirements.lock.txt ./
 
-# Install dependencies via pip (matches CI)
-RUN pip install --no-cache-dir -r requirements.txt
+# Install from pinned lock file — no floating ranges, no surprise upgrades
+RUN pip install --no-cache-dir -r requirements.lock.txt
 
 # Production stage
 FROM python:3.11-slim
