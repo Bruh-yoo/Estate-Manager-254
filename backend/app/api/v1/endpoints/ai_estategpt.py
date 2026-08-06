@@ -15,7 +15,6 @@ Routes:
   GET    /api/v1/ai/usage             - Get usage statistics
 """
 
-import os
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -23,6 +22,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_db, get_current_user
+from app.core.config import settings
 from app.core.security import verify_permission
 from app.models.user import User
 from app.schemas.ai import (
@@ -35,24 +35,9 @@ from app.schemas.ai import (
     AIFindingSummary,
     AIUsageSummary,
 )
-from app.services.ai import AIClient
 from app.services.estate_gpt import EstateGPT
 
-router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
-
-# Initialize AI client (singleton-like)
-_ai_client: Optional[AIClient] = None
-
-
-def get_ai_client() -> AIClient:
-    """Get or initialize AI client."""
-    global _ai_client
-    if _ai_client is None:
-        api_key = os.getenv("OPENAI_API_KEY")
-        if not api_key:
-            raise ValueError("OPENAI_API_KEY not configured")
-        _ai_client = AIClient(api_key=api_key, model="gpt-4")
-    return _ai_client
+router = APIRouter()
 
 
 # ==================== CHAT ENDPOINTS ====================
@@ -70,14 +55,17 @@ async def chat_with_estategpt(
     Maintains conversation context for personalization.
     """
     try:
-        ai_client = get_ai_client()
-        estate_gpt = EstateGPT(ai_client, db)
+        if not settings.OPENAI_API_KEY:
+            raise HTTPException(status_code=503, detail="OPENAI_API_KEY not configured")
+
+        estate_gpt = EstateGPT(db)
 
         response = await estate_gpt.chat(
             user_id=current_user.id,
             message=request.message,
             user=current_user,
             conversation_id=request.conversation_id,
+            use_rag=request.use_rag,
         )
 
         await db.commit()
@@ -98,8 +86,10 @@ async def stream_chat_with_estategpt(
     Stream chat response token by token (Server-Sent Events).
     """
     try:
-        ai_client = get_ai_client()
-        estate_gpt = EstateGPT(ai_client, db)
+        if not settings.OPENAI_API_KEY:
+            raise HTTPException(status_code=503, detail="OPENAI_API_KEY not configured")
+
+        estate_gpt = EstateGPT(db)
 
         async def generate():
             async for chunk in estate_gpt.stream_chat(
@@ -107,6 +97,7 @@ async def stream_chat_with_estategpt(
                 message=request.message,
                 user=current_user,
                 conversation_id=request.conversation_id,
+                use_rag=request.use_rag,
             ):
                 yield f"data: {chunk}\n\n"
 
@@ -130,8 +121,7 @@ async def list_conversations(
 ) -> dict:
     """List user conversations."""
     try:
-        ai_client = get_ai_client()
-        estate_gpt = EstateGPT(ai_client, db)
+        estate_gpt = EstateGPT(db)
 
         conversations, total = await estate_gpt.list_conversations(
             user_id=current_user.id,
@@ -208,8 +198,7 @@ async def clear_conversation_context(
 ):
     """Clear conversation context for user."""
     try:
-        ai_client = get_ai_client()
-        estate_gpt = EstateGPT(ai_client, db)
+        estate_gpt = EstateGPT(db)
 
         success = await estate_gpt.clear_context(current_user.id)
 
@@ -388,8 +377,7 @@ async def get_user_context(
 ) -> ContextResponse:
     """Get user context for AI personalization."""
     try:
-        ai_client = get_ai_client()
-        estate_gpt = EstateGPT(ai_client, db)
+        estate_gpt = EstateGPT(db)
 
         context = await estate_gpt.get_context(current_user.id, current_user)
 

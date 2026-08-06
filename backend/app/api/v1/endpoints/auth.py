@@ -165,23 +165,23 @@ async def login(
     )
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
 
-    # ✅ NEW: Set secure HttpOnly cookies
+    # Set secure HttpOnly cookies — settings values are now properly defined
     response.set_cookie(
         key="access_token",
         value=access_token,
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        secure=settings.COOKIE_SECURE if hasattr(settings, 'COOKIE_SECURE') else True,
-        httponly=settings.COOKIE_HTTPONLY if hasattr(settings, 'COOKIE_HTTPONLY') else True,
-        samesite=settings.COOKIE_SAMESITE if hasattr(settings, 'COOKIE_SAMESITE') else "strict",
+        secure=settings.COOKIE_SECURE,
+        httponly=settings.COOKIE_HTTPONLY,
+        samesite=settings.COOKIE_SAMESITE,
         path="/",
     )
     response.set_cookie(
         key="refresh_token",
         value=refresh_token,
         max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
-        secure=settings.COOKIE_SECURE if hasattr(settings, 'COOKIE_SECURE') else True,
-        httponly=settings.COOKIE_HTTPONLY if hasattr(settings, 'COOKIE_HTTPONLY') else True,
-        samesite=settings.COOKIE_SAMESITE if hasattr(settings, 'COOKIE_SAMESITE') else "strict",
+        secure=settings.COOKIE_SECURE,
+        httponly=settings.COOKIE_HTTPONLY,
+        samesite=settings.COOKIE_SAMESITE,
         path="/",
     )
 

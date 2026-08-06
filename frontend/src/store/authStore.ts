@@ -170,12 +170,9 @@ export const useAuthStore = create<AuthState>()(
 
           const { access_token, refresh_token } = response;
           const user = buildUserFromJWT(access_token, refresh_token);
-
-          // ✅ NEW: Set cookie so middleware recognizes the session
-          if (typeof window !== 'undefined') {
-            document.cookie = `auth_token=${access_token}; path=/; SameSite=Strict`;
-          }
-
+          // The backend sets HttpOnly cookies (access_token, refresh_token).
+          // The middleware reads the HttpOnly `access_token` cookie — no JS cookie write needed.
+          tokenStorage.setTokens(access_token, refresh_token);
           set({
             user,
             accessToken: access_token,

@@ -1,18 +1,17 @@
 /**
  * SilverBirch Estate Manager — KPI Bento Grid
- * Updated: shadcn/ui Card + Framer Motion animated counters and hover states
+ * Collection rate & arrears from live finance metrics
  */
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { Building2, TrendingUp, AlertCircle, Wrench, FileText, Users, ShieldCheck } from 'lucide-react';
 import { motion, useInView, useMotionValue, useSpring } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import Icon from '@/components/ui/AppIcon';
-
-
-// ─── Animated Counter Hook ────────────────────────────────────────────────────
+import { Skeleton } from '@/components/ui/skeleton';
+import { financeApi } from '@/lib/api/finance';
 
 function useAnimatedCounter(target: number, duration = 1.5) {
   const motionValue = useMotionValue(0);
@@ -28,13 +27,10 @@ function useAnimatedCounter(target: number, duration = 1.5) {
   return display;
 }
 
-// ─── Animated Stat Value ──────────────────────────────────────────────────────
-
 function AnimatedStatValue({ value, isHero }: { value: string; isHero: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true });
 
-  // Extract numeric part for animation
   const numMatch = value.match(/[\d.]+/);
   const numericPart = numMatch ? parseFloat(numMatch[0]) : null;
   const prefix = numericPart !== null ? value.slice(0, value.indexOf(numMatch![0])) : '';
@@ -53,94 +49,11 @@ function AnimatedStatValue({ value, isHero }: { value: string; isHero: boolean }
   );
 }
 
-// ─── KPI Data ─────────────────────────────────────────────────────────────────
-
-const KPI_CARDS = [
-  {
-    id: 'kpi-occupancy',
-    label: 'Occupancy Rate',
-    value: '83.3%',
-    sub: '10 of 12 plots occupied',
-    trend: '+2.1% vs last month',
-    trendUp: true,
-    icon: Building2,
-    variant: 'hero',
-    href: '/property-tenant-management',
-    color: 'primary',
-  },
-  {
-    id: 'kpi-collection',
-    label: 'Collection Rate',
-    value: '72.6%',
-    sub: 'KES 289K of KES 398K billed',
-    trend: '-19.9% vs last week',
-    trendUp: false,
-    icon: TrendingUp,
-    variant: 'normal',
-    href: '/financial-management',
-    color: 'warning',
-  },
-  {
-    id: 'kpi-arrears',
-    label: 'Total Arrears',
-    value: 'KES 323K',
-    sub: '4 plots overdue',
-    trend: '+KES 42K this week',
-    trendUp: false,
-    icon: AlertCircle,
-    variant: 'normal',
-    href: '/financial-management',
-    color: 'danger',
-  },
-  {
-    id: 'kpi-workorders',
-    label: 'Open Work Orders',
-    value: '5',
-    sub: '1 critical, 2 high priority',
-    trend: '+2 since yesterday',
-    trendUp: false,
-    icon: Wrench,
-    variant: 'normal',
-    href: '/maintenance-work-orders',
-    color: 'warning',
-  },
-  {
-    id: 'kpi-leases',
-    label: 'Expiring Leases',
-    value: '2',
-    sub: 'Within 30 days',
-    trend: 'A102 & C102 expiring',
-    trendUp: false,
-    icon: FileText,
-    variant: 'normal',
-    href: '/property-tenant-management',
-    color: 'info',
-  },
-  {
-    id: 'kpi-visitors',
-    label: "Today\'s Visitors",
-    value: '14',
-    sub: '9 checked in, 5 pending',
-    trend: '+3 vs yesterday avg',
-    trendUp: true,
-    icon: ShieldCheck,
-    variant: 'normal',
-    href: '/security-portal',
-    color: 'success',
-  },
-  {
-    id: 'kpi-residents',
-    label: 'Active Members',
-    value: '10',
-    sub: '8 owners, 2 tenants',
-    trend: 'Stable',
-    trendUp: true,
-    icon: Users,
-    variant: 'normal',
-    href: '/property-tenant-management',
-    color: 'primary',
-  },
-];
+const fmtKesShort = (n: number) => {
+  if (n >= 1_000_000) return `KES ${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `KES ${Math.round(n / 1_000)}K`;
+  return `KES ${Math.round(n).toLocaleString()}`;
+};
 
 const COLOR_CLASSES: Record<string, { bg: string; iconColor: string }> = {
   primary: { bg: '#01322015', iconColor: '#013220' },
@@ -150,13 +63,9 @@ const COLOR_CLASSES: Record<string, { bg: string; iconColor: string }> = {
   info: { bg: '#1565C020', iconColor: '#1565C0' },
 };
 
-// ─── Container animation variants ────────────────────────────────────────────
-
 const containerVariants = {
   hidden: {},
-  visible: {
-    transition: { staggerChildren: 0.07 },
-  },
+  visible: { transition: { staggerChildren: 0.07 } },
 };
 
 const cardVariants = {
@@ -164,9 +73,112 @@ const cardVariants = {
   visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.35, ease: 'easeOut' as const } },
 };
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
 export default function KPIBentoGrid() {
+  const { data: metrics, isLoading } = useQuery({
+    queryKey: ['finance-metrics'],
+    queryFn: () => financeApi.getLevyMetrics(),
+    staleTime: 60_000,
+  });
+
+  const KPI_CARDS = [
+    {
+      id: 'kpi-occupancy',
+      label: 'Occupancy Rate',
+      value: '83.3%',
+      sub: '10 of 12 plots occupied',
+      trend: '+2.1% vs last month',
+      trendUp: true,
+      icon: Building2,
+      variant: 'hero',
+      href: '/property-tenant-management',
+      color: 'primary',
+    },
+    {
+      id: 'kpi-collection',
+      label: 'Collection Rate',
+      value: metrics ? `${metrics.collectionRate.toFixed(1)}%` : '—',
+      sub: metrics
+        ? `${fmtKesShort(metrics.totalCollected)} of ${fmtKesShort(metrics.totalBilled)} billed`
+        : 'Loading…',
+      trend: metrics?.summary ? 'From live levy + GL data' : 'From levy records',
+      trendUp: metrics ? metrics.collectionRate >= 70 : true,
+      icon: TrendingUp,
+      variant: 'normal',
+      href: '/financial-management',
+      color: 'warning',
+    },
+    {
+      id: 'kpi-arrears',
+      label: 'Total Arrears',
+      value: metrics ? fmtKesShort(metrics.totalArrears) : '—',
+      sub: metrics ? `${metrics.overduePlotCount} plots overdue` : 'Loading…',
+      trend: metrics && metrics.totalArrears > 0 ? 'Review aging report' : 'No overdue plots',
+      trendUp: metrics ? metrics.totalArrears === 0 : false,
+      icon: AlertCircle,
+      variant: 'normal',
+      href: '/financial-management',
+      color: 'danger',
+    },
+    {
+      id: 'kpi-workorders',
+      label: 'Open Work Orders',
+      value: '5',
+      sub: '1 critical, 2 high priority',
+      trend: '+2 since yesterday',
+      trendUp: false,
+      icon: Wrench,
+      variant: 'normal',
+      href: '/maintenance-work-orders',
+      color: 'warning',
+    },
+    {
+      id: 'kpi-leases',
+      label: 'Expiring Leases',
+      value: '2',
+      sub: 'Within 30 days',
+      trend: 'A102 & C102 expiring',
+      trendUp: false,
+      icon: FileText,
+      variant: 'normal',
+      href: '/property-tenant-management',
+      color: 'info',
+    },
+    {
+      id: 'kpi-visitors',
+      label: "Today's Visitors",
+      value: '14',
+      sub: '9 checked in, 5 pending',
+      trend: '+3 vs yesterday avg',
+      trendUp: true,
+      icon: ShieldCheck,
+      variant: 'normal',
+      href: '/security-portal',
+      color: 'success',
+    },
+    {
+      id: 'kpi-residents',
+      label: 'Active Members',
+      value: '10',
+      sub: '8 owners, 2 tenants',
+      trend: 'Stable',
+      trendUp: true,
+      icon: Users,
+      variant: 'normal',
+      href: '/property-tenant-management',
+      color: 'primary',
+    },
+  ];
+
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-36 w-full rounded-xl" />
+        ))}
+      </div>
+    );
+  }
+
   return (
     <motion.div
       className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"
@@ -199,10 +211,7 @@ export default function KPIBentoGrid() {
                   >
                     <Icon size={18} style={{ color: colors.iconColor }} />
                   </div>
-                  <Badge
-                    variant={card.trendUp ? 'success' : 'destructive'}
-                    className="text-xs"
-                  >
+                  <Badge variant={card.trendUp ? 'success' : 'destructive'} className="text-xs">
                     {card.trendUp ? '↑' : '↓'} {card.trend}
                   </Badge>
                 </div>

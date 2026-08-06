@@ -1,31 +1,39 @@
 # Estate Manager Frontend
 
-A modern Next.js 15 application built with TypeScript and Tailwind CSS for the Estate Manager platform.
+A modern Next.js application built with TypeScript and Tailwind CSS for the Estate Manager platform.
+
+## Verified Runtime
+
+The frontend dev server was started locally and verified as ready on:
+
+- `http://localhost:4028`
+
+Fresh runtime evidence from the local session showed:
+
+- `next dev -p 4028`
+- `✓ Ready in 2.0s`
 
 ## 🚀 Features
 
-- **Next.js 15** - Latest version with improved performance and features
-- **React 19** - Latest React version with enhanced capabilities
-- **Tailwind CSS** - Utility-first CSS framework for rapid UI development
-- **shadcn/ui** - Reusable UI components
-- **React Query + Zustand** - State management
-- **Framer Motion** - Animations
+- **Next.js 16** - current server runtime verified locally
+- **React 19** - latest React runtime for the current UI layer
+- **Tailwind CSS** - utility-first CSS framework for rapid UI development
+- **shadcn/ui** - reusable UI components
+- **React Query + Zustand** - state management
+- **Framer Motion** - animations
 
 ## 🛠️ Installation
 
 1. Install dependencies:
   ```bash
   npm install
-  # or
-  yarn install
   ```
 
 2. Start the development server:
   ```bash
   npm run dev
-  # or
-  yarn dev
   ```
+
 3. Open [http://localhost:4028](http://localhost:4028) with your browser to see the result.
 
 ## 📁 Project Structure

@@ -1,8 +1,11 @@
 # QuickBooks Integration Module
 
-**Status**: 🟡 Phase 2 In Progress (Week 3+)  
-**Phase**: 17 - QuickBooks Import  
-**Priority**: High (financial integration)
+## Release Notes (2026-08-04)
+
+### Verified Repository Baseline
+- The QuickBooks workspace is retained as a documented integration module with OAuth, GL mapping, and API contract artifacts
+- The active repo runtime baseline remains the Next.js frontend and the PostgreSQL-backed FastAPI backend auth path
+- Current module guidance is anchored to the implementation artifacts already present in the monorepo rather than a phase-era status banner
 
 ## Overview
 

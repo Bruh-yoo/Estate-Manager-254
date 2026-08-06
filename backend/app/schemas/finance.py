@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Optional, List
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # GL Account Schemas
@@ -43,8 +43,7 @@ class GLAccountResponse(GLAccountBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Transaction Schemas
@@ -79,8 +78,7 @@ class TransactionResponse(TransactionBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Reconciliation Schemas
@@ -107,8 +105,7 @@ class ReconciliationResponse(ReconciliationBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Trial Balance Schemas
@@ -122,8 +119,7 @@ class TrialBalanceResponse(BaseModel):
     is_balanced: bool
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TrialBalanceDetailResponse(BaseModel):
@@ -159,8 +155,7 @@ class CashFlowForecastResponse(CashFlowForecastBase):
     projected_closing_balance: Decimal
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CashFlowForecastDetailResponse(BaseModel):
@@ -230,8 +225,7 @@ class ContributionPlanResponse(ContributionPlanBase):
     is_active: bool = True
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # =========================================================================
@@ -239,12 +233,17 @@ class ContributionPlanResponse(ContributionPlanBase):
 # =========================================================================
 
 class ContributionBase(BaseModel):
-    """Base contribution schema."""
+    """Base contribution schema with common fields."""
     member_id: UUID
-    contribution_plan_id: int
-    amount: Decimal = Field(..., gt=0)
-    payment_method: str = Field(..., description="mpesa, bank, cash")
-    reference: Optional[str] = None
+    plot_id: int
+    plan_id: Optional[int] = None
+    due_date: date
+    amount_due: Decimal = Field(..., gt=0)
+    amount_paid: Decimal = Field(default=Decimal("0"), ge=0)
+    penalty_applied: Decimal = Field(default=Decimal("0"), ge=0)
+    carry_forward: Decimal = Field(default=Decimal("0"), ge=0)
+    status: Optional[str] = "pending"
+    reference_number: Optional[str] = None
 
 
 class ContributionCreate(ContributionBase):
@@ -253,18 +252,32 @@ class ContributionCreate(ContributionBase):
 
 class ContributionUpdate(BaseModel):
     """Contribution update schema."""
+    due_date: Optional[date] = None
+    amount_due: Optional[Decimal] = None
+    amount_paid: Optional[Decimal] = None
+    penalty_applied: Optional[Decimal] = None
+    carry_forward: Optional[Decimal] = None
     status: Optional[str] = None
+    reference_number: Optional[str] = None
 
 
-class ContributionResponse(ContributionBase):
+class ContributionResponse(BaseModel):
     """Contribution response schema."""
     id: int
-    status: str = "pending"
+    plan_id: Optional[int] = None
+    plot_id: int
+    member_id: UUID
+    due_date: date
+    amount_due: Decimal
+    amount_paid: Decimal
+    penalty_applied: Decimal
+    carry_forward: Decimal
+    status: str
+    reference_number: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # =========================================================================
@@ -272,11 +285,14 @@ class ContributionResponse(ContributionBase):
 # =========================================================================
 
 class PaymentBase(BaseModel):
-    """Base payment schema."""
+    """Base payment schema with common fields."""
     member_id: UUID
+    contribution_id: Optional[int] = None
     amount: Decimal = Field(..., gt=0)
-    payment_method: str = Field(..., description="mpesa, bank, cash")
+    payment_date: date
+    payment_method: str = Field(..., description="mpesa, bank, cash, quickbooks")
     reference: Optional[str] = None
+    status: Optional[str] = "completed"
 
 
 class PaymentCreate(PaymentBase):
@@ -285,18 +301,27 @@ class PaymentCreate(PaymentBase):
 
 class PaymentUpdate(BaseModel):
     """Payment update schema."""
+    amount: Optional[Decimal] = None
+    payment_date: Optional[date] = None
+    payment_method: Optional[str] = None
+    reference: Optional[str] = None
     status: Optional[str] = None
 
 
-class PaymentResponse(PaymentBase):
+class PaymentResponse(BaseModel):
     """Payment response schema."""
     id: int
-    status: str = "pending"
+    member_id: UUID
+    contribution_id: Optional[int] = None
+    amount: Decimal
+    payment_date: date
+    payment_method: str
+    reference: Optional[str] = None
+    status: str
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # =========================================================================

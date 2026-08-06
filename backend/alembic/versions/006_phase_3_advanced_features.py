@@ -21,18 +21,18 @@ def upgrade():
     op.create_table(
         'ai_collection_strategies',
         sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('member_id', sa.Integer(), nullable=False),
+        sa.Column('member_id', sa.UUID(), nullable=False),
         sa.Column('strategy_type', sa.String(50), nullable=True),
         sa.Column('effectiveness_score', sa.Float(), nullable=True),
         sa.Column('parameters', postgresql.JSON(), nullable=True),
         sa.Column('status', sa.String(20), nullable=True, server_default='active'),
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
-        sa.Column('updated_at', sa.DateTime(), server_default=sa.func.now(), onupdate=sa.func.now()),
+        sa.Column('updated_at', sa.DateTime(), server_default=sa.func.now()),
         sa.ForeignKeyConstraint(['member_id'], ['members.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_ai_collection_member', 'member_id'),
-        sa.Index('idx_ai_collection_status', 'status'),
     )
+    op.create_index('idx_ai_collection_member', 'ai_collection_strategies', ['member_id'])
+    op.create_index('idx_ai_collection_status', 'ai_collection_strategies', ['status'])
     
     op.create_table(
         'ai_collection_events',
@@ -45,9 +45,9 @@ def upgrade():
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
         sa.ForeignKeyConstraint(['strategy_id'], ['ai_collection_strategies.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_ai_collection_event_strategy', 'strategy_id'),
-        sa.Index('idx_ai_collection_event_type', 'event_type'),
     )
+    op.create_index('idx_ai_collection_event_strategy', 'ai_collection_events', ['strategy_id'])
+    op.create_index('idx_ai_collection_event_type', 'ai_collection_events', ['event_type'])
     
     # ==================== AI COMPLIANCE TABLES ====================
     op.create_table(
@@ -61,9 +61,9 @@ def upgrade():
         sa.Column('resolved_at', sa.DateTime(), nullable=True),
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_ai_compliance_violation_type', 'violation_type'),
-        sa.Index('idx_ai_compliance_severity', 'severity'),
     )
+    op.create_index('idx_ai_compliance_violation_type', 'ai_compliance_violations', ['violation_type'])
+    op.create_index('idx_ai_compliance_severity', 'ai_compliance_violations', ['severity'])
     
     op.create_table(
         'ai_compliance_audit_logs',
@@ -73,9 +73,9 @@ def upgrade():
         sa.Column('status', sa.String(50), nullable=True),
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_ai_compliance_audit_type', 'audit_type'),
-        sa.Index('idx_ai_compliance_audit_created', 'created_at'),
     )
+    op.create_index('idx_ai_compliance_audit_type', 'ai_compliance_audit_logs', ['audit_type'])
+    op.create_index('idx_ai_compliance_audit_created', 'ai_compliance_audit_logs', ['created_at'])
     
     # ==================== AI RISK ASSESSMENT TABLES ====================
     op.create_table(
@@ -87,15 +87,15 @@ def upgrade():
         sa.Column('probability', sa.Float(), nullable=True),
         sa.Column('impact', sa.Float(), nullable=True),
         sa.Column('mitigation_strategy', postgresql.JSON(), nullable=True),
-        sa.Column('owner_id', sa.Integer(), nullable=True),
+        sa.Column('owner_id', sa.UUID(), nullable=True),
         sa.Column('status', sa.String(20), nullable=True, server_default='active'),
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
         sa.ForeignKeyConstraint(['owner_id'], ['users.id'], ondelete='SET NULL'),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_ai_risk_category', 'risk_category'),
-        sa.Index('idx_ai_risk_status', 'status'),
-        sa.Index('idx_ai_risk_owner', 'owner_id'),
     )
+    op.create_index('idx_ai_risk_category', 'ai_risk_assessments', ['risk_category'])
+    op.create_index('idx_ai_risk_status', 'ai_risk_assessments', ['status'])
+    op.create_index('idx_ai_risk_owner', 'ai_risk_assessments', ['owner_id'])
     
     op.create_table(
         'ai_risk_metrics',
@@ -107,8 +107,8 @@ def upgrade():
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
         sa.ForeignKeyConstraint(['risk_id'], ['ai_risk_assessments.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_ai_risk_metrics_risk', 'risk_id'),
     )
+    op.create_index('idx_ai_risk_metrics_risk', 'ai_risk_metrics', ['risk_id'])
     
     # ==================== AI FORECASTING TABLES ====================
     op.create_table(
@@ -124,62 +124,62 @@ def upgrade():
         sa.Column('variance', postgresql.JSON(), nullable=True),
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_ai_forecast_type', 'forecast_type'),
-        sa.Index('idx_ai_forecast_period', 'forecast_period'),
     )
+    op.create_index('idx_ai_forecast_type', 'ai_forecasts', ['forecast_type'])
+    op.create_index('idx_ai_forecast_period', 'ai_forecasts', ['forecast_period'])
     
     # ==================== MOBILE APP TABLES ====================
     op.create_table(
         'mobile_devices',
         sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('user_id', sa.Integer(), nullable=False),
+        sa.Column('user_id', sa.UUID(), nullable=False),
         sa.Column('device_id', sa.String(255), nullable=False, unique=True),
         sa.Column('device_type', sa.String(20), nullable=True),
         sa.Column('os_version', sa.String(50), nullable=True),
         sa.Column('fcm_token', sa.String(255), nullable=True),
-        sa.Column('is_active', sa.Boolean(), nullable=True, server_default=True),
+        sa.Column('is_active', sa.Boolean(), nullable=True, server_default=sa.text('true')),
         sa.Column('last_sync', sa.DateTime(), nullable=True),
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_mobile_device_user', 'user_id'),
-        sa.Index('idx_mobile_device_id', 'device_id'),
     )
+    op.create_index('idx_mobile_device_user', 'mobile_devices', ['user_id'])
+    op.create_index('idx_mobile_device_id', 'mobile_devices', ['device_id'])
     
     op.create_table(
         'offline_sync_queue',
         sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('user_id', sa.Integer(), nullable=False),
+        sa.Column('user_id', sa.UUID(), nullable=False),
         sa.Column('device_id', sa.String(255), nullable=True),
         sa.Column('operation_type', sa.String(20), nullable=True),
         sa.Column('endpoint', sa.String(255), nullable=True),
         sa.Column('payload', postgresql.JSON(), nullable=True),
         sa.Column('status', sa.String(20), nullable=True, server_default='pending'),
-        sa.Column('retry_count', sa.Integer(), nullable=True, server_default=0),
+        sa.Column('retry_count', sa.Integer(), nullable=True, server_default=sa.text('0')),
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_sync_queue_user', 'user_id'),
-        sa.Index('idx_sync_queue_status', 'status'),
-        sa.Index('idx_sync_queue_device', 'device_id'),
     )
+    op.create_index('idx_sync_queue_user', 'offline_sync_queue', ['user_id'])
+    op.create_index('idx_sync_queue_status', 'offline_sync_queue', ['status'])
+    op.create_index('idx_sync_queue_device', 'offline_sync_queue', ['device_id'])
     
     # ==================== DASHBOARD TABLES ====================
     op.create_table(
         'dashboards',
         sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('user_id', sa.Integer(), nullable=False),
+        sa.Column('user_id', sa.UUID(), nullable=False),
         sa.Column('name', sa.String(255), nullable=True),
         sa.Column('layout', postgresql.JSON(), nullable=True),
         sa.Column('widgets', postgresql.JSON(), nullable=True),
-        sa.Column('is_default', sa.Boolean(), nullable=True, server_default=False),
+        sa.Column('is_default', sa.Boolean(), nullable=True, server_default=sa.text('false')),
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
-        sa.Column('updated_at', sa.DateTime(), server_default=sa.func.now(), onupdate=sa.func.now()),
+        sa.Column('updated_at', sa.DateTime(), server_default=sa.func.now()),
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_dashboard_user', 'user_id'),
-        sa.Index('idx_dashboard_default', 'is_default'),
     )
+    op.create_index('idx_dashboard_user', 'dashboards', ['user_id'])
+    op.create_index('idx_dashboard_default', 'dashboards', ['is_default'])
     
     op.create_table(
         'dashboard_widgets',
@@ -191,9 +191,9 @@ def upgrade():
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
         sa.ForeignKeyConstraint(['dashboard_id'], ['dashboards.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_dashboard_widget_dashboard', 'dashboard_id'),
-        sa.Index('idx_dashboard_widget_type', 'widget_type'),
     )
+    op.create_index('idx_dashboard_widget_dashboard', 'dashboard_widgets', ['dashboard_id'])
+    op.create_index('idx_dashboard_widget_type', 'dashboard_widgets', ['widget_type'])
     
     # ==================== BATCH OPERATIONS TABLES ====================
     op.create_table(
@@ -202,32 +202,32 @@ def upgrade():
         sa.Column('job_type', sa.String(50), nullable=True),
         sa.Column('status', sa.String(20), nullable=True, server_default='queued'),
         sa.Column('total_items', sa.Integer(), nullable=True),
-        sa.Column('processed_items', sa.Integer(), nullable=True, server_default=0),
-        sa.Column('failed_items', sa.Integer(), nullable=True, server_default=0),
+        sa.Column('processed_items', sa.Integer(), nullable=True, server_default=sa.text('0')),
+        sa.Column('failed_items', sa.Integer(), nullable=True, server_default=sa.text('0')),
         sa.Column('error_log', sa.Text(), nullable=True),
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
         sa.Column('completed_at', sa.DateTime(), nullable=True),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_batch_job_type', 'job_type'),
-        sa.Index('idx_batch_job_status', 'status'),
-        sa.Index('idx_batch_job_created', 'created_at'),
     )
+    op.create_index('idx_batch_job_type', 'batch_jobs', ['job_type'])
+    op.create_index('idx_batch_job_status', 'batch_jobs', ['status'])
+    op.create_index('idx_batch_job_created', 'batch_jobs', ['created_at'])
     
     # ==================== NOTIFICATIONS TABLE ====================
     op.create_table(
         'notifications',
         sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('user_id', sa.Integer(), nullable=False),
+        sa.Column('user_id', sa.UUID(), nullable=False),
         sa.Column('type', sa.String(50), nullable=True),
         sa.Column('title', sa.String(255), nullable=True),
         sa.Column('message', sa.Text(), nullable=True),
-        sa.Column('is_read', sa.Boolean(), nullable=True, server_default=False),
+        sa.Column('is_read', sa.Boolean(), nullable=True, server_default=sa.text('false')),
         sa.Column('created_at', sa.DateTime(), server_default=sa.func.now()),
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_notification_user', 'user_id'),
-        sa.Index('idx_notification_read', 'is_read'),
     )
+    op.create_index('idx_notification_user', 'notifications', ['user_id'])
+    op.create_index('idx_notification_read', 'notifications', ['is_read'])
     
     # ==================== MONITORING TABLES ====================
     op.create_table(
@@ -237,15 +237,15 @@ def upgrade():
         sa.Column('metric_value', sa.Numeric(10, 2), nullable=True),
         sa.Column('timestamp', sa.DateTime(), server_default=sa.func.now()),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_system_metrics_name', 'metric_name'),
-        sa.Index('idx_system_metrics_timestamp', 'timestamp'),
     )
+    op.create_index('idx_system_metrics_name', 'system_metrics', ['metric_name'])
+    op.create_index('idx_system_metrics_timestamp', 'system_metrics', ['timestamp'])
     
     op.create_table(
         'audit_events',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('event_type', sa.String(50), nullable=True),
-        sa.Column('actor_id', sa.Integer(), nullable=True),
+        sa.Column('actor_id', sa.UUID(), nullable=True),
         sa.Column('resource_type', sa.String(50), nullable=True),
         sa.Column('resource_id', sa.Integer(), nullable=True),
         sa.Column('action', sa.String(50), nullable=True),
@@ -253,11 +253,12 @@ def upgrade():
         sa.Column('timestamp', sa.DateTime(), server_default=sa.func.now()),
         sa.ForeignKeyConstraint(['actor_id'], ['users.id'], ondelete='SET NULL'),
         sa.PrimaryKeyConstraint('id'),
-        sa.Index('idx_audit_event_type', 'event_type'),
-        sa.Index('idx_audit_event_actor', 'actor_id'),
-        sa.Index('idx_audit_event_resource', ['resource_type', 'resource_id']),
-        sa.Index('idx_audit_event_timestamp', 'timestamp'),
     )
+    op.create_index('idx_audit_event_type', 'audit_events', ['event_type'])
+    op.create_index('idx_audit_event_actor', 'audit_events', ['actor_id'])
+    op.create_index('idx_audit_event_timestamp', 'audit_events', ['timestamp'])
+    op.create_index('idx_audit_event_resource_type', 'audit_events', ['resource_type'])
+    op.create_index('idx_audit_event_resource_id', 'audit_events', ['resource_id'])
 
 
 def downgrade():

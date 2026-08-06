@@ -8,6 +8,7 @@ strategies for outstanding member contributions and service charges.
 from datetime import datetime, timedelta
 from typing import Any
 
+from app.ai.utils import parse_agent_json
 from app.core.ai_config import openai_client
 from app.core.circuit_breaker import with_circuit_breaker
 
@@ -63,23 +64,26 @@ class CollectionsAgent:
 
         response = await openai_client.chat_completion(messages)
 
-        return {
-            "total_overdue": len(overdue_payments),
-            "total_amount": sum(p.get("amount", 0) for p in overdue_payments),
-            "categories": {
-                "30_days": [],
-                "60_days": [],
-                "90_days": [],
-                "120_plus_days": [],
+        return await parse_agent_json(
+            response,
+            {
+                "total_overdue": len(overdue_payments),
+                "total_amount": sum(p.get("amount", 0) for p in overdue_payments),
+                "categories": {
+                    "30_days": [],
+                    "60_days": [],
+                    "90_days": [],
+                    "120_plus_days": [],
+                },
+                "risk_summary": {
+                    "low": 0,
+                    "medium": 0,
+                    "high": 0,
+                    "critical": 0,
+                },
+                "analyzed_at": datetime.utcnow().isoformat(),
             },
-            "risk_summary": {
-                "low": 0,
-                "medium": 0,
-                "high": 0,
-                "critical": 0,
-            },
-            "analyzed_at": datetime.utcnow().isoformat(),
-        }
+        )
 
     @with_circuit_breaker("collections")
     async def generate_reminder_message(
@@ -155,7 +159,11 @@ class CollectionsAgent:
             },
         ]
 
-        return await openai_client.chat_completion(messages)
+        response = await openai_client.chat_completion(messages)
+        parsed = await parse_agent_json(response, {"strategy": response})
+        if isinstance(parsed.get("strategy"), str):
+            parsed["strategy_text"] = parsed.pop("strategy")
+        return parsed
 
     @with_circuit_breaker("collections")
     async def predict_collection_success(
@@ -188,7 +196,16 @@ class CollectionsAgent:
             },
         ]
 
-        return await openai_client.chat_completion(messages)
+        response = await openai_client.chat_completion(messages)
+        return await parse_agent_json(
+            response,
+            {
+                "probability": 0,
+                "risk_factors": [],
+                "recommended_approach": response,
+                "assessed_at": datetime.utcnow().isoformat(),
+            },
+        )
 
 
 # Global agent instance

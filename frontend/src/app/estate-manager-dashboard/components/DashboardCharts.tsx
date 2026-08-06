@@ -1,23 +1,20 @@
 /**
  * SilverBirch Estate Manager — Dashboard Charts
- * Updated: Framer Motion chart expansion animations + shadcn/ui Card
+ * Live data from finance API
  */
 'use client';
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
+import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { financeApi } from '@/lib/api/finance';
 
-
-
-
-
-// Dynamic imports for chart components (client-only)
 const LevyCollectionChart = dynamic(
-  () => import('./LevyCollectionChart').then(mod => ({ default: mod.default })),
+  () => import('./LevyCollectionChart').then((mod) => ({ default: mod.default })),
   {
     ssr: false,
     loading: () => (
@@ -30,7 +27,7 @@ const LevyCollectionChart = dynamic(
 );
 
 const RevenueExpensesChart = dynamic(
-  () => import('./RevenueExpensesChart').then(mod => ({ default: mod.default })),
+  () => import('./RevenueExpensesChart').then((mod) => ({ default: mod.default })),
   {
     ssr: false,
     loading: () => (
@@ -41,8 +38,6 @@ const RevenueExpensesChart = dynamic(
     ),
   }
 );
-
-// ─── Expandable Chart Card ────────────────────────────────────────────────────
 
 interface ExpandableChartProps {
   title: string;
@@ -91,19 +86,29 @@ function ExpandableChartCard({ title, children, defaultExpanded = false }: Expan
   );
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
 export default function DashboardCharts() {
+  const { data: metrics, isLoading } = useQuery({
+    queryKey: ['finance-metrics'],
+    queryFn: () => financeApi.getLevyMetrics(),
+    staleTime: 60_000,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Skeleton className="h-[280px] w-full" />
+        <Skeleton className="h-[280px] w-full" />
+      </div>
+    );
+  }
+
   return (
-    <motion.div
-      layout
-      className="grid grid-cols-1 lg:grid-cols-2 gap-6"
-    >
+    <motion.div layout className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <ExpandableChartCard title="Levy Collection Trend">
-        <LevyCollectionChart />
+        <LevyCollectionChart data={metrics?.levyTrend ?? []} />
       </ExpandableChartCard>
       <ExpandableChartCard title="Revenue vs Expenses">
-        <RevenueExpensesChart />
+        <RevenueExpensesChart data={metrics?.monthlyRevenueExpenses ?? []} />
       </ExpandableChartCard>
     </motion.div>
   );

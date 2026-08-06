@@ -13,16 +13,32 @@ Features:
 
 import asyncio
 import logging
-from typing import AsyncGenerator, Optional, List, Dict
+from typing import AsyncGenerator, Optional, List, Dict, Any
 
 import openai
-from langchain.chat_models import ChatOpenAI
-from langchain.callbacks.streaming_stdout import StreamingStdOutCallbackHandler
-from langchain.schema import HumanMessage, AIMessage, BaseMessage
-from langchain.embeddings import OpenAIEmbeddings
-from langchain.vectorstores import Chroma
-from langchain.document_loaders import TextLoader
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+
+try:
+    from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+except ImportError:  # pragma: no cover - legacy fallback
+    from langchain_community.chat_models import ChatOpenAI
+    from langchain_community.embeddings import OpenAIEmbeddings
+
+try:
+    from langchain_core.messages import HumanMessage, AIMessage, BaseMessage
+except ImportError:  # pragma: no cover - legacy fallback
+    from langchain.schema import HumanMessage, AIMessage, BaseMessage
+
+try:
+    from langchain_community.vectorstores import Chroma
+    from langchain_community.document_loaders import TextLoader
+except ImportError:  # pragma: no cover - legacy fallback
+    from langchain.vectorstores import Chroma
+    from langchain.document_loaders import TextLoader
+
+try:
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
+except ImportError:  # pragma: no cover - legacy fallback
+    from langchain.text_splitter import RecursiveCharacterTextSplitter
 
 logger = logging.getLogger(__name__)
 
@@ -48,13 +64,13 @@ class LLMClient:
 
         # Initialize LangChain models
         self.chat_model = ChatOpenAI(
-            openai_api_key=api_key,
-            model_name=model,
+            api_key=api_key,
+            model=model,
             temperature=temperature,
             max_tokens=max_tokens,
         )
 
-        self.embeddings = OpenAIEmbeddings(openai_api_key=api_key)
+        self.embeddings = OpenAIEmbeddings(api_key=api_key)
 
         # Conversation history for context
         self.conversation_history: Dict[str, List[BaseMessage]] = {}
@@ -71,19 +87,10 @@ class LLMClient:
             LLM response text
         """
         try:
-            # Get conversation history if exists
             history = self.conversation_history.get(user_id or "default", [])
-
-            # Add human message
             history.append(HumanMessage(content=prompt))
 
-            # Query LLM
-            response = await asyncio.to_thread(
-                self.chat_model,
-                history
-            )
-
-            # Extract and store response
+            response = await asyncio.to_thread(self.chat_model.invoke, history)
             response_text = response.content
             history.append(AIMessage(content=response_text))
 
@@ -94,7 +101,7 @@ class LLMClient:
             logger.info(f"LLM query completed for user {user_id}")
             return response_text
 
-        except openai.error.RateLimitError:
+        except openai.RateLimitError:
             logger.warning("OpenAI rate limit hit, retrying...")
             await asyncio.sleep(2)
             return await self.query(prompt, user_id)
@@ -116,41 +123,24 @@ class LLMClient:
             Response tokens as they arrive
         """
         try:
-            # Get conversation history
             history = self.conversation_history.get(user_id or "default", [])
             history.append(HumanMessage(content=prompt))
 
-            # Use streaming callback
-            def stream_to_queue(q):
-                def on_token(token: str):
-                    q.put(token)
-
-                handler = StreamingStdOutCallbackHandler()
-                return handler
-
-            # Stream response
-            full_response = ""
-
-            # Create streaming model
             streaming_model = ChatOpenAI(
-                openai_api_key=self.api_key,
-                model_name=self.model,
+                api_key=self.api_key,
+                model=self.model,
                 temperature=self.temperature,
                 max_tokens=self.max_tokens,
                 streaming=True,
             )
 
-            response = await asyncio.to_thread(
-                streaming_model,
-                history
-            )
+            full_response = ""
+            async for chunk in streaming_model.astream(history):
+                token = chunk.content if hasattr(chunk, "content") else str(chunk)
+                if token:
+                    full_response += token
+                    yield token
 
-            # Yield response content
-            for chunk in response.content:
-                full_response += chunk
-                yield chunk
-
-            # Store full response
             history.append(AIMessage(content=full_response))
             if user_id:
                 self.conversation_history[user_id] = history
@@ -390,7 +380,7 @@ class AIClient:
     ):
         """Initialize AI client."""
         self.llm = LLMClient(api_key, model, temperature)
-        self.embeddings = OpenAIEmbeddings(openai_api_key=api_key)
+        self.embeddings = OpenAIEmbeddings(api_key=api_key)
         self.rag = RAGSystem(self.embeddings, persist_directory)
         self.templates = PromptTemplateEngine()
 

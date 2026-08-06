@@ -8,6 +8,7 @@ member growth, and other key estate metrics using historical data.
 from datetime import datetime
 from typing import Any, Optional
 
+from app.ai.utils import parse_agent_json
 from app.core.ai_config import openai_client
 from app.core.circuit_breaker import with_circuit_breaker
 
@@ -75,35 +76,39 @@ class ForecastAgent:
             },
         ]
 
-        # Calculate average monthly income for baseline
+        response = await openai_client.chat_completion(messages)
+
+        # Calculate average monthly income for baseline fallback
         avg_income = sum(
             d.get("income", 0) for d in historical_data
         ) / len(historical_data)
 
-        # Generate simple forecast
         forecast = []
         for i in range(months_ahead):
             forecast.append({
                 "month": f"Month {i + 1}",
-                "projected_income": round(avg_income * 0.95),  # Conservative estimate
+                "projected_income": round(avg_income * 0.95),
                 "projected_expenses": round(avg_income * 0.75),
                 "net_cash_flow": round(avg_income * 0.20),
-                "confidence": 75 - (i * 5),  # Confidence decreases over time
+                "confidence": 75 - (i * 5),
             })
 
-        return {
-            "forecast": forecast,
-            "total_projected_income": round(avg_income * 0.95 * months_ahead),
-            "total_projected_expenses": round(avg_income * 0.75 * months_ahead),
-            "total_projected_net": round(avg_income * 0.20 * months_ahead),
-            "confidence_score": 80,
-            "assumptions": [
-                "Conservative 5% reduction from average income",
-                "Expense patterns remain consistent",
-                "No major unforeseen expenses",
-            ],
-            "generated_at": datetime.utcnow().isoformat(),
-        }
+        return await parse_agent_json(
+            response,
+            {
+                "forecast": forecast,
+                "total_projected_income": round(avg_income * 0.95 * months_ahead),
+                "total_projected_expenses": round(avg_income * 0.75 * months_ahead),
+                "total_projected_net": round(avg_income * 0.20 * months_ahead),
+                "confidence_score": 80,
+                "assumptions": [
+                    "Conservative 5% reduction from average income",
+                    "Expense patterns remain consistent",
+                    "No major unforeseen expenses",
+                ],
+                "generated_at": datetime.utcnow().isoformat(),
+            },
+        )
 
     @with_circuit_breaker("forecast")
     async def forecast_collections(

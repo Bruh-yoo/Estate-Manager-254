@@ -1,5 +1,18 @@
 # Architecture Documentation
 
+## Release Notes (2026-08-04)
+
+### Verified Runtime Baseline
+- **Frontend**: Next.js dev server running locally on `http://localhost:4028`
+- **Backend**: FastAPI import path verified with the expected local environment settings
+- **Auth DB path**: PostgreSQL-backed auth regression suite verified with `5 passed, 48 warnings in 21.35s`
+
+### Current Architecture Status
+- **Web Application**: Implemented in the active frontend workspace
+- **API Application**: Implemented in the backend FastAPI workspace
+- **Mobile Application**: Scaffolded as a mobile workspace with Expo-oriented structure
+- **AI Services**: Present in the repo as integrated service and agent modules
+
 ## Overview
 
 Estate Manager follows a modern microservices-inspired architecture with a monorepo structure. This document provides a comprehensive overview of the system architecture.
@@ -112,11 +125,11 @@ API rate limiting using `slowapi` to prevent abuse.
 
 ## Technology Stack
 
-- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS
+- **Frontend**: Next.js 16, React 19, TypeScript, Tailwind CSS
 - **Backend**: FastAPI, Python 3.11+, SQLAlchemy, PostgreSQL
 - **Mobile**: React Native, Expo
 - **Infrastructure**: Docker, Docker Compose, Kubernetes
-- **CI/CD**: GitHub Actions, Docker Hub
+- **CI/CD**: GitHub Actions, GitHub Container Registry
 
 ## Related Documentation
 

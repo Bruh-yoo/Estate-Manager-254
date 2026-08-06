@@ -71,10 +71,12 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Read auth token from cookie (set by tokenStorage.setTokens)
-  const authToken = request.cookies.get('auth_token')?.value;
-  // Accept both real JWTs and mock demo tokens (mock-token-*)
-  const isAuthenticated = Boolean(authToken && authToken.length > 0);
+  // Read auth token from cookie set by the backend HttpOnly cookie
+  const authToken = request.cookies.get('access_token')?.value;
+  // Validate it looks like a real JWT (three base64url segments separated by dots).
+  // This prevents bypassing the guard by setting auth_token=anything.
+  const JWT_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+  const isAuthenticated = Boolean(authToken && JWT_PATTERN.test(authToken));
 
   // Redirect unauthenticated users trying to access protected routes
   if (isProtected(pathname) && !isAuthenticated) {

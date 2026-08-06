@@ -5,7 +5,7 @@ Governance API schemas - Meetings, resolutions, votes, minutes.
 from datetime import datetime, date
 from typing import Optional, List, Union
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # Meeting Schemas
@@ -43,8 +43,7 @@ class GovernanceMeetingResponse(GovernanceMeetingBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Resolution Schemas
@@ -85,8 +84,7 @@ class GovernanceResolutionResponse(GovernanceResolutionBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Vote Schemas
@@ -110,8 +108,7 @@ class GovernanceVoteResponse(BaseModel):
     proxy_voter_id: Optional[str] = None
     voted_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Minutes Schemas
@@ -149,8 +146,7 @@ class GovernanceMinutesResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Report Schemas
@@ -215,8 +211,7 @@ class MeetingAttendeeResponse(MeetingAttendeeBase):
     attended_at: Optional[datetime] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ============================================================================
@@ -248,27 +243,108 @@ class GovernanceBoardRoleResponse(GovernanceBoardRoleBase):
     is_active: bool = True
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ============================================================================
-# Aliases for backward compatibility with endpoints
+# Phase 1 Meeting / Resolution schemas (match ORM models in models/governance.py)
 # ============================================================================
 
-# Meeting aliases
-MeetingCreate = GovernanceMeetingCreate
-MeetingUpdate = GovernanceMeetingUpdate
-MeetingResponse = GovernanceMeetingResponse
+class MeetingCreate(BaseModel):
+    """Create meeting request for Phase 1 meetings table."""
+    title: str = Field(..., max_length=255)
+    meeting_type: str = Field(..., max_length=50)
+    scheduled_at: datetime
+    location: Optional[str] = Field(None, max_length=255)
+    agenda: Optional[str] = None
+    status: Optional[str] = "scheduled"
 
-# Resolution aliases
-ResolutionCreate = GovernanceResolutionCreate
-ResolutionUpdate = GovernanceResolutionUpdate
-ResolutionResponse = GovernanceResolutionResponse
 
-# Vote aliases
-ResolutionVoteCreate = GovernanceVoteCreate
-ResolutionVoteResponse = GovernanceVoteResponse
+class MeetingUpdate(BaseModel):
+    """Update meeting request."""
+    title: Optional[str] = None
+    meeting_type: Optional[str] = None
+    scheduled_at: Optional[datetime] = None
+    started_at: Optional[datetime] = None
+    ended_at: Optional[datetime] = None
+    location: Optional[str] = None
+    agenda: Optional[str] = None
+    minutes_url: Optional[str] = None
+    status: Optional[str] = None
+
+
+class MeetingResponse(BaseModel):
+    """Meeting response for Phase 1 meetings table."""
+    id: int
+    title: str
+    meeting_type: str
+    scheduled_at: datetime
+    started_at: Optional[datetime] = None
+    ended_at: Optional[datetime] = None
+    location: Optional[str] = None
+    agenda: Optional[str] = None
+    minutes_url: Optional[str] = None
+    status: str
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ResolutionCreate(BaseModel):
+    """Create resolution request."""
+    meeting_id: Optional[int] = None
+    title: str = Field(..., max_length=255)
+    description: Optional[str] = None
+    resolution_type: Optional[str] = None
+    status: Optional[str] = "proposed"
+    required_majority: Optional[str] = "simple"
+
+
+class ResolutionUpdate(BaseModel):
+    """Update resolution request."""
+    title: Optional[str] = None
+    description: Optional[str] = None
+    status: Optional[str] = None
+    votes_for: Optional[int] = None
+    votes_against: Optional[int] = None
+    votes_abstain: Optional[int] = None
+
+
+class ResolutionResponse(BaseModel):
+    """Resolution response for Phase 1 resolutions table."""
+    id: int
+    meeting_id: Optional[int] = None
+    title: str
+    description: Optional[str] = None
+    resolution_type: Optional[str] = None
+    status: str
+    votes_for: int = 0
+    votes_against: int = 0
+    votes_abstain: int = 0
+    required_majority: str = "simple"
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ResolutionVoteCreate(BaseModel):
+    """Create vote request."""
+    member_id: UUID
+    vote: str = Field(..., description="for, against, abstain")
+
+
+class ResolutionVoteResponse(BaseModel):
+    """Vote response."""
+    id: int
+    resolution_id: int
+    member_id: UUID
+    vote: str
+    voted_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
 
 # Board Role aliases
 BoardRoleCreate = GovernanceBoardRoleCreate

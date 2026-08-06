@@ -13,7 +13,7 @@ Members, security officers, and administrators all have User records.
 import uuid
 from datetime import datetime
 from typing import Optional, TYPE_CHECKING
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import String, Boolean, DateTime, ForeignKey, func
 from sqlalchemy.dialects.postgresql import JSON

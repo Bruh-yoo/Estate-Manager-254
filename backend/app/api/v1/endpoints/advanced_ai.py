@@ -7,11 +7,11 @@ from typing import Optional, Any
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.ai.agents import (
-    collections_agent,
-    compliance_agent,
-    risk_agent,
-    forecast_agent,
+from app.ai.agents.advanced_agents import (
+    advanced_collections_agent as collections_agent,
+    advanced_compliance_agent as compliance_agent,
+    advanced_risk_agent as risk_agent,
+    advanced_forecast_agent as forecast_agent,
 )
 from app.core.deps import get_current_user
 

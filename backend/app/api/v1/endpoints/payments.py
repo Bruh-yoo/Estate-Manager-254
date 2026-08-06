@@ -12,17 +12,84 @@ All endpoints require authentication via JWT token and appropriate permissions.
 
 from typing import Any, List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, require_permissions
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.finance import PaymentCreate, PaymentResponse
+from app.schemas.mpesa import MpesaStkPushRequest, MpesaStkPushResponse, MpesaStatusResponse
 from app.services.payment import PaymentService
+from app.services.mpesa_daraja import MpesaDarajaError
+from app.services.mpesa_payment import MpesaPaymentService
 
 # Create router for payment endpoints
 router = APIRouter()
+
+
+# ==================== M-PESA STK Push (must be before /{payment_id}) ====================
+
+@router.post("/mpesa/stk-push", response_model=MpesaStkPushResponse, status_code=status.HTTP_201_CREATED)
+async def mpesa_stk_push(
+    data: MpesaStkPushRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("payments:manage")),
+) -> Any:
+    """Initiate M-PESA STK push for levy collection."""
+    service = MpesaPaymentService(db)
+    try:
+        return await service.initiate_stk_push(data)
+    except MpesaDarajaError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+
+
+@router.post("/mpesa/callback")
+async def mpesa_callback(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> Any:
+    """Safaricom Daraja STK callback (public — no JWT).
+
+    Security: cross-checks CheckoutRequestID against a pending DB record
+    before updating payment status, preventing forged callback attacks.
+    """
+    payload = await request.json()
+
+    # Extract callback data before touching the DB
+    from app.services.mpesa_daraja import MpesaDarajaService
+    parsed = MpesaDarajaService.parse_callback(payload)
+    checkout_id = parsed.get("checkout_request_id")
+
+    if not checkout_id:
+        # Malformed callback — reject silently (Safaricom expects 200)
+        return {"ResultCode": 0, "ResultDesc": "Accepted"}
+
+    service = MpesaPaymentService(db)
+
+    # Verify the CheckoutRequestID exists as a pending transaction in our DB
+    # before processing — prevents forged callbacks marking arbitrary payments paid
+    existing = await service.get_status(checkout_id)
+    if not existing:
+        return {"ResultCode": 0, "ResultDesc": "Accepted"}
+
+    return await service.handle_callback(payload)
+
+
+@router.get("/mpesa/status/{checkout_request_id}", response_model=MpesaStatusResponse)
+async def mpesa_status(
+    checkout_request_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_permissions("payments:read")),
+) -> Any:
+    """Poll M-PESA STK transaction status."""
+    service = MpesaPaymentService(db)
+    status_response = await service.get_status(checkout_request_id)
+    if not status_response:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="M-PESA transaction not found")
+    return status_response
 
 
 @router.get("/", response_model=List[PaymentResponse])

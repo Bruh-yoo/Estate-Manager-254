@@ -21,4 +21,4 @@ This module provides governance capabilities for gated communities, including:
 
 ## Implementation Status
 
-**Planned** - This is a scaffold directory for Phase 12 implementation.
+**Documented implementation area** - Governance artifacts and code are organized in the monorepo with specification links and the current verified runtime baseline centered on the frontend and backend services.

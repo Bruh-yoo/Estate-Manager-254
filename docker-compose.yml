@@ -58,9 +58,10 @@ services:
       dockerfile: Dockerfile
     container_name: estate-backend
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://redis:6379
-      - SECRET_KEY=${SECRET_KEY:-your-secret-key}
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
     ports:
       - "8000:8000"
     depends_on:
@@ -127,9 +128,10 @@ services:
       dockerfile: Dockerfile
     container_name: estate-worker
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://redis:6379
-      - SECRET_KEY=${SECRET_KEY:-your-secret-key}
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
     depends_on:
       postgres:
         condition: service_healthy
@@ -146,9 +148,10 @@ services:
       dockerfile: Dockerfile
     container_name: estate-beat
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://redis:6379
-      - SECRET_KEY=${SECRET_KEY:-your-secret-key}
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
     depends_on:
       postgres:
         condition: service_healthy

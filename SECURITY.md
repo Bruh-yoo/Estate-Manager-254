@@ -4,10 +4,9 @@
 
 | Version | Supported          | Security Updates |
 | ------- | ------------------ | ---------------- |
-| 0.1.x   | :white_check_mark:   | Yes              |
-| 0.2.x   | :white_check_mark:   | Yes              |
-| 1.0.x   | :white_check_mark:   | Yes              |
-| 2.0.x   | :x:                  | No               |
+| 1.0.x   | :white_check_mark: | Yes              |
+| 0.2.x   | :white_check_mark: | Yes              |
+| 0.1.x   | :white_check_mark: | Yes              |
 
 ## Reporting a Vulnerability
 

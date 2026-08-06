@@ -1,5 +1,12 @@
 # Configs Directory
 
+## Release Notes (2026-08-04)
+
+### Verified Repository Baseline
+- The configuration workspace is present as the repo’s environment and deployment configuration surface
+- The active runtime proof remains the frontend dev server at `http://localhost:4028` and the FastAPI backend auth path under PostgreSQL
+- Documentation follows the same verified-state framing as the rest of the monorepo rather than describing the configs area as a generic future scaffold
+
 Application configuration files and templates.
 
 ## Subdirectories
@@ -28,13 +35,13 @@ Application configuration files and templates.
 - `docker-compose.yml` - Local development stack (root)
 - `Dockerfile` - Backend and frontend images (backend/, frontend/)
 
-### Kubernetes (Phase 2)
+### Kubernetes
 - Deployment manifests
 - Service definitions
 - ConfigMaps
 - Secrets templates
 
-### Terraform (Phase 2)
+### Terraform
 - Infrastructure modules
 - Provider configurations
 - Variable definitions

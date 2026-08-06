@@ -10,36 +10,6 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 
-class AIFinding(Base):
-    """AI finding model."""
-
-    __tablename__ = "ai_findings"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    agent_type: Mapped[str] = mapped_column(
-        String(50), nullable=False
-    )  # data_quality, audit, risk, etc.
-    severity: Mapped[str] = mapped_column(
-        String(20), nullable=False
-    )  # info, warning, critical
-    title: Mapped[str] = mapped_column(String(255), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(1000))
-    entity_type: Mapped[Optional[str]] = mapped_column(String(50))
-    entity_id: Mapped[Optional[str]] = mapped_column(String(100))
-    recommendation: Mapped[Optional[str]] = mapped_column(String(1000))
-    is_resolved: Mapped[bool] = mapped_column(Boolean, default=False)
-    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    resolved_by: Mapped[Optional[UUID]] = mapped_column(
-        ForeignKey("users.id")
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-    def __repr__(self) -> str:
-        return f"<AIFinding {self.title}:{self.severity}>"
-
-
 class AuditLog(Base):
     """Audit log model."""
 

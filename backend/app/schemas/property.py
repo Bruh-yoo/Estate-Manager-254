@@ -9,7 +9,7 @@ The schemas follow the standardized response envelope format.
 
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class PlotBase(BaseModel):
@@ -96,9 +96,7 @@ class PlotResponse(BaseModel):
     type: Optional[str] = None
     status: str
 
-    class Config:
-        """Pydantic configuration for ORM mode."""
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PlotDetailResponse(PlotResponse):

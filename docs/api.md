@@ -1,5 +1,17 @@
 # API Documentation
 
+## Release Notes (2026-08-04)
+
+### Verified API Runtime Baseline
+- **Local API host**: `http://localhost:8000`
+- **Docs endpoints**: Swagger UI and ReDoc are available from the FastAPI service once the backend is started
+- **Auth regression proof**: the Postgres-backed auth suite passed with `5 passed, 48 warnings in 21.35s`
+
+### Current API Status
+- **Authentication**: verified in the real runtime path
+- **Core CRUD endpoints**: organized in the FastAPI router structure
+- **Documentation posture**: the OpenAPI docs and endpoint reference remain the canonical contract surface
+
 ## Overview
 
 Estate Manager API is a RESTful API built with FastAPI, providing endpoints for all system functionality. The API follows modern best practices including:
@@ -86,6 +98,8 @@ All responses follow a consistent format:
 
 ## Endpoints
 
+> **Interactive docs**: Once the backend is running, the full endpoint reference with request/response schemas is available at `http://localhost:8000/api/v1/docs` (Swagger UI) and `http://localhost:8000/api/v1/redoc` (ReDoc). The tables below are a navigational summary.
+
 ### Authentication
 
 | Method | Endpoint | Description | Auth Required |
@@ -94,6 +108,8 @@ All responses follow a consistent format:
 | POST | `/auth/register` | Register a new user | No |
 | POST | `/auth/refresh` | Refresh access token | No |
 | POST | `/auth/logout` | Logout user (invalidate token) | Yes |
+| POST | `/auth/password-reset/request` | Request password reset email | No |
+| POST | `/auth/password-reset/confirm` | Confirm password reset with token | No |
 
 #### Login Request
 
@@ -230,6 +246,88 @@ All responses follow a consistent format:
   "message": "Success"
 }
 ```
+
+### Finance
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/finance/summary` | Financial summary dashboard | Yes |
+| GET | `/finance/gl-accounts` | List general ledger accounts | Yes |
+| GET | `/finance/transactions` | List transactions (paginated) | Yes |
+| POST | `/finance/transactions` | Create transaction | Yes |
+
+### Maintenance
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/maintenance` | List maintenance requests | Yes |
+| GET | `/maintenance/{id}` | Get request by ID | Yes |
+| POST | `/maintenance` | Create maintenance request | Yes |
+| PUT | `/maintenance/{id}` | Update request | Yes |
+
+### Security
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/security/incidents` | List security incidents | Yes |
+| POST | `/security/incidents` | Report incident | Yes |
+| GET | `/security/cameras` | List CCTV cameras | Yes |
+
+### Governance
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/governance/meetings` | List board meetings | Yes |
+| POST | `/governance/meetings` | Create meeting | Yes |
+| GET | `/governance/resolutions` | List resolutions | Yes |
+| POST | `/governance/resolutions` | Create resolution | Yes |
+
+### Visitor Management
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/visitor` | List visitor records | Yes |
+| POST | `/visitor` | Register visitor | Yes |
+| PUT | `/visitor/{id}/checkout` | Check out visitor | Yes |
+
+### Gate Control
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/gate/access-log` | List gate access events | Yes |
+| POST | `/gate/open` | Trigger gate open | Yes |
+
+### Communications
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| POST | `/communications/sms` | Send SMS | Yes |
+| POST | `/communications/email` | Send email | Yes |
+| POST | `/communications/whatsapp` | Send WhatsApp message | Yes |
+
+### AI / EstateGPT
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| POST | `/ai/chat` | Chat with EstateGPT | Yes |
+| POST | `/ai/agents/{agent}` | Run specialist AI agent | Yes |
+| GET | `/ai/advanced/status` | AI service health | Yes |
+
+### Excel Import
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| POST | `/excel/upload` | Upload Excel workbook | Yes |
+| POST | `/excel/validate` | Validate workbook structure | Yes |
+| POST | `/excel/preview` | Preview parsed data | Yes |
+
+### QuickBooks
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/quickbooks/auth` | Initiate OAuth2 flow | Yes |
+| GET | `/quickbooks/callback` | OAuth2 callback | No |
+| POST | `/quickbooks/sync` | Sync GL accounts | Yes |
 
 ---
 

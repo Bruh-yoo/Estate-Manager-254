@@ -186,38 +186,32 @@ def require_permissions(*required_permissions: str):
 def require_roles(*required_roles: str):
     """
     Dependency factory that checks if user has required roles AND MFA if needed.
+
+    Loads the user's roles from the database (via get_current_user) rather than
+    reading from the JWT, because the JWT only carries permissions, not role names.
+    This ensures Zero Trust server-side validation against the latest DB state.
+
+    Usage:
+        @app.get("/finance")
+        async def finance_route(_ = Depends(require_roles("finance", "admin"))):
+            ...
     """
     async def role_checker(
-        token: str = Depends(oauth2_scheme),
+        current_user: User = Depends(get_current_user),
     ) -> List[str]:
-        """
-        Check that the user has all required roles and MFA for privileged accounts.
-        """
-        payload = decode_token(token)
-        user_roles: List[str] = payload.get("roles", [])
-        mfa_auth = payload.get("mfa_auth", False)
+        # Collect role names from the user's loaded relationships (Zero Trust)
+        user_role_names: List[str] = [
+            ur.role.name for ur in (current_user.roles or []) if ur.role
+        ]
 
-        # Privileged roles that REQUIRE MFA
-        privileged_roles = {"superadmin", "admin", "finance", "board", "security"}
-
-        # Check if user has any privileged role
-        user_privileged_roles = set(user_roles) & privileged_roles
-
-        if user_privileged_roles and not mfa_auth:
-            # Re-verify against database to be sure (Zero Trust)
-            # This is handled by get_current_user, but require_roles is often used alone
-            # For strict security, we force MFA if they have these roles in token.
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="MFA authentication required for privileged roles",
-            )
+        # MFA enforcement is already handled in get_current_user for privileged roles.
 
         # superadmin bypass
-        if "superadmin" in user_roles:
-            return user_roles
+        if "superadmin" in user_role_names:
+            return user_role_names
 
         # Check if user has any of the required roles (OR logic)
-        has_role = any(role in user_roles for role in required_roles)
+        has_role = any(role in user_role_names for role in required_roles)
 
         if not has_role:
             raise HTTPException(
@@ -225,7 +219,7 @@ def require_roles(*required_roles: str):
                 detail=f"Missing required roles: {', '.join(required_roles)}",
             )
 
-        return user_roles
+        return user_role_names
 
     return role_checker
 

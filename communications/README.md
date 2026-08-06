@@ -18,4 +18,4 @@ This module provides communication capabilities for gated communities, including
 
 ## Implementation Status
 
-**Planned** - This is a scaffold directory for Phase 18 implementation.
+**Documented runtime scaffold** - The communication module is organized as a repository integration area with specification links, while the monorepo's operational runtime verification currently targets the frontend and backend auth path.

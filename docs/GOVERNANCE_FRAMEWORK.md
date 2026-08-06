@@ -1,5 +1,12 @@
 # Governance Framework
 
+## Release Notes (2026-08-04)
+
+### Verified Repository Baseline
+- **Governance domain**: organized as a first-class module with board-role, meeting, and resolution artifacts
+- **Runtime anchor**: governance documentation now aligns to the verified frontend/backend runtime baseline rather than phase-planning posture
+- **Current interpretation**: this framework is the governance contract reference for the application runtime, not just a long-range roadmap artifact
+
 ## Board Structure
 
 ### Board Members

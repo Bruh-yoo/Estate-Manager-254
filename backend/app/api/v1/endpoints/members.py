@@ -32,6 +32,30 @@ from app.services.member import MemberService
 router = APIRouter()
 
 
+def _member_response(member) -> MemberResponse:
+    """Build member response including linked user profile fields."""
+    response = MemberResponse.model_validate(member)
+    user = getattr(member, "user", None)
+    if user:
+        response.first_name = user.first_name
+        response.last_name = user.last_name
+        response.email = user.email
+        response.phone = user.phone
+    return response
+
+
+def _member_detail_response(member) -> MemberDetailResponse:
+    """Build detailed member response including profile and membership fields."""
+    response = MemberDetailResponse.model_validate(member)
+    user = getattr(member, "user", None)
+    if user:
+        response.first_name = user.first_name
+        response.last_name = user.last_name
+        response.email = user.email
+        response.phone = user.phone
+    return response
+
+
 @router.get("/", response_model=List[MemberResponse])
 async def get_members(
     skip: int = 0,
@@ -58,7 +82,7 @@ async def get_members(
     """
     service = MemberService(db)
     members = await service.get_all(skip=skip, limit=limit)
-    return [MemberResponse.model_validate(m) for m in members]
+    return [_member_response(m) for m in members]
 
 
 @router.get("/{member_id}", response_model=MemberDetailResponse)
@@ -93,7 +117,7 @@ async def get_member(
             detail="You do not have permission to view this profile",
         )
 
-    return MemberDetailResponse.model_validate(member)
+    return _member_detail_response(member)
 
 
 @router.post("/", response_model=MemberResponse, status_code=status.HTTP_201_CREATED)
@@ -126,7 +150,7 @@ async def create_member(
 
     try:
         member = await service.create(member_data, current_user)
-        return MemberResponse.model_validate(member)
+        return _member_response(member)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -170,7 +194,7 @@ async def update_member(
             detail="Member not found",
         )
 
-    return MemberResponse.model_validate(member)
+    return _member_response(member)
 
 
 @router.delete("/{member_id}", status_code=status.HTTP_204_NO_CONTENT)

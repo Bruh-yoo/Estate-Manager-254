@@ -56,35 +56,58 @@ def receive_detach(dbapi_conn, connection_record):
 # Database Engine
 # =========================================================================
 
-# Create async SQLAlchemy engine
-# Uses asyncpg driver for async PostgreSQL connections
-# Connection pool settings:
-# - pool_pre_ping: Verify connections are alive before use
-# - pool_size: Number of connections to keep open (20)
-# - max_overflow: Additional connections allowed under load (30)
-engine = create_async_engine(
-    str(settings.DATABASE_URL),
-    echo=settings.DEBUG,  # Log SQL queries in debug mode
-    pool_pre_ping=True,   # Verify connections before use
-    pool_size=20,         # Base connection pool size
-    max_overflow=30,      # Additional connections under load
-)
+# Create async SQLAlchemy engine lazily.
+# The engine must be created in the active event loop context rather than
+# at module import time, otherwise asyncpg can attach the connection pool
+# to the wrong loop and raise loop-affinity errors in pytest.
+engine = None
+AsyncSessionLocal = None
+_session_factory = None
+
+
+def _build_engine():
+    """Build the async SQLAlchemy engine once per process."""
+    global engine
+
+    if engine is None:
+        _db_url = str(settings.DATABASE_URL)
+        _engine_kwargs = {
+            "echo": settings.DEBUG,
+            "pool_pre_ping": True,
+        }
+        if not _db_url.startswith("sqlite"):
+            _engine_kwargs["pool_size"] = 20
+            _engine_kwargs["max_overflow"] = 30
+
+        engine = create_async_engine(_db_url, **_engine_kwargs)
+
+    return engine
 
 
 # =========================================================================
 # Session Factory
 # =========================================================================
 
-# Create async session factory
+# Create async session factory lazily so it can be bound in the correct
+# running event loop context for async tests and real runtime requests.
 # - expire_on_commit=False: Objects remain usable after commit
 # - autocommit=False: Explicit transaction control
 # - autoflush=False: Manual flush control
-AsyncSessionLocal = async_sessionmaker(
-    bind=engine,
-    expire_on_commit=False,
-    autocommit=False,
-    autoflush=False,
-)
+
+def _get_session_factory():
+    """Return a sessionmaker bound to the lazily-created engine."""
+    global AsyncSessionLocal, _session_factory
+
+    if _session_factory is None:
+        _session_factory = async_sessionmaker(
+            bind=_build_engine(),
+            expire_on_commit=False,
+            autocommit=False,
+            autoflush=False,
+        )
+        AsyncSessionLocal = _session_factory
+
+    return _session_factory
 
 
 # =========================================================================
@@ -142,5 +165,6 @@ async def get_db():
     Yields:
         AsyncSession: SQLAlchemy async session
     """
-    async with AsyncSessionLocal() as session:
+    session_factory = _get_session_factory()
+    async with session_factory() as session:
         yield session

@@ -6,7 +6,7 @@ so that subsequent requests with that token are rejected.
 """
 
 import structlog
-from redis import Redis
+from redis.asyncio import Redis
 from app.core.config import settings
 
 logger = structlog.get_logger()
@@ -14,19 +14,20 @@ logger = structlog.get_logger()
 
 class TokenBlacklistService:
     """
-    Manages JWT token blacklist using Redis.
+    Manages JWT token blacklist using async Redis.
 
     When a user logs out, their token is added to the blacklist with
     an expiration time matching the token's original expiration.
     """
 
     def __init__(self):
-        """Initialize Redis connection."""
+        """Initialise async Redis client (connection is lazy)."""
         try:
-            self.redis = Redis.from_url(str(settings.REDIS_URL), decode_responses=True)
-            self.redis.ping()
+            self.redis: Redis | None = Redis.from_url(
+                str(settings.REDIS_URL), decode_responses=True
+            )
         except Exception as e:
-            logger.warning("Redis connection failed, token blacklist disabled", error=str(e))
+            logger.warning("Redis init failed, token blacklist disabled", error=str(e))
             self.redis = None
 
     async def blacklist_token(self, token: str, expires_in_seconds: int) -> bool:
@@ -37,10 +38,9 @@ class TokenBlacklistService:
             return False
 
         try:
-            # Store with key "blacklist:{token}" and expiry
             key = f"blacklist:{token}"
-            self.redis.setex(key, expires_in_seconds, "1")
-            logger.info("token_blacklisted", token_id=token[:10])
+            await self.redis.setex(key, expires_in_seconds, "1")
+            logger.info("token_blacklisted", token_prefix=token[:10])
             return True
         except Exception as e:
             logger.error("blacklist_error", error=str(e))
@@ -54,7 +54,7 @@ class TokenBlacklistService:
             return False
         try:
             key = f"jti_blacklist:{jti}"
-            self.redis.setex(key, expires_in_seconds, "1")
+            await self.redis.setex(key, expires_in_seconds, "1")
             return True
         except Exception as e:
             logger.error("jti_blacklist_error", error=str(e))
@@ -69,7 +69,8 @@ class TokenBlacklistService:
 
         try:
             # Check if token itself is blacklisted (for logout)
-            if self.redis.exists(f"blacklist:{token}"):
+            key = f"blacklist:{token}"
+            if await self.redis.exists(key):
                 return True
 
             # Note: JTI check should happen in the decoding process if JTI is available
@@ -83,7 +84,7 @@ class TokenBlacklistService:
         if not self.redis:
             return False
         try:
-            return self.redis.exists(f"jti_blacklist:{jti}") > 0
+            return await self.redis.exists(f"jti_blacklist:{jti}") > 0
         except Exception as e:
             return False
 
@@ -94,7 +95,7 @@ class TokenBlacklistService:
         try:
             key = f"user_revoked:{user_id}"
             # Revoke for 24 hours
-            self.redis.setex(key, 86400, "1")
+            await self.redis.setex(key, 86400, "1")
             return True
         except Exception as e:
             return False
@@ -104,7 +105,7 @@ class TokenBlacklistService:
         if not self.redis:
             return False
         try:
-            return self.redis.exists(f"user_revoked:{user_id}") > 0
+            return await self.redis.exists(f"user_revoked:{user_id}") > 0
         except Exception as e:
             return False
 

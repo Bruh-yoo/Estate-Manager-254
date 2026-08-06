@@ -14,9 +14,10 @@ This module provides monitoring capabilities for gated communities, including:
 
 ## Related Documentation
 
-- See [25_Monitoring.md](../../25_Monitoring.md) for the complete specification
-- See [docs/standards/SECURITY_STANDARDS.md](../docs/standards/SECURITY_STANDARDS.md) for security standards
+- [Deployment Guide](../docs/deployment.md) — health check endpoints and metrics
+- [Security Standards](../docs/standards/SECURITY_STANDARDS.md)
+- [Incident Response](../docs/governance/INCIDENT_RESPONSE.md)
 
 ## Implementation Status
 
-**Planned** - This is a scaffold directory for Phase 25 implementation.
+**Documented implementation area** - Monitoring assets are structured for the repository as a documentation-and-ops module, alongside the live runtime verification path for the frontend and backend.

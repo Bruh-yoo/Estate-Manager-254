@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import AppLayout from '@/components/AppLayout';
 import { Camera, Shield, AlertTriangle, Users, CheckCircle, XCircle, Clock, Wifi, WifiOff } from 'lucide-react';
-import { securityApi } from '@/lib/api/security';
+import { securityApi, type SecurityIncident, type VisitorLog, type CCTVCamera } from '@/lib/api/security';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -87,23 +87,53 @@ function IncidentSeverityBadge({ severity }: { severity: SecurityIncident['sever
   return <Badge variant={variantMap[severity]} className="capitalize">{severity}</Badge>;
 }
 
+const MOCK_INCIDENTS: SecurityIncident[] = [
+  { id: 1, type: 'trespassing', severity: 'high', description: 'Unknown vehicle at rear gate', location: 'Gate B', status: 'investigating' },
+  { id: 2, type: 'vandalism', severity: 'medium', description: 'Graffiti on perimeter wall', location: 'North fence', status: 'open' },
+];
+
+const MOCK_VISITORS: VisitorLog[] = [
+  { id: 1, visitor_name: 'James Otieno', host_unit: 'A101', purpose: 'Delivery', vehicle_reg: 'KDA 123A', status: 'checked_in', check_in: new Date().toISOString() },
+  { id: 2, visitor_name: 'Mary Wanjiku', host_unit: 'B204', purpose: 'Guest', status: 'checked_out', check_in: new Date(Date.now() - 3600000).toISOString() },
+];
+
+const MOCK_CAMERAS: CCTVCamera[] = [
+  { id: 1, name: 'Main Gate', location: 'Entrance', status: 'online' },
+  { id: 2, name: 'Clubhouse', location: 'Recreation', status: 'online' },
+  { id: 3, name: 'Parking A', location: 'Block A', status: 'offline' },
+];
+
 export default function SecurityPortalPage() {
   const [incidents, setIncidents] = useState<any[]>([]);
   const [visitors, setVisitors] = useState<any[]>([]);
+  const [cameras, setCameras] = useState<any[]>([]);
   const [dashboard, setDashboard] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [usingMock, setUsingMock] = useState(false);
 
   useEffect(() => {
     Promise.all([
       securityApi.listIncidents(),
       securityApi.getDashboard(),
-      // securityApi.listVisitors(), // Wait for backend router registration
-    ]).then((results) => {
-      setIncidents(results[0].items || []);
-      setDashboard(results[1]);
+      securityApi.listVisitors(),
+      securityApi.listCameras(),
+    ]).then(([incResults, dashResults, visResults, camResults]) => {
+      const inc = incResults.items || incResults || [];
+      const vis = visResults.items || visResults || [];
+      const cam = camResults.items || camResults || [];
+
+      setIncidents(inc.length ? inc : MOCK_INCIDENTS);
+      setVisitors(vis.length ? vis : MOCK_VISITORS);
+      setCameras(cam.length ? cam : MOCK_CAMERAS);
+      setDashboard(dashResults);
+      setUsingMock(!inc.length && !vis.length && !cam.length);
       setLoading(false);
     }).catch(err => {
       console.error('Failed to load security data', err);
+      setIncidents(MOCK_INCIDENTS);
+      setVisitors(MOCK_VISITORS);
+      setCameras(MOCK_CAMERAS);
+      setUsingMock(true);
       setLoading(false);
     });
   }, []);
@@ -125,8 +155,8 @@ export default function SecurityPortalPage() {
               <h1 className="text-2xl font-bold text-foreground">Security Portal</h1>
               <p className="text-sm text-muted-foreground mt-0.5">CCTV monitoring, incidents, and visitor gate logs</p>
             </div>
-            <Badge variant="outline" className="text-xs">
-              {loading ? 'Syncing...' : 'Live System'}
+            <Badge variant={usingMock ? 'secondary' : 'outline'} className="text-xs">
+              {loading ? 'Syncing...' : (usingMock ? 'Demo data — backend empty or unavailable' : 'Live security data')}
             </Badge>
           </div>
 
@@ -163,7 +193,9 @@ export default function SecurityPortalPage() {
               <CardTitle className="text-base flex items-center gap-2">
                 <Camera size={16} /> CCTV Camera Grid
               </CardTitle>
-              <span className="text-xs text-muted-foreground">Static placeholder — live streams when backend ready</span>
+              <span className="text-xs text-muted-foreground">
+                {usingMock ? 'Static placeholder — connect backend for live streams' : 'Camera registry from backend'}
+              </span>
             </CardHeader>
             <CardContent className="pt-0">
               {loading ? (

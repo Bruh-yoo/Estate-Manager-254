@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import AppLayout from '@/components/AppLayout';
 import { Gavel, Calendar, CheckCircle, XCircle, Users, FileText, TrendingUp } from 'lucide-react';
-import { boardApi, type BoardMeeting, type Resolution } from '@/lib/api/mock';
+import { governanceApi, type BoardMeeting, type Resolution } from '@/lib/api/governance';
 import { MONTHLY_REVENUE_EXPENSES, LEVY_COLLECTION_TREND } from '@/constants/mockData';
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -59,9 +59,11 @@ function ResolutionStatusBadge({ status }: { status: Resolution['status'] }) {
     voting: 'default',
     approved: 'outline',
     rejected: 'destructive',
+    proposed: 'default',
   };
   const labelMap: Record<Resolution['status'], string> = {
     draft: 'Draft',
+    proposed: 'Proposed',
     voting: 'Voting',
     approved: 'Approved',
     rejected: 'Rejected',
@@ -69,18 +71,36 @@ function ResolutionStatusBadge({ status }: { status: Resolution['status'] }) {
   return <Badge variant={variantMap[status]}>{labelMap[status]}</Badge>;
 }
 
+const MOCK_MEETINGS: BoardMeeting[] = [
+  { id: 1, title: 'Annual General Meeting', date: '2026-08-05T18:30:00Z', status: 'scheduled', meeting_type: 'agm', location: 'Clubhouse', agenda: ['Financial review', 'Board elections'] },
+  { id: 2, title: 'Board Meeting — July', date: '2026-07-10T17:00:00Z', status: 'completed', meeting_type: 'board', location: 'Admin Block', agenda: ['Arrears review', 'Security update'] },
+];
+
+const MOCK_RESOLUTIONS: Resolution[] = [
+  { id: 1, title: 'Approve 2026 maintenance budget', description: 'Ratify the proposed KES 2.4M maintenance budget for FY2026.', status: 'voting', votesFor: 6, votesAgainst: 2, votesAbstain: 1 },
+  { id: 2, title: 'Gate access policy update', description: 'Mandate visitor pre-registration for all weekend entries.', status: 'approved', votesFor: 8, votesAgainst: 1, votesAbstain: 0 },
+];
+
 export default function BoardPortalPage() {
   const [meetings, setMeetings] = useState<BoardMeeting[]>([]);
   const [resolutions, setResolutions] = useState<Resolution[]>([]);
   const [loading, setLoading] = useState(true);
+  const [usingMock, setUsingMock] = useState(false);
 
   useEffect(() => {
-    // MOCK: swap for real endpoint when backend exists
-    Promise.all([boardApi.listMeetings(), boardApi.listResolutions()]).then(([m, r]) => {
-      setMeetings(m);
-      setResolutions(r);
-      setLoading(false);
-    });
+    Promise.all([governanceApi.listMeetings(), governanceApi.listResolutions()])
+      .then(([m, r]) => {
+        setMeetings(m.length ? m : MOCK_MEETINGS);
+        setResolutions(r.length ? r : MOCK_RESOLUTIONS);
+        setUsingMock(!m.length && !r.length);
+        setLoading(false);
+      })
+      .catch(() => {
+        setMeetings(MOCK_MEETINGS);
+        setResolutions(MOCK_RESOLUTIONS);
+        setUsingMock(true);
+        setLoading(false);
+      });
   }, []);
 
   return (
@@ -93,7 +113,9 @@ export default function BoardPortalPage() {
               <h1 className="text-2xl font-bold text-foreground">Board Portal</h1>
               <p className="text-sm text-muted-foreground mt-0.5">Governance, meetings, resolutions &amp; collection performance</p>
             </div>
-            <Badge variant="default" className="text-xs">MOCK DATA — Backend pending</Badge>
+            <Badge variant={usingMock ? 'secondary' : 'outline'} className="text-xs">
+              {usingMock ? 'Demo data — backend empty or unavailable' : 'Live governance data'}
+            </Badge>
           </div>
 
           {/* KPI Cards */}

@@ -5,7 +5,7 @@ Schemas for Maintenance, Visitor, Communications, Gate Control modules.
 from datetime import datetime
 from typing import Optional, List
 from decimal import Decimal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ==================== MAINTENANCE SCHEMAS ====================
@@ -29,8 +29,7 @@ class MaintenanceRequestResponse(MaintenanceRequestBase):
     completed_at: Optional[datetime] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class MaintenanceWorkOrderCreate(BaseModel):
@@ -51,8 +50,7 @@ class MaintenanceWorkOrderResponse(BaseModel):
     start_date: Optional[datetime] = None
     completion_date: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class MaintenanceAssetCreate(BaseModel):
@@ -70,8 +68,7 @@ class MaintenanceAssetResponse(MaintenanceAssetCreate):
     last_maintained: Optional[datetime] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ==================== VISITOR SCHEMAS ====================
@@ -94,8 +91,7 @@ class VisitorRegistrationResponse(VisitorRegistrationCreate):
     registered_at: datetime
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class VisitorCheckInOut(BaseModel):
@@ -114,8 +110,7 @@ class VisitorLogResponse(BaseModel):
     notes: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ==================== COMMUNICATIONS SCHEMAS ====================
@@ -139,8 +134,7 @@ class CommunicationsMessageResponse(CommunicationsMessageCreate):
     error_message: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CommunicationsTemplateCreate(BaseModel):
@@ -156,8 +150,7 @@ class CommunicationsTemplateResponse(CommunicationsTemplateCreate):
     created_by: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CommunicationsBulkSend(BaseModel):
@@ -188,8 +181,7 @@ class GateAccessResponse(GateAccessCreate):
     granted_at: datetime
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class GateAccessValidation(BaseModel):
@@ -204,5 +196,4 @@ class GateAccessLogResponse(BaseModel):
     reason_denied: Optional[str] = None
     accessed_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

@@ -47,7 +47,6 @@ export default function MemberPortalPage() {
   const [apiError, setApiError] = useState(false);
 
   useEffect(() => {
-    // Real endpoints: /contributions and /payments
     Promise.all([
       contributionsApi.list({ skip: 0, limit: 10 }),
       paymentsApi.list({ skip: 0, limit: 10 }),
@@ -55,6 +54,7 @@ export default function MemberPortalPage() {
       .then(([c, p]) => {
         setContributions(c);
         setPayments(p);
+        setApiError(false);
         setLoading(false);
       })
       .catch(() => {

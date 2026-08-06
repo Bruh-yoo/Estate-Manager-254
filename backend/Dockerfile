@@ -10,16 +10,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install poetry
-RUN pip install --no-cache-dir poetry
-
 # Copy dependency files
-COPY pyproject.toml ./
-COPY poetry.lock* ./
+COPY requirements.txt ./
 
-# Use poetry to install dependencies
-RUN poetry config virtualenvs.create false && \
-    poetry install --only main --no-interaction --no-ansi
+# Install dependencies via pip (matches CI)
+RUN pip install --no-cache-dir -r requirements.txt
 
 # Production stage
 FROM python:3.11-slim
