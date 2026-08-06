@@ -2,12 +2,12 @@
 Gate Control API endpoints.
 """
 
-from typing import Any, Optional
+from typing import Any, List, Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_roles
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.combined_modules import (
@@ -47,8 +47,14 @@ async def grant_access(
 async def validate_access(
     data: GateAccessValidation,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """Validate gate access and log the attempt."""
+    """Validate gate access and log the attempt.
+
+    Requires security, admin, or superadmin role — gate validation writes
+    an access log record and must not be callable by unauthenticated callers.
+    """
     service = DomainServicesHub(db)
     is_valid, reason = await service.validate_access(data.access_id)
 

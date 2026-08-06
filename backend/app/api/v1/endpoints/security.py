@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_roles
 from app.db.session import get_db
 from app.models.security import Camera, SecurityIncident, GateEntry, PatrolLog
 from app.schemas.security import (
@@ -290,19 +290,14 @@ async def update_incident(
 async def gate_entry(
     entry_data: GateEntryCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """
-    Record a gate entry.
+    """Record a gate entry.
 
-    This endpoint is typically used by gate systems (RFID, ANPR)
-    to log vehicle and person entries.
-
-    Args:
-        entry_data: Entry data
-        db: Database session
-
-    Returns:
-        Created GateEntryResponse
+    Requires security, admin, or superadmin role. On-site security staff
+    log in and record entries via this endpoint. Gate hardware integrations
+    must authenticate as a service account with the security role.
     """
     payload = entry_data.model_dump(exclude_unset=True)
     if not payload.get("entry_time"):
