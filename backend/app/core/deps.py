@@ -110,12 +110,15 @@ async def get_current_user(
             detail="User account is disabled",
         )
 
-    # ✅ NEW: Zero Trust MFA Enforcement for Privileged Roles
+    # Zero Trust MFA Enforcement for Privileged Roles
+    # A privileged user MUST have completed MFA (mfa_auth=True in token) regardless
+    # of whether they have enrolled yet. An unenrolled privileged user must complete
+    # enrollment via POST /auth/mfa/setup + /auth/mfa/verify before receiving
+    # full-access tokens. The login endpoint handles the enrollment redirect.
     privileged_roles = {"superadmin", "admin", "finance", "board", "security"}
     user_roles = {r.role.name for r in user.roles}
 
-    # If user has privileged role and has MFA enabled, they MUST be MFA-authenticated
-    if (user_roles & privileged_roles) and user.mfa_enabled and not payload.get("mfa_auth", False):
+    if (user_roles & privileged_roles) and not payload.get("mfa_auth", False):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="MFA authentication required for privileged accounts",
