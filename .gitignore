@@ -5,9 +5,10 @@
 # environment-specific files to the repository.
 
 # ─── Environment Files ────────────────────────────────────────────────────
-# Keep .env.example and .env.development as templates (committed)
-# Ignore all actual environment files with real or placeholder secrets
+# .env.example files are committed as setup templates (placeholder values only).
+# ALL actual env files with real or dev values are ignored.
 .env
+.env.development
 .env.production
 .env.production.local
 .env.local
@@ -16,7 +17,7 @@ backend/.env
 frontend/.env.local
 mobile/.env
 !.env.example
-!.env.development
+!.env.development.example
 !backend/.env.example
 !frontend/.env.local.example
 !mobile/.env.example
