@@ -1,11 +1,14 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { MOCK_UNITS } from '@/constants/mockData';
+import { propertiesApi } from '@/lib/api/properties';
+import { maintenanceApi } from '@/lib/api/maintenance';
+import type { PlotResponse } from '@/types';
 
 const schema = z.object({
   unitId: z.string().min(1, 'Please select a unit'),
@@ -30,20 +33,54 @@ const CONTRACTORS = [
   { name: 'Thandi Ntuli', company: 'SecureGate Solutions' },
 ];
 
-export default function CreateWorkOrderModal({ onClose }: { onClose: () => void }) {
+export default function CreateWorkOrderModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated?: () => void;
+}) {
   const [isLoading, setIsLoading] = useState(false);
+  const [plots, setPlots] = useState<PlotResponse[]>([]);
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { priority: 'medium', estimatedCost: 0 },
   });
 
-  // Backend integration point: POST /api/work-orders
-  const onSubmit = async (_data: FormData) => {
+  useEffect(() => {
+    propertiesApi.list({ limit: 200 })
+      .then(setPlots)
+      .catch(() => setPlots([]));
+  }, []);
+
+  const plotOptions = plots.length > 0
+    ? plots.map((p) => ({ id: String(p.id), label: `${p.plot_number}${p.block ? ` — ${p.block}` : ''}` }))
+    : MOCK_UNITS.map((u) => ({ id: u.id, label: `${u.unitNumber} — ${u.block}` }));
+
+  const onSubmit = async (data: FormData) => {
     setIsLoading(true);
-    await new Promise((r) => setTimeout(r, 1100));
-    toast.success('Work order created successfully');
-    setIsLoading(false);
-    onClose();
+    try {
+      const priority = data.priority === 'critical' ? 'urgent' : data.priority;
+      await maintenanceApi.createWorkOrder({
+        plot_id: Number(data.unitId),
+        title: `[${data.category}] ${data.description.slice(0, 80)}`,
+        description: [
+          data.description,
+          data.reportedBy ? `Reported by: ${data.reportedBy}` : null,
+          data.contractorCompany ? `Contractor: ${data.contractorCompany}` : null,
+          data.targetDate ? `Target date: ${data.targetDate}` : null,
+          data.estimatedCost ? `Estimated cost: KES ${data.estimatedCost}` : null,
+        ].filter(Boolean).join('\n'),
+        priority,
+      });
+      toast.success('Work order created successfully');
+      onCreated?.();
+      onClose();
+    } catch {
+      toast.error('Failed to create work order. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -65,8 +102,8 @@ export default function CreateWorkOrderModal({ onClose }: { onClose: () => void 
               </label>
               <select id="wo-unit" className="input-field" {...register('unitId')}>
                 <option value="">Select unit…</option>
-                {MOCK_UNITS.map((u) => (
-                  <option key={`wo-u-${u.id}`} value={u.id}>{u.unitNumber} — {u.block}</option>
+                {plotOptions.map((u) => (
+                  <option key={`wo-u-${u.id}`} value={u.id}>{u.label}</option>
                 ))}
               </select>
               {errors.unitId && <p className="mt-1 text-xs text-danger">{errors.unitId.message}</p>}
@@ -108,7 +145,7 @@ export default function CreateWorkOrderModal({ onClose }: { onClose: () => void 
               {errors.targetDate && <p className="mt-1 text-xs text-danger">{errors.targetDate.message}</p>}
             </div>
             <div>
-              <label htmlFor="wo-cost" className="block text-sm font-semibold text-foreground mb-1.5">Est. Cost (ZAR)</label>
+              <label htmlFor="wo-cost" className="block text-sm font-semibold text-foreground mb-1.5">Est. Cost (KES)</label>
               <input id="wo-cost" type="number" className="input-field font-tabular" placeholder="0" {...register('estimatedCost', { valueAsNumber: true })} />
             </div>
           </div>

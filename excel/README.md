@@ -1,4 +1,4 @@
-# Excel Import Module
+# Excel & CSV Import Module
 
 ## Release Notes (2026-08-04)
 
@@ -9,95 +9,57 @@
 
 ## Overview
 
-This module handles Excel workbook parsing, formula processing, and data import into the Estate Manager database. The parser and mapping engine are now implemented.
+This module reads and accepts **Excel** (`.xlsx`, `.xls`) and **CSV** (`.csv`) uploads for estate data import. It provides a unified tabular reader, mapping engine, and FastAPI endpoints.
 
-## Implemented Components ✅
+## Implemented Components
 
-### 1. Workbook Parser (`excel/parser.py`)
-- [x] Parse .xlsx files using openpyxl
-- [x] Extract sheet data
-- [x] Preserve formatting metadata
-- [x] Handle large files (up to 50MB)
-- [x] Validate file format and size
-- [x] Extract formulas from cells
-- [x] Generate import previews
+### 1. Tabular Reader (`excel/tabular_reader.py`)
+- Unified interface for `.xlsx`, `.xls`, and `.csv`
+- File type detection and size validation (50 MB default)
+- Sheet extraction with headers, records, and sample rows
+- CSV delimiter + encoding autodetection (`utf-8-sig`, `utf-8`, `latin-1`)
 
-### 2. Sheet Mapping Engine (`excel/mapping_engine.py`)
-- [x] Member data sheet mapping
-- [x] Property data sheet mapping
-- [x] Financial data sheet mapping
-- [x] Maintenance data sheet mapping
-- [x] Field transformation support
-- [x] Default value injection
-- [x] Validation rule application
+### 2. CSV Parser (`excel/csv_parser.py`)
+- Sniffs delimiter (`,`, `;`, tab, `|`)
+- Normalizes headers and empty rows
+- Returns the same `TabularSheet` shape as Excel parsing
 
-### 3. API Endpoints (`backend/app/api/v1/endpoints/excel.py`)
-- [x] POST `/api/v1/excel/validate` - Validate file before import
-- [x] POST `/api/v1/excel/preview` - Preview import data
-- [x] POST `/api/v1/excel/import` - Execute import
+### 3. Workbook Parser (`excel/parser.py`)
+- Parses `.xlsx` workbooks using openpyxl
+- Extracts values, formulas, and previews
 
-## Planned Components (In Development)
+### 4. Sheet Mapping Engine (`excel/mapping_engine.py`)
+- Member, property, payment, and maintenance default mappings
+- Field transforms, defaults, and validation rules
 
-### 3. Formula Processing
-- [ ] Extract cell formulas
-- [ ] Convert to database logic
-- [ ] Validate calculations
-- [ ] Handle circular references
+### 5. Backend Service (`backend/app/excel/service.py`)
+- Saves uploads to temp files with correct extension
+- Validate / preview / import orchestration
+- Applies user-provided column mappings
 
-### 4. Data Validation
-- [x] Schema validation via Pydantic
-- [x] Data type checking
-- [ ] Business rule validation
-- [ ] Duplicate detection
-- [ ] Data quality scoring
+### 6. API Endpoints (`backend/app/api/v1/endpoints/excel.py`)
+- `POST /api/v1/excel/validate` — validate Excel or CSV
+- `POST /api/v1/excel/preview` — return headers + sample rows
+- `POST /api/v1/excel/import` — map and accept rows for import
 
-### 5. Import Features
-- [ ] Import history tracking
-- [ ] Rollback capability
-- [ ] Selective sheet import
-- [ ] Error reporting with row/column references
+## Accepted File Types
 
-## API Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/v1/excel/validate` | POST | Validate uploaded Excel file |
-| `/api/v1/excel/preview` | POST | Preview import data before execution |
-| `/api/v1/excel/import` | POST | Execute data import |
-
-## Technology Stack
-
-- openpyxl (Excel parsing)
-- pandas (data manipulation)
-- FastAPI (API endpoints)
-- PostgreSQL (database)
+| Extension | Format | Engine |
+|-----------|--------|--------|
+| `.xlsx` | Excel 2007+ | openpyxl |
+| `.xls` | Legacy Excel | pandas (when available) |
+| `.csv` | Comma/semicolon/tab separated | csv + Sniffer |
 
 ## Usage Example
 
 ```python
-from excel.parser import excel_parser
-from excel.mapping_engine import mapping_engine
+from excel import tabular_reader
 
-# Validate file
-excel_parser.validate_file("data.xlsx")
-
-# Load and preview
-wb = excel_parser.load_workbook("data.xlsx")
-data = excel_parser.extract_sheet_data(wb)
-
-# Map data to database fields
-mapped_data = [mapping_engine.map_row("Members", row) for row in data["sheets"]["Members"]]
+result = tabular_reader.validate("/tmp/members.csv", "members.csv")
+document = tabular_reader.read("/tmp/members.csv", "members.csv")
+preview = tabular_reader.preview("/tmp/members.csv", "members.csv")
 ```
-
-## Implementation Progress
-
-| Component | Status | Lines of Code |
-|-----------|--------|---------------|
-| parser.py | ✅ Complete | 233 lines |
-| mapping_engine.py | ✅ Complete | 201 lines |
-| API endpoints | ✅ Complete | 150 lines |
 
 ---
 
-**Last Updated**: 2026-07-20  
-**Phase 2 Target**: Complete by Week 4
+**Last Updated**: 2026-08-02

@@ -11,7 +11,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Receipt, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 import { contributionsApi } from '@/lib/api/contributions';
 import type { ContributionResponse } from '@/types';
@@ -24,6 +24,7 @@ import PageTransition from '@/components/ui/PageTransition';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import Icon from '@/components/ui/AppIcon';
+import RecordContributionModal from './components/RecordContributionModal';
 
 
 // ─── Mock fallback data ───────────────────────────────────────────────────────
@@ -165,6 +166,8 @@ const cardVariants = {
 
 export default function ContributionsPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [showRecordModal, setShowRecordModal] = useState(false);
+  const queryClient = useQueryClient();
 
   // React Query: fetch contributions from real API, fallback to mock on error
   const { data: rawContributions = [], isLoading, error } = useQuery<ContributionResponse[]>({
@@ -219,7 +222,7 @@ export default function ContributionsPage() {
               Track levy contributions, payments, penalties, and carry-forward balances
             </p>
           </div>
-          <Button size="sm" onClick={() => toast.info('Record contribution form coming soon')}>
+          <Button size="sm" onClick={() => setShowRecordModal(true)}>
             <Plus size={15} className="mr-1.5" />
             Record Contribution
           </Button>
@@ -292,6 +295,13 @@ export default function ContributionsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {showRecordModal && (
+        <RecordContributionModal
+          onClose={() => setShowRecordModal(false)}
+          onCreated={() => queryClient.invalidateQueries({ queryKey: ['contributions'] })}
+        />
+      )}
     </PageTransition>
   );
 }

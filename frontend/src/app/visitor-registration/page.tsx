@@ -4,10 +4,8 @@
  * Form fields: visitor name, ID number, vehicle registration, purpose,
  * expected date/time, contact resident.
  *
- * Submits to mock visitor management endpoint (POST /api/v1/visitors).
+ * Submits to POST /api/v1/visitor/register.
  * Shows confirmation toast + visitor reference code on success.
- *
- * MOCK: swap for real endpoint when backend visitor management exists.
  */
 'use client';
 
@@ -29,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 import Link from 'next/link';
+import { visitorApi, formatVisitorReference } from '@/lib/api/visitor';
 
 // ─── Validation Schema ────────────────────────────────────────────────────────
 
@@ -54,15 +53,6 @@ const PURPOSE_OPTIONS = [
   { value: 'maintenance', label: 'Maintenance', icon: '🛠️' },
   { value: 'other', label: 'Other', icon: '📋' },
 ];
-
-// ─── Generate visitor reference code ─────────────────────────────────────────
-
-function generateReferenceCode(): string {
-  const prefix = 'VIS';
-  const year = new Date().getFullYear();
-  const random = Math.floor(10000 + Math.random() * 90000);
-  return `${prefix}-${year}-${random}`;
-}
 
 // ─── Confirmation Card ────────────────────────────────────────────────────────
 
@@ -177,14 +167,23 @@ export default function VisitorRegistrationPage() {
   const onSubmit = async (data: VisitorFormData) => {
     setIsSubmitting(true);
     try {
-      // MOCK: swap for real endpoint when backend visitor management exists
-      // POST /api/v1/visitors
-      await new Promise((resolve) => setTimeout(resolve, 1200)); // simulate network
+      const expectedCheckIn = new Date(`${data.expected_date}T${data.expected_time}:00`);
+      const purposeParts = [
+        `Purpose: ${data.purpose}`,
+        `Resident/Unit: ${data.contact_resident}`,
+        data.vehicle_registration ? `Vehicle: ${data.vehicle_registration.toUpperCase()}` : null,
+        data.notes ? `Notes: ${data.notes}` : null,
+      ].filter(Boolean);
 
-      const code = generateReferenceCode();
+      const registration = await visitorApi.register({
+        visitor_name: data.visitor_name,
+        visitor_id_type: 'national_id',
+        visitor_id_number: data.id_number,
+        purpose: purposeParts.join(' | '),
+        expected_check_in: expectedCheckIn.toISOString(),
+      });
 
-      // Mock response — in production this would come from the API
-      // const response = await apiClient.post('/visitors', { ...data, reference_code: code });
+      const code = formatVisitorReference(registration);
 
       setReferenceCode(code);
       setSubmittedData(data);

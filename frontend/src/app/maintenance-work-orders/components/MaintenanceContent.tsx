@@ -1,6 +1,6 @@
 'use client';
-import React, { useState, useMemo } from 'react';
-import { Plus, Search, Filter, Download, Wrench } from 'lucide-react';
+import React, { useEffect, useState, useMemo } from 'react';
+import { Plus, Search, Filter, Download, Wrench, Loader2 } from 'lucide-react';
 import { MOCK_WORK_ORDERS } from '@/constants/mockData';
 import type { WorkOrderStatus, WorkOrderPriority } from '@/types';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import WorkOrderDetailModal from './WorkOrderDetailModal';
 import CreateWorkOrderModal from './CreateWorkOrderModal';
 import type { WorkOrder } from '@/types';
+import { maintenanceApi } from '@/lib/api/maintenance';
 
 const STATUS_PIPELINE: { key: 'all' | WorkOrderStatus; label: string; count?: number }[] = [
   { key: 'all', label: 'All' },
@@ -37,6 +38,9 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 export default function MaintenanceContent() {
+  const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [usingMock, setUsingMock] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | WorkOrderStatus>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | WorkOrderPriority>('all');
@@ -44,8 +48,26 @@ export default function MaintenanceContent() {
   const [createModal, setCreateModal] = useState(false);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
 
+  const loadWorkOrders = async () => {
+    setLoading(true);
+    try {
+      const rows = await maintenanceApi.listWorkOrders();
+      setWorkOrders(rows);
+      setUsingMock(false);
+    } catch {
+      setWorkOrders(MOCK_WORK_ORDERS);
+      setUsingMock(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadWorkOrders();
+  }, []);
+
   const filtered = useMemo(() => {
-    return MOCK_WORK_ORDERS.filter((wo) => {
+    return workOrders.filter((wo) => {
       const matchSearch =
         wo.woNumber.toLowerCase().includes(search.toLowerCase()) ||
         wo.unitNumber.toLowerCase().includes(search.toLowerCase()) ||
@@ -55,15 +77,15 @@ export default function MaintenanceContent() {
       const matchPriority = priorityFilter === 'all' || wo.priority === priorityFilter;
       return matchSearch && matchStatus && matchPriority;
     });
-  }, [search, statusFilter, priorityFilter]);
+  }, [workOrders, search, statusFilter, priorityFilter]);
 
   const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: MOCK_WORK_ORDERS.length };
-    MOCK_WORK_ORDERS.forEach((wo) => {
+    const counts: Record<string, number> = { all: workOrders.length };
+    workOrders.forEach((wo) => {
       counts[wo.status] = (counts[wo.status] ?? 0) + 1;
     });
     return counts;
-  }, []);
+  }, [workOrders]);
 
   const toggleRow = (id: string) => {
     const next = new Set(selectedRows);
@@ -71,18 +93,29 @@ export default function MaintenanceContent() {
     setSelectedRows(next);
   };
 
-  const totalOpenCost = MOCK_WORK_ORDERS
+  const totalOpenCost = workOrders
     .filter((wo) => wo.status !== 'closed' && wo.status !== 'cancelled')
     .reduce((s, wo) => s + wo.estimatedCost, 0);
 
+  const handleCreated = () => {
+    setCreateModal(false);
+    loadWorkOrders();
+  };
+
   return (
     <div className="space-y-5 fade-in">
+      {usingMock && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800">
+          Showing demo work orders — connect to the backend to see live data.
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Maintenance &amp; Work Orders</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {MOCK_WORK_ORDERS.filter((wo) => wo.status !== 'closed').length} open orders · R{totalOpenCost.toLocaleString()} estimated cost
+            {workOrders.filter((wo) => wo.status !== 'closed').length} open orders · KES {totalOpenCost.toLocaleString()} estimated cost
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -98,10 +131,10 @@ export default function MaintenanceContent() {
       {/* Summary KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-4 gap-3">
         {[
-          { id: 'wo-critical', label: 'Critical', count: MOCK_WORK_ORDERS.filter((w) => w.priority === 'critical' && w.status !== 'closed').length, color: 'text-danger bg-red-50 border-red-100' },
-          { id: 'wo-high', label: 'High Priority', count: MOCK_WORK_ORDERS.filter((w) => w.priority === 'high' && w.status !== 'closed').length, color: 'text-warning bg-amber-50 border-amber-100' },
-          { id: 'wo-inprog', label: 'In Progress', count: MOCK_WORK_ORDERS.filter((w) => w.status === 'in_progress').length, color: 'text-primary bg-blue-50 border-blue-100' },
-          { id: 'wo-approval', label: 'Pending Approval', count: MOCK_WORK_ORDERS.filter((w) => w.status === 'pending_approval').length, color: 'text-accent bg-orange-50 border-orange-100' },
+          { id: 'wo-critical', label: 'Critical', count: workOrders.filter((w) => w.priority === 'critical' && w.status !== 'closed').length, color: 'text-danger bg-red-50 border-red-100' },
+          { id: 'wo-high', label: 'High Priority', count: workOrders.filter((w) => w.priority === 'high' && w.status !== 'closed').length, color: 'text-warning bg-amber-50 border-amber-100' },
+          { id: 'wo-inprog', label: 'In Progress', count: workOrders.filter((w) => w.status === 'in_progress').length, color: 'text-primary bg-blue-50 border-blue-100' },
+          { id: 'wo-approval', label: 'Pending Approval', count: workOrders.filter((w) => w.status === 'pending_approval').length, color: 'text-accent bg-orange-50 border-orange-100' },
         ].map((kpi) => (
           <div key={kpi.id} className={`card-base p-4 border ${kpi.color}`}>
             <p className="text-2xl font-bold font-tabular text-foreground">{kpi.count}</p>
@@ -135,7 +168,7 @@ export default function MaintenanceContent() {
                 ].join(' ')}
               >
                 {s.label}
-                {statusCounts[s.key] > 0 && (
+                {(statusCounts[s.key] ?? 0) > 0 && (
                   <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${statusFilter === s.key ? 'bg-white/20 text-white' : 'bg-border text-muted-foreground'}`}>
                     {statusCounts[s.key]}
                   </span>
@@ -168,6 +201,12 @@ export default function MaintenanceContent() {
 
       {/* Work orders table */}
       <div className="card-base overflow-hidden">
+        {loading ? (
+          <div className="flex items-center justify-center py-16 text-muted-foreground gap-2">
+            <Loader2 size={20} className="animate-spin" />
+            Loading work orders…
+          </div>
+        ) : (
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full text-sm min-w-[1000px]">
             <thead>
@@ -199,56 +238,25 @@ export default function MaintenanceContent() {
                 </tr>
               ) : (
                 filtered.map((wo) => (
-                  <tr
-                    key={wo.id}
-                    className={`hover:bg-muted/40 transition-colors group ${selectedRows.has(wo.id) ? 'bg-primary/5' : ''} ${wo.priority === 'critical' ? 'border-l-2 border-l-danger' : ''}`}
-                  >
-                    <td className="px-4 py-3">
-                      <input type="checkbox" checked={selectedRows.has(wo.id)} onChange={() => toggleRow(wo.id)} className="w-4 h-4 rounded accent-primary" />
+                  <tr key={wo.id} className="hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => setSelectedWO(wo)}>
+                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" className="w-4 h-4 rounded accent-primary" checked={selectedRows.has(wo.id)} onChange={() => toggleRow(wo.id)} />
                     </td>
-                    <td className="px-4 py-3 font-bold text-primary font-tabular whitespace-nowrap">{wo.woNumber}</td>
-                    <td className="px-4 py-3 font-semibold text-foreground">{wo.unitNumber}</td>
-                    <td className="px-4 py-3">
-                      <span className={`status-badge text-xs ${CATEGORY_COLORS[wo.category] ?? 'bg-muted text-muted-foreground'}`}>
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-primary whitespace-nowrap">{wo.woNumber}</td>
+                    <td className="px-4 py-3 font-semibold text-foreground whitespace-nowrap">{wo.unitNumber}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${CATEGORY_COLORS[wo.category] ?? 'bg-muted text-muted-foreground'}`}>
                         {wo.category}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground max-w-[200px]">
-                      <p className="truncate text-sm">{wo.description}</p>
-                      <p className="text-xs text-muted-foreground/70 mt-0.5">By: {wo.reportedBy}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge type="priority" value={wo.priority} />
-                    </td>
-                    <td className="px-4 py-3">
-                      {wo.assignedTo ? (
-                        <div>
-                          <p className="text-sm font-semibold text-foreground">{wo.assignedTo}</p>
-                          <p className="text-xs text-muted-foreground">{wo.contractorCompany}</p>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground italic">Unassigned</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge type="workorder" value={wo.status} />
-                    </td>
-                    <td className="px-4 py-3 font-tabular text-sm text-muted-foreground whitespace-nowrap">
-                      {wo.targetDate}
-                    </td>
-                    <td className="px-4 py-3 font-tabular font-semibold text-foreground whitespace-nowrap">
-                      R{wo.estimatedCost.toLocaleString()}
-                      {wo.actualCost && wo.actualCost !== wo.estimatedCost && (
-                        <p className="text-xs text-muted-foreground">Actual: R{wo.actualCost.toLocaleString()}</p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        onClick={() => setSelectedWO(wo)}
-                        className="row-action-btn px-3 py-1.5 text-xs font-semibold bg-primary/10 text-primary rounded-lg hover:bg-primary/20 transition-colors"
-                      >
-                        View
-                      </button>
+                    <td className="px-4 py-3 text-muted-foreground max-w-[200px] truncate">{wo.description}</td>
+                    <td className="px-4 py-3 whitespace-nowrap"><StatusBadge type="priority" value={wo.priority} /></td>
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{wo.assignedTo ?? '—'}</td>
+                    <td className="px-4 py-3 whitespace-nowrap"><StatusBadge type="workorder" value={wo.status} /></td>
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{wo.targetDate}</td>
+                    <td className="px-4 py-3 font-tabular font-semibold text-foreground whitespace-nowrap">KES {wo.estimatedCost.toLocaleString()}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <button className="text-xs font-semibold text-primary hover:underline" onClick={(e) => { e.stopPropagation(); setSelectedWO(wo); }}>View</button>
                     </td>
                   </tr>
                 ))
@@ -256,16 +264,11 @@ export default function MaintenanceContent() {
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between px-4 py-3 border-t border-border bg-muted/30">
-          <span className="text-xs text-muted-foreground">Showing {filtered.length} of {MOCK_WORK_ORDERS.length} work orders</span>
-          <span className="text-xs font-semibold text-muted-foreground">
-            Total estimated: <span className="font-bold font-tabular text-foreground">R{MOCK_WORK_ORDERS.reduce((s, w) => s + w.estimatedCost, 0).toLocaleString()}</span>
-          </span>
-        </div>
+        )}
       </div>
 
       {selectedWO && <WorkOrderDetailModal wo={selectedWO} onClose={() => setSelectedWO(null)} />}
-      {createModal && <CreateWorkOrderModal onClose={() => setCreateModal(false)} />}
+      {createModal && <CreateWorkOrderModal onClose={() => setCreateModal(false)} onCreated={handleCreated} />}
     </div>
   );
 }

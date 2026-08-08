@@ -21,14 +21,16 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import PageTransition from '@/components/ui/PageTransition';
 import Icon from '@/components/ui/AppIcon';
-
+import RecordPaymentModal from '@/app/financial-management/components/RecordPaymentModal';
+import LogMaintenanceModal from './components/LogMaintenanceModal';
+import Link from 'next/link';
 
 const QUICK_ACTIONS = [
-  { label: 'Pay Contribution', icon: CreditCard, color: '#4ADE00', href: '#' },
-  { label: 'Log Maintenance', icon: Wrench, color: '#F59E0B', href: '#' },
-  { label: 'Register Visitor', icon: Users, color: '#0A1F0A', href: '/visitor-registration' },
-  { label: 'View Statement', icon: FileText, color: '#3B82F6', href: '#' },
-];
+  { id: 'pay', label: 'Pay Contribution', icon: CreditCard, color: '#4ADE00' },
+  { id: 'maintenance', label: 'Log Maintenance', icon: Wrench, color: '#F59E0B' },
+  { id: 'visitor', label: 'Register Visitor', icon: Users, color: '#0A1F0A', href: '/visitor-registration' },
+  { id: 'statement', label: 'View Statement', icon: FileText, color: '#3B82F6', href: '/contributions' },
+] as const;
 
 const containerVariants = {
   hidden: {},
@@ -45,6 +47,8 @@ export default function MemberPortalPage() {
   const [payments, setPayments] = useState<PaymentResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -127,20 +131,55 @@ export default function MemberPortalPage() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {QUICK_ACTIONS.map((action) => {
                   const Icon = action.icon;
-                  return (
-                    <motion.a
-                      key={action.label}
-                      href={action.href}
-                      whileHover={{ scale: 1.03, y: -2 }}
-                      whileTap={{ scale: 0.97 }}
-                      className="flex flex-col items-center gap-2 p-4 rounded-xl border border-border hover:border-accent transition-all duration-150 no-underline"
-                    >
+                  const content = (
+                    <>
                       <div className="w-10 h-10 rounded-xl flex items-center justify-center"
                         style={{ backgroundColor: `${action.color}20` }}>
                         <Icon size={20} style={{ color: action.color }} />
                       </div>
                       <span className="text-xs font-semibold text-foreground text-center">{action.label}</span>
-                    </motion.a>
+                    </>
+                  );
+
+                  if (action.id === 'pay') {
+                    return (
+                      <motion.button
+                        key={action.label}
+                        type="button"
+                        onClick={() => setShowPaymentModal(true)}
+                        whileHover={{ scale: 1.03, y: -2 }}
+                        whileTap={{ scale: 0.97 }}
+                        className="flex flex-col items-center gap-2 p-4 rounded-xl border border-border hover:border-accent transition-all duration-150"
+                      >
+                        {content}
+                      </motion.button>
+                    );
+                  }
+
+                  if (action.id === 'maintenance') {
+                    return (
+                      <motion.button
+                        key={action.label}
+                        type="button"
+                        onClick={() => setShowMaintenanceModal(true)}
+                        whileHover={{ scale: 1.03, y: -2 }}
+                        whileTap={{ scale: 0.97 }}
+                        className="flex flex-col items-center gap-2 p-4 rounded-xl border border-border hover:border-accent transition-all duration-150"
+                      >
+                        {content}
+                      </motion.button>
+                    );
+                  }
+
+                  return (
+                    <motion.div key={action.label} whileHover={{ scale: 1.03, y: -2 }} whileTap={{ scale: 0.97 }}>
+                      <Link
+                        href={'href' in action ? action.href : '#'}
+                        className="flex flex-col items-center gap-2 p-4 rounded-xl border border-border hover:border-accent transition-all duration-150 no-underline"
+                      >
+                        {content}
+                      </Link>
+                    </motion.div>
                   );
                 })}
               </div>
@@ -264,6 +303,23 @@ export default function MemberPortalPage() {
           </Card>
         </div>
       </PageTransition>
+
+      {showPaymentModal && (
+        <RecordPaymentModal
+          onClose={() => {
+            setShowPaymentModal(false);
+            Promise.all([contributionsApi.list(0, 10), paymentsApi.list(0, 10)])
+              .then(([c, p]) => {
+                setContributions(c);
+                setPayments(p);
+              })
+              .catch(() => undefined);
+          }}
+        />
+      )}
+      {showMaintenanceModal && (
+        <LogMaintenanceModal onClose={() => setShowMaintenanceModal(false)} />
+      )}
     </AppLayout>
   );
 }
