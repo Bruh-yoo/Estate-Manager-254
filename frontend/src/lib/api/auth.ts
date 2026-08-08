@@ -62,7 +62,6 @@ export const authApi = {
 
   /**
    * Reset password with token
-   * POST /api/v1/auth/reset-password
    */
   async resetPassword(
     token: string,
@@ -71,6 +70,33 @@ export const authApi = {
     return apiClient.post('/auth/reset-password', {
       token,
       new_password: newPassword,
+    });
+  },
+
+  /**
+   * Verify MFA login
+   */
+  async verifyMfaLogin(mfaToken: string, code: string): Promise<AuthTokens> {
+    return apiClient.post('/auth/mfa/login', {
+      mfa_token: mfaToken,
+      code,
+    });
+  },
+
+  /**
+   * Setup MFA
+   */
+  async setupMfa(): Promise<any> {
+    return apiClient.post('/auth/mfa/setup');
+  },
+
+  /**
+   * Enable MFA (verify setup)
+   */
+  async verifyMfaSetup(secret: str, code: string): Promise<any> {
+    return apiClient.post('/auth/mfa/verify', {
+      secret,
+      code,
     });
   },
 };

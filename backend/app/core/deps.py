@@ -10,16 +10,17 @@ These dependencies are used in route handlers to secure endpoints.
 They automatically validate tokens and load user information.
 """
 
-from typing import List
+from typing import List, Union, Any
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import decode_token, oauth2_scheme
 from app.db.session import get_db
-from app.models.user import User
+from app.models.user import User, UserRole
 
 
 async def get_current_user(
@@ -65,16 +66,34 @@ async def get_current_user(
     # Decode and validate the JWT token
     payload = decode_token(token)
 
-    # Extract user ID from token subject claim
-    user_id: str = payload.get("sub")
+    # ✅ NEW: Check JTI and User revocation
+    jti = payload.get("jti")
+    user_id = payload.get("sub")
+
+    if jti and await blacklist_service.is_jti_blacklisted(jti):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked (JTI)",
+        )
+
+    if user_id and await blacklist_service.is_user_revoked(user_id):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User sessions have been revoked",
+        )
+
     if not user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token: no subject",
         )
 
-    # Load user from database
-    result = await db.execute(select(User).where(User.id == UUID(user_id)))
+    # Load user from database with roles
+    result = await db.execute(
+        select(User)
+        .where(User.id == UUID(user_id))
+        .options(selectinload(User.roles).selectinload(UserRole.role))
+    )
     user = result.scalar_one_or_none()
 
     # Verify user exists
@@ -89,6 +108,20 @@ async def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account is disabled",
+        )
+
+    # Zero Trust MFA Enforcement for Privileged Roles
+    # A privileged user MUST have completed MFA (mfa_auth=True in token) regardless
+    # of whether they have enrolled yet. An unenrolled privileged user must complete
+    # enrollment via POST /auth/mfa/setup + /auth/mfa/verify before receiving
+    # full-access tokens. The login endpoint handles the enrollment redirect.
+    privileged_roles = {"superadmin", "admin", "finance", "board", "security"}
+    user_roles = {r.role.name for r in user.roles}
+
+    if (user_roles & privileged_roles) and not payload.get("mfa_auth", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="MFA authentication required for privileged accounts",
         )
 
     return user
@@ -155,62 +188,76 @@ def require_permissions(*required_permissions: str):
 
 def require_roles(*required_roles: str):
     """
-    Dependency factory that checks if user has required roles.
+    Dependency factory that checks if user has required roles AND MFA if needed.
 
-    This creates a dependency that validates the JWT token contains
-    all the required roles. If any role is missing, a 403 Forbidden
-    error is raised.
+    Loads the user's roles from the database (via get_current_user) rather than
+    reading from the JWT, because the JWT only carries permissions, not role names.
+    This ensures Zero Trust server-side validation against the latest DB state.
 
-    Roles are stored in the JWT token payload and represent the
-    user's role assignments (e.g., "admin", "finance", "board").
-
-    Note: This function expects roles to be in the token payload.
-    The current implementation stores permissions, not roles.
-    You may need to modify the token creation to include roles.
-
-    Usage in route handlers:
+    Usage:
         @app.get("/finance")
-        async def finance_route(
-            _ = Depends(require_roles("finance", "admin"))
-        ):
-            return {"message": "Finance access granted"}
-
-    Args:
-        *required_roles: Variable list of required role strings
-
-    Returns:
-        A FastAPI dependency that validates roles
+        async def finance_route(_ = Depends(require_roles("finance", "admin"))):
+            ...
     """
     async def role_checker(
-        token: str = Depends(oauth2_scheme),
+        current_user: User = Depends(get_current_user),
     ) -> List[str]:
-        """
-        Check that the user has all required roles.
-
-        Args:
-            token: JWT token from OAuth2PasswordBearer
-
-        Returns:
-            List of user roles (for potential use in handler)
-
-        Raises:
-            HTTPException: 403 if any required role is missing
-        """
-        payload = decode_token(token)
-        user_roles: List[str] = payload.get("roles", [])
-
-        # Check if user has all required roles
-        missing_roles = [
-            role for role in required_roles
-            if role not in user_roles
+        # Collect role names from the user's loaded relationships (Zero Trust)
+        user_role_names: List[str] = [
+            ur.role.name for ur in (current_user.roles or []) if ur.role
         ]
 
-        if missing_roles:
+        # MFA enforcement is already handled in get_current_user for privileged roles.
+
+        # superadmin bypass
+        if "superadmin" in user_role_names:
+            return user_role_names
+
+        # Check if user has any of the required roles (OR logic)
+        has_role = any(role in user_role_names for role in required_roles)
+
+        if not has_role:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Missing required roles: {', '.join(missing_roles)}",
+                detail=f"Missing required roles: {', '.join(required_roles)}",
             )
 
-        return user_roles
+        return user_role_names
 
     return role_checker
+
+
+async def check_ownership(
+    resource_owner_id: Union[UUID, str],
+    user: User = Depends(get_current_user),
+    allow_admin: bool = True,
+) -> None:
+    """
+    Validate that the current user owns the resource or has admin privileges.
+    """
+    if str(user.id) == str(resource_owner_id):
+        return
+
+    if allow_admin:
+        user_roles = {r.role.name for r in user.roles}
+        if "superadmin" in user_roles or "admin" in user_roles:
+            return
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Access denied: You do not own this resource",
+    )
+
+
+async def check_resource_ownership(
+    resource_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    # model: Any = ...
+) -> None:
+    """
+    Validate that the current user owns the resource or has admin privileges.
+    This is a skeleton for fine-grained authorization.
+    """
+    # Logic depends on the specific resource model
+    pass

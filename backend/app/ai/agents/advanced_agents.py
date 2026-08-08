@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 import logging
 
 from sqlalchemy import Column, Integer, String, Float, DateTime, JSON, ForeignKey
+from sqlalchemy.dialects.postgresql import UUID
 
 from app.db.base import Base
 
@@ -51,7 +52,7 @@ class AICollectionStrategy(Base):
     __tablename__ = "ai_collection_strategies"
 
     id = Column(Integer, primary_key=True)
-    member_id = Column(Integer, ForeignKey("members.id"), nullable=False)
+    member_id = Column(UUID(as_uuid=True), ForeignKey("members.id"), nullable=False)
     strategy_type = Column(String(50))  # aggressive, moderate, gentle
     effectiveness_score = Column(Float, default=0.0)
     parameters = Column(JSON)  # Strategy parameters
@@ -85,7 +86,7 @@ class AIRiskAssessment(Base):
     probability = Column(Float)  # 0-1
     impact = Column(Float)  # 0-1
     mitigation_strategy = Column(JSON)
-    owner_id = Column(Integer, ForeignKey("users.id"))
+    owner_id = Column(UUID(as_uuid=True), ForeignKey("users.id"))
     status = Column(String(20), default="active")  # active, mitigated, closed
     created_at = Column(DateTime, default=datetime.utcnow)
 

@@ -13,6 +13,12 @@ Tables:
   - ai_usage_logs: Usage tracking for billing
 """
 
+# revision identifiers, used by Alembic.
+revision = "004_ai_platform"
+down_revision = "003_finance_module"
+branch_labels = None
+depends_on = None
+
 from alembic import op
 import sqlalchemy as sa
 
@@ -50,29 +56,26 @@ def upgrade() -> None:
     op.create_index("ix_ai_messages_conversation_id", "ai_messages", ["conversation_id"])
     op.create_index("ix_ai_messages_created_at", "ai_messages", ["created_at"])
 
-    # AI Findings table
-    op.create_table(
+    # AI Findings table - Note: ai_findings is created in 001_initial_schema
+    # Adding additional columns to the existing ai_findings table
+    # Columns already in 001: id, agent_type, severity, title, description,
+    # entity_type, entity_id, recommendation, is_resolved, resolved_at, resolved_by, created_at
+    op.add_column("ai_findings", sa.Column("conversation_id", sa.Integer(), nullable=True))
+    op.add_column("ai_findings", sa.Column("finding_type", sa.String(length=50), nullable=True))
+    op.add_column("ai_findings", sa.Column("risk_level", sa.String(length=20), nullable=True))
+    op.add_column("ai_findings", sa.Column("category", sa.String(length=50), nullable=True))
+    op.add_column("ai_findings", sa.Column("evidence", sa.Text(), nullable=True))
+    op.add_column("ai_findings", sa.Column("affected_entity", sa.String(length=255), nullable=True))
+    op.add_column("ai_findings", sa.Column("affected_entity_id", sa.Integer(), nullable=True))
+    op.add_column("ai_findings", sa.Column("is_actionable", sa.Boolean(), nullable=True))
+    op.add_column("ai_findings", sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True))
+    op.create_foreign_key(
+        "fk_ai_findings_conversation_id",
         "ai_findings",
-        sa.Column("id", sa.Integer(), nullable=False),
-        sa.Column("conversation_id", sa.Integer(), nullable=True),
-        sa.Column("finding_type", sa.String(length=50), nullable=False),
-        sa.Column("risk_level", sa.String(length=20), nullable=False),
-        sa.Column("category", sa.String(length=50), nullable=False),
-        sa.Column("title", sa.String(length=255), nullable=False),
-        sa.Column("description", sa.Text(), nullable=False),
-        sa.Column("evidence", sa.Text(), nullable=True),
-        sa.Column("recommendation", sa.Text(), nullable=True),
-        sa.Column("affected_entity", sa.String(length=255), nullable=True),
-        sa.Column("affected_entity_id", sa.Integer(), nullable=True),
-        sa.Column("is_actionable", sa.Boolean(), nullable=False),
-        sa.Column("is_resolved", sa.Boolean(), nullable=False),
-        sa.Column("resolved_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("resolved_by", sa.UUID(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
-        sa.ForeignKeyConstraint(["conversation_id"], ["ai_conversations.id"], ondelete="SET NULL"),
-        sa.ForeignKeyConstraint(["resolved_by"], ["users.id"], ondelete="SET NULL"),
-        sa.PrimaryKeyConstraint("id"),
+        "ai_conversations",
+        ["conversation_id"],
+        ["id"],
+        ondelete="SET NULL",
     )
     op.create_index("ix_ai_findings_finding_type", "ai_findings", ["finding_type"])
     op.create_index("ix_ai_findings_category", "ai_findings", ["category"])

@@ -17,4 +17,4 @@ This module provides data pipeline capabilities for:
 
 ## Implementation Status
 
-**Planned** - This is a scaffold directory for Phase 35 implementation.
+**Documented implementation area** - ETL assets are organized in the repo with specification and standards links, while the current verified runtime baseline remains the frontend and backend service path.

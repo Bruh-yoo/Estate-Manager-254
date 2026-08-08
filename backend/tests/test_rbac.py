@@ -48,7 +48,7 @@ async def test_permission_check_for_different_endpoints(client: AsyncClient):
     """Test that different endpoints require different permissions."""
     # Token with members permissions
     token = create_access_token(
-        subject="test-user-id",
+        subject="00000000-0000-0000-0000-000000000000",
         permissions=["members:read"],
     )
     

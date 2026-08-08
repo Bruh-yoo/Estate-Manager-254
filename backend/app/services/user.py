@@ -12,7 +12,7 @@ The UserService handles:
 - User authentication support
 """
 
-from typing import Optional, List
+from typing import Optional, List, Any
 from uuid import UUID
 import structlog
 
@@ -23,6 +23,7 @@ from sqlalchemy.orm import selectinload
 from app.models.user import User, Role, UserRole
 from app.schemas.auth import RegisterRequest
 from app.core.security import get_password_hash
+from app.services.audit import AuditService
 
 logger = structlog.get_logger()
 
@@ -142,23 +143,9 @@ class UserService:
             logger.error("permission_fetch_error", user_id=str(user_id), error=str(e))
             return []
 
-    async def create(self, user_data: RegisterRequest) -> User:
+    async def create(self, user_data: RegisterRequest, request: Optional[Any] = None) -> User:
         """
         Create a new user.
-
-        This method:
-        1. Creates a new User object from the registration data
-        2. Hashes the password using bcrypt
-        3. Persists the user to the database
-
-        Note: This method does not assign any roles. Roles should
-        be assigned separately using assign_role().
-
-        Args:
-            user_data: Registration data from the request
-
-        Returns:
-            The created User object
         """
         user = User(
             email=user_data.email,
@@ -171,33 +158,59 @@ class UserService:
         )
 
         self.db.add(user)
+        await self.db.flush()
+
+        # Log action
+        await AuditService.log_action(
+            db=self.db,
+            action="user_created",
+            resource_type="user",
+            resource_id=str(user.id),
+            new_values={
+                "email": user.email,
+                "first_name": user.first_name,
+                "last_name": user.last_name
+            },
+            request=request
+        )
+
         await self.db.commit()
         await self.db.refresh(user)
 
         return user
 
-    async def update(self, user_id: UUID, user_data: dict) -> Optional[User]:
+    async def update(self, user_id: UUID, user_data: dict, request: Optional[Any] = None) -> Optional[User]:
         """
         Update user data.
-
-        Updates only the fields provided in user_data.
-        Fields that don't exist on the User model are ignored.
-
-        Args:
-            user_id: UUID of the user to update
-            user_data: Dictionary of fields to update
-
-        Returns:
-            Updated User object if found, None otherwise
         """
         user = await self.get_by_id(user_id)
 
         if not user:
             return None
 
+        old_values = {
+            field: getattr(user, field)
+            for field in user_data.keys()
+            if hasattr(user, field)
+        }
+
         for field, value in user_data.items():
             if hasattr(user, field) and field != "id":
                 setattr(user, field, value)
+
+        await self.db.flush()
+
+        # Log action
+        await AuditService.log_action(
+            db=self.db,
+            action="user_updated",
+            user_id=user_id,
+            resource_type="user",
+            resource_id=str(user.id),
+            old_values=old_values,
+            new_values=user_data,
+            request=request
+        )
 
         await self.db.commit()
         await self.db.refresh(user)

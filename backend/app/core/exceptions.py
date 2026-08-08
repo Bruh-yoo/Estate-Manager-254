@@ -15,10 +15,14 @@ This format makes it easy for clients to handle errors consistently.
 """
 
 from typing import Any, Optional
+import uuid
+import structlog
 
 from fastapi import HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import ConfigDict, BaseModel
+
+_logger = structlog.get_logger()
 
 
 class AppException(Exception):
@@ -171,27 +175,28 @@ def register_exception_handlers(app) -> None:
     @app.exception_handler(Exception)
     async def generic_exception_handler(request: Request, exc: Exception):
         """
-        Handle unexpected exceptions with standardized envelope.
+        Handle unexpected exceptions.
 
-        This is a catch-all handler for any exceptions not caught
-        by more specific handlers. It returns a generic error message
-        to avoid exposing internal details to clients.
-
-        In production, the actual error should be logged for debugging.
-
-        Args:
-            request: The incoming HTTP request
-            exc: The unexpected exception
-
-        Returns:
-            JSONResponse with generic error message
+        Logs the full exception with a correlation ID server-side.
+        Returns only the correlation ID and a generic message to the client
+        so that internal paths, stack traces, and DB errors are never exposed.
         """
+        error_id = str(uuid.uuid4())
+        _logger.error(
+            "unhandled_exception",
+            error_id=error_id,
+            exc_type=type(exc).__name__,
+            exc_message=str(exc),
+            path=request.url.path,
+            method=request.method,
+            exc_info=True,
+        )
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content=ResponseEnvelope(
                 success=False,
                 data=None,
-                message="Internal server error",
-                errors=[ErrorResponse(code="INTERNAL_ERROR", message=str(exc))],
+                message=f"An unexpected error occurred. Reference: {error_id}",
+                errors=[ErrorResponse(code="INTERNAL_ERROR", message=f"Reference: {error_id}")],
             ).model_dump(),
         )

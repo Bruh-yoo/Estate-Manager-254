@@ -60,10 +60,10 @@ class Settings(BaseSettings):
     # Database Configuration
     # =========================================================================
 
-    POSTGRES_USER: str = "estate_user"
+    POSTGRES_USER: str = ""
     """PostgreSQL database username."""
 
-    POSTGRES_PASSWORD: str = "estate_password"
+    POSTGRES_PASSWORD: str = ""
     """PostgreSQL database password."""
 
     POSTGRES_DB: str = "estate_db"
@@ -74,6 +74,14 @@ class Settings(BaseSettings):
 
     POSTGRES_PORT: int = 5432
     """PostgreSQL database port number."""
+
+    @field_validator("POSTGRES_PASSWORD", check_fields=False)
+    @classmethod
+    def validate_postgres_password(cls, v: str, info: ValidationInfo) -> str:
+        """Require POSTGRES_PASSWORD in production."""
+        if not v and info.data.get("ENVIRONMENT") == "production":
+            raise ValueError("POSTGRES_PASSWORD must be set in production")
+        return v
 
     DATABASE_URL: Optional[str] = None
     """
@@ -87,7 +95,7 @@ class Settings(BaseSettings):
     @classmethod
     def assemble_db_connection(cls, v: Optional[str], info) -> str:
         """Assemble a database connection string, falling back to SQLite for local tests."""
-        if isinstance(v, str):
+        if isinstance(v, str) and v:
             return v
 
         if info.data.get("ENVIRONMENT") == "test" or info.data.get("PYTEST_ALLOW_SQLITE") == "1":
@@ -152,26 +160,36 @@ class Settings(BaseSettings):
     """Application secret key for general cryptographic operations."""
 
     JWT_SECRET_KEY: str = ""
-    """Secret key for JWT token signing."""
+    """Secret key for JWT token signing (fallback for HS256)."""
 
-    @field_validator("SECRET_KEY", check_fields=False)
+    JWT_PRIVATE_KEY: Optional[str] = None
+    """RSA Private Key for RS256 signing."""
+
+    JWT_PUBLIC_KEY: Optional[str] = None
+    """RSA Public Key for RS256 verification."""
+
+    @field_validator("JWT_PRIVATE_KEY", check_fields=False)
     @classmethod
-    def validate_secret_key(cls, v: str, info: ValidationInfo) -> str:
-        """Ensure SECRET_KEY is set in environment."""
-        if not v:
-            raise ValueError("SECRET_KEY must be set in environment variables")
-        return v
+    def load_private_key(cls, v: Optional[str]) -> str:
+        if v: return v
+        try:
+            with open("certs/private_key.pem", "r") as f:
+                return f.read()
+        except Exception:
+            return ""
 
-    @field_validator("JWT_SECRET_KEY", check_fields=False)
+    @field_validator("JWT_PUBLIC_KEY", check_fields=False)
     @classmethod
-    def validate_jwt_secret_key(cls, v: str, info: ValidationInfo) -> str:
-        """Ensure JWT_SECRET_KEY is set in environment."""
-        if not v:
-            raise ValueError("JWT_SECRET_KEY must be set in environment variables")
-        return v
+    def load_public_key(cls, v: Optional[str]) -> str:
+        if v: return v
+        try:
+            with open("certs/public_key.pem", "r") as f:
+                return f.read()
+        except Exception:
+            return ""
 
-    JWT_ALGORITHM: str = "HS256"
-    """Algorithm used for JWT signing. HS256 is HMAC with SHA-256."""
+    JWT_ALGORITHM: str = "RS256"
+    """Algorithm used for JWT signing. RS256 is recommended for production."""
 
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     """
@@ -193,7 +211,7 @@ class Settings(BaseSettings):
     # CORS Configuration
     # =========================================================================
 
-    BACKEND_CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:8000"]
+    BACKEND_CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:4028", "http://localhost:8000"]
     """
     List of allowed CORS origins.
 
@@ -284,8 +302,8 @@ class Settings(BaseSettings):
     MINIO_BUCKET: str = "estate-documents"
     """Default bucket name for document storage."""
 
-    MINIO_SECURE: bool = False
-    """Use HTTPS for MinIO connections."""
+    MINIO_SECURE: bool = True
+    """Use HTTPS for MinIO connections. Defaults to True for security."""
 
     # =========================================================================
     # Monitoring Configuration
@@ -342,6 +360,19 @@ class Settings(BaseSettings):
 
     QUICKBOOKS_REDIRECT_URI: str = ""
     """QuickBooks OAuth redirect URI."""
+
+    # =========================================================================
+    # Cookie Configuration
+    # =========================================================================
+
+    COOKIE_SECURE: bool = True
+    """Set Secure flag on auth cookies. Should be True in production (HTTPS)."""
+
+    COOKIE_HTTPONLY: bool = True
+    """Set HttpOnly flag on auth cookies to prevent JS access."""
+
+    COOKIE_SAMESITE: str = "strict"
+    """SameSite policy for auth cookies: strict, lax, or none."""
 
     # =========================================================================
     # Pydantic Configuration

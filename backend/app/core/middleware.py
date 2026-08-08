@@ -136,18 +136,32 @@ def setup_middleware(app):
         """
         Prevent oversized requests (DoS protection).
 
-        This middleware checks the Content-Length header for POST, PUT, and PATCH
-        requests and rejects requests that exceed the maximum allowed size.
+        Streams the request body and counts actual bytes received,
+        which cannot be bypassed by omitting the Content-Length header
+        (e.g. chunked transfer encoding attacks).
         """
         if request.method in ["POST", "PUT", "PATCH"]:
+            # Fast-path: reject immediately if Content-Length is declared and too large
             content_length = request.headers.get("content-length")
             if content_length and int(content_length) > MAX_REQUEST_SIZE:
                 return JSONResponse(
                     status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
-                    content={
-                        "success": False,
-                        "message": "Request body too large",
-                    }
+                    content={"success": False, "message": "Request body too large"},
+                )
+
+            # Slow-path: read and count bytes for chunked / no Content-Length requests.
+            # Use request.body() (not request.stream()) so the body is cached and
+            # still available for FastAPI to parse afterward. Streaming consumes
+            # the body, causing every POST/PUT/PATCH to fail with 422 "Field required".
+            try:
+                body = await request.body()
+            except Exception:
+                return await call_next(request)
+            body_size = len(body or b"")
+            if body_size > MAX_REQUEST_SIZE:
+                return JSONResponse(
+                    status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
+                    content={"success": False, "message": "Request body too large"},
                 )
 
         return await call_next(request)
@@ -156,25 +170,10 @@ def setup_middleware(app):
     async def log_requests(request, call_next):
         """
         Log all HTTP requests.
-
-        This middleware logs request information after the response is generated,
-        including:
-        - HTTP method (GET, POST, etc.)
-        - Request path
-        - Response status code
-        - Request duration in milliseconds
-
-        The log entry is structured for easy parsing and analysis.
-
-        Args:
-            request: The incoming HTTP request
-            call_next: Function to call the next middleware/handler
-
-        Returns:
-            The HTTP response
         """
         # Record start time for duration calculation
         start_time = time.time()
+        request_id = getattr(request.state, "request_id", "unknown")
 
         # Process the request through the application
         response = await call_next(request)
@@ -189,6 +188,7 @@ def setup_middleware(app):
             path=request.url.path,
             status_code=response.status_code,
             duration_ms=round(duration * 1000, 2),
+            request_id=request_id,
         )
 
         return response

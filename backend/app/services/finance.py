@@ -131,7 +131,7 @@ class FinanceService:
         # Create transaction
         db_transaction = Transaction(
             gl_account_id=data.gl_account_id,
-            date=data.date,
+            date=data.transaction_date,
             amount=data.amount,
             transaction_type=data.transaction_type,
             description=data.description,

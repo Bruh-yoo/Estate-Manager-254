@@ -212,7 +212,7 @@ echo "=================================="
             script += "\n# Seed data\necho 'Seeding initial data...'\npython -m backend.scripts.seed_data\n"
 
         # Health checks
-        script += f"\n# Health checks\n"
+        script += "\n# Health checks\n"
         for health_check in config.health_checks[:3]:
             script += f'echo "Health check: {health_check}"\n'
 
@@ -301,7 +301,7 @@ class DeploymentOrchestrator:
                 commands.append(f"echo 'Deploying Phase {phase}...'")
 
                 if config.requires_migration:
-                    commands.append(f"alembic upgrade head")
+                    commands.append("alembic upgrade head")
 
                 commands.append("")
 

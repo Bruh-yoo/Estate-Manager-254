@@ -12,7 +12,7 @@ approval_status: "Approved"
 
 ## Overview
 
-This directory contains Architecture Decision Records (ADRs) for the Estate Manager project. ADRs document significant architectural decisions made during the project.
+This directory contains Architecture Decision Records (ADRs) for the Estate Manager project. ADRs document significant architectural decisions made during the project and now reflect the verified runtime baseline: the frontend runs on Next.js 16 on port 4028, and the backend auth suite has been validated against the PostgreSQL async DB path.
 
 ## Index
 

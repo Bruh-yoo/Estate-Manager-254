@@ -56,7 +56,7 @@ def _member_detail_response(member) -> MemberDetailResponse:
     return response
 
 
-@router.get("/", response_model=List[MemberResponse])
+@router.get("", response_model=List[MemberResponse])
 async def get_members(
     skip: int = 0,
     limit: int = 100,
@@ -90,24 +90,12 @@ async def get_member(
     member_id: UUID,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("members:read")),
 ) -> Any:
     """
     Get member by ID.
 
     Returns detailed information about a specific member.
-    Requires 'members:read' permission.
-
-    Args:
-        member_id: UUID of the member to retrieve
-        db: Database session
-        current_user: Authenticated user (loaded from JWT token)
-
-    Returns:
-        MemberDetailResponse with member details
-
-    Raises:
-        HTTPException: 404 if member not found
+    Allows users to view their own profile, or admins with 'members:read'.
     """
     service = MemberService(db)
     member = await service.get_by_id(member_id)
@@ -118,10 +106,21 @@ async def get_member(
             detail="Member not found",
         )
 
+    # Authorization: Owner or 'members:read' permission
+    from app.services.user import UserService
+    user_service = UserService(db)
+    permissions = await user_service.get_user_permissions(current_user.id)
+
+    if str(current_user.id) != str(member_id) and "members:read" not in permissions:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to view this profile",
+        )
+
     return _member_detail_response(member)
 
 
-@router.post("/", response_model=MemberResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=MemberResponse, status_code=status.HTTP_201_CREATED)
 async def create_member(
     member_data: MemberCreate,
     db: AsyncSession = Depends(get_db),

@@ -1,18 +1,23 @@
 """
 Visitor Management API endpoints.
+
+This module provides visitor management endpoints:
+- Visitor registration (resident-initiated, auth-only)
+- Visitor check-in (security role required)
+- Visitor check-out (security role required)
 """
 
 from typing import Any, List
-from fastapi import APIRouter, Depends, HTTPException, status
+
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_roles
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.combined_modules import (
     VisitorRegistrationCreate,
     VisitorRegistrationResponse,
-    VisitorCheckInOut,
     VisitorLogResponse,
 )
 from app.services.combined_services import DomainServicesHub
@@ -26,13 +31,16 @@ async def register_visitor(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Register a new visitor."""
+    """Register a new visitor.
+
+    Auth-only (no role gate): residents pre-register their own visitors.
+    Security staff use POST /gate/access for ad-hoc gate access.
+    """
     service = DomainServicesHub(db)
-    # Using currently logged in user as host for simplicity in this stub
     registration = await service.register_visitor(
         visitor_name=data.visitor_name,
         purpose=data.purpose,
-        host_member_id=current_user.id,  # Assume User ID can be used as host_member_id
+        host_member_id=current_user.id,
         expected_check_in=data.expected_check_in,
         expected_check_out=data.expected_check_out,
         user_id=current_user.id,
@@ -47,8 +55,13 @@ async def check_in_visitor(
     registration_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """Check in a visitor."""
+    """Check in a visitor.
+
+    Requires security, admin, or superadmin role — only security personnel
+    should be able to mark visitors as arrived at the gate.
+    """
     service = DomainServicesHub(db)
     log = await service.check_in_visitor(registration_id, current_user.id)
     await db.commit()
@@ -60,8 +73,13 @@ async def check_out_visitor(
     registration_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """Check out a visitor."""
+    """Check out a visitor.
+
+    Requires security, admin, or superadmin role — only security personnel
+    should be able to close out visitor logs.
+    """
     service = DomainServicesHub(db)
     log = await service.check_out_visitor(registration_id, current_user.id)
     await db.commit()

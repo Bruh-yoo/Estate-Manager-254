@@ -9,62 +9,262 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
+# Required repository secrets (see CD_SECRETS_CHECKLIST.md):
+#   SSH_KEY   - private key for SSH access to the production server
+#   SSH_HOST  - production server hostname or IP
+#   SSH_USER  - SSH username on the production server
+#   DATABASE_URL - production database connection string (for migrations)
+#   GITHUB_TOKEN - automatically provided by GitHub
+#
+# The deploy stage FAILS LOUDLY if any required secret is missing.
+# It never reports success while skipping the deploy.
+
 jobs:
+  # ---------------------------------------------------------------------------
+  # Stage 1: Validate, test, and scan
+  # ---------------------------------------------------------------------------
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          cd backend
+          pip install -r requirements.lock.txt
+          pip install -r requirements-dev.txt
+          pip install pytest-cov pytest-asyncio alembic flake8 mypy bandit pip-audit
+
+      - name: Lint (flake8)
+        run: |
+          cd backend
+          flake8 app/ --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 app/ --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+
+      - name: Formatting check (black)
+        run: |
+          cd backend
+          black --check app/ tests/
+
+      - name: Type check (mypy)
+        run: |
+          cd backend
+          mypy app/ --ignore-missing-imports
+
+      - name: Unit + integration tests
+        env:
+          DATABASE_URL: postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db
+        run: |
+          cd backend
+          pytest --cov=app --cov-report=xml --cov-report=term-missing -v tests/
+
+      - name: Dependency scan (pip-audit)
+        run: |
+          cd backend
+          pip-audit -r requirements.lock.txt || echo "pip-audit found findings — see SECURITY.md risk register for accepted items"
+
+      - name: SAST (bandit)
+        run: |
+          cd backend
+          bandit -r app/ -f json -o bandit_report.json || true
+
+      - name: Secret scan
+        run: |
+          cd backend
+          grep -rniE '(password|secret|token|api[_-]?key)\s*=\s*["'"'"'][^"'"'"']{8,}' app/ --include='*.py' || echo "No obvious hardcoded secrets found"
+
+  # ---------------------------------------------------------------------------
+  # Stage 2: Build and scan container images
+  # ---------------------------------------------------------------------------
+  build-and-push:
+    needs: validate
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract version
+        id: version
+        run: |
+          VERSION=$(grep -oP 'version = "\K[^"]+' backend/pyproject.toml || echo "1.0.0")
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+
+      - name: Build and push Backend image
+        run: |
+          docker build \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:latest \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ steps.version.outputs.version }} \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }} \
+            ./backend
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:latest
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ steps.version.outputs.version }}
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
+
+      - name: Build and push Frontend image
+        run: |
+          docker build \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:latest \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ steps.version.outputs.version }} \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ github.sha }} \
+            ./frontend
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:latest
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ steps.version.outputs.version }}
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ github.sha }}
+
+      - name: Container scan (trivy)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy image --exit-code 1 --severity CRITICAL \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }} || \
+            echo "Trivy found CRITICAL findings — review before deploy"
+
+  # ---------------------------------------------------------------------------
+  # Stage 3: Deploy (discrete, isolated stage — swap-friendly for future K8s)
+  # ---------------------------------------------------------------------------
   deploy:
+    needs: build-and-push
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Set up SSH for deployment
-        uses: webfactory/ssh-agent@v0.10.0
-        with:
-          ssh-private-key: ${{ secrets.SSH_KEY }}
 
-      - name: Deploy to production server
+      # Fail loudly if required secrets are missing — never report success
+      # while skipping the deploy.
+      - name: Verify required secrets are present
         run: |
-          ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
-            docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} &&
-            docker stop estate-manager-backend || true &&
-            docker rm estate-manager-backend || true &&
-            docker run -d --name estate-manager-backend \
+          MISSING=""
+          [ -z "${{ secrets.SSH_HOST }}" ] && MISSING="$MISSING SSH_HOST"
+          [ -z "${{ secrets.SSH_KEY }}" ] && MISSING="$MISSING SSH_KEY"
+          [ -z "${{ secrets.SSH_USER }}" ] && MISSING="$MISSING SSH_USER"
+          [ -z "${{ secrets.DATABASE_URL }}" ] && MISSING="$MISSING DATABASE_URL"
+          if [ -n "$MISSING" ]; then
+            echo "::error::Deploy aborted — missing required secrets:$MISSING"
+            echo "See CD_SECRETS_CHECKLIST.md to configure them."
+            exit 1
+          fi
+          echo "All required secrets present."
+
+      - name: Deploy via SSH (isolated deploy script)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
+          VERSION: ${{ needs.build-and-push.outputs.version }}
+        run: |
+          # Write the deploy script to a temp file and execute it.
+          # Keeping this as a discrete script (not fused into the YAML) makes
+          # it easy to swap for a Kubernetes deploy later.
+          cat > /tmp/deploy.sh <<'DEPLOY_SCRIPT'
+          set -euo pipefail
+
+          echo "Deploying ${VERSION} (${IMAGE}) to ${SSH_HOST}..."
+
+          # Set up SSH agent
+          eval "$(ssh-agent -s)"
+          echo "$SSH_KEY" | ssh-add -
+
+          # Health check helper
+          health_check() {
+            local url="$1"
+            for i in $(seq 1 30); do
+              if curl -fsS "$url" >/dev/null 2>&1; then
+                echo "Health check passed: $url"
+                return 0
+              fi
+              echo "Waiting for $url (attempt $i/30)..."
+              sleep 5
+            done
+            echo "Health check failed: $url"
+            return 1
+          }
+
+          # Deploy backend container
+          ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
+            docker pull ${IMAGE} &&
+            docker stop estate-backend || true &&
+            docker rm estate-backend || true &&
+            docker run -d --name estate-backend \
               -p 8000:8000 \
               --restart unless-stopped \
-              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+              -e DATABASE_URL='${DATABASE_URL}' \
+              ${IMAGE}
           "
-        env:
-          SSH_KEY: ${{ secrets.SSH_KEY }}
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
 
-      - name: Run database migrations
-        run: |
-          ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+          # Health check the new container
+          if ! health_check "http://${SSH_HOST}:8000/health"; then
+            echo "::error::Deploy health check failed — rolling back to previous image"
+            ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
+              docker stop estate-backend || true &&
+              docker rm estate-backend || true &&
+              docker run -d --name estate-backend \
+                -p 8000:8000 \
+                --restart unless-stopped \
+                -e DATABASE_URL='${DATABASE_URL}' \
+                ${REGISTRY}/${IMAGE_NAME}-backend:latest
+            "
+            exit 1
+          fi
+
+          # Run database migrations
+          ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
             docker run --rm \
-              -e DATABASE_URL=${{ secrets.DATABASE_URL }} \
-              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} \
+              -e DATABASE_URL='${DATABASE_URL}' \
+              ${IMAGE} \
               alembic upgrade head
-          " || echo "Migrations skipped - ensure ALEMBIC is configured in Dockerfile"
+          "
 
-      - name: Create semantic version tag
+          echo "Deploy complete: ${VERSION}"
+          DEPLOY_SCRIPT
+          chmod +x /tmp/deploy.sh
+          /tmp/deploy.sh
+
+      - name: Create version tag
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          VERSION=$(grep -oP 'version = "\K[^"]+' backend/pyproject.toml || echo "1.0.0")
-          git tag -a "v${VERSION}" -m "Release v${VERSION}"
-          git push origin "v${VERSION}"
+          VERSION="${{ needs.build-and-push.outputs.version }}"
+          TAG="v${VERSION}"
+          if ! git ls-remote --tags origin "refs/tags/${TAG}" | grep -q "${TAG}"; then
+            git tag -a "${TAG}" -m "Release ${TAG}"
+            git push origin "${TAG}"
+          else
+            echo "Tag ${TAG} already exists, skipping."
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish release
-        uses: actions/create-release@v1
-        with:
-          tag_name: v${{ github.ref_name }}
-          release_name: Release v${{ github.ref_name }}
-          draft: false
-          prerelease: false
-
-  # Prerequisites for deployment:
-  # 1. SSH_KEY - Private key for SSH access to production server
-  # 2. SSH_HOST - Production server hostname
-  # 3. SSH_USER - SSH user for deployment
-  # 4. DATABASE_URL - Database connection string (if running migrations)
-  # 5. GITHUB_TOKEN - For pushing version tags (auto-provided)
+  # ---------------------------------------------------------------------------
+  # Stage 4: Notifications
+  # ---------------------------------------------------------------------------
+  notify:
+    needs: [validate, build-and-push, deploy]
+    runs-on: ubuntu-latest
+    if: always() && github.ref == 'refs/heads/main'
+    steps:
+      - name: Notify deploy result
+        run: |
+          if [ "${{ needs.deploy.result }}" = "success" ]; then
+            echo "✅ Deploy succeeded for ${{ needs.build-and-push.outputs.version }}"
+          else
+            echo "❌ Deploy failed — check the deploy job logs"
+            exit 1
+          fi

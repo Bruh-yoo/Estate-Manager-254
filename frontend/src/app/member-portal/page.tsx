@@ -52,8 +52,8 @@ export default function MemberPortalPage() {
 
   useEffect(() => {
     Promise.all([
-      contributionsApi.list(0, 10),
-      paymentsApi.list(0, 10),
+      contributionsApi.list({ skip: 0, limit: 10 }),
+      paymentsApi.list({ skip: 0, limit: 10 }),
     ])
       .then(([c, p]) => {
         setContributions(c);

@@ -31,7 +31,7 @@ from app.services.property import PropertyService
 router = APIRouter()
 
 
-@router.get("/", response_model=List[PlotResponse])
+@router.get("", response_model=List[PlotResponse])
 async def get_plots(
     skip: int = 0,
     limit: int = 100,
@@ -64,24 +64,12 @@ async def get_plot(
     plot_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("properties:read")),
 ) -> Any:
     """
     Get plot by ID.
 
     Returns detailed information about a specific property.
-    Requires 'properties:read' permission.
-
-    Args:
-        plot_id: Integer ID of the plot to retrieve
-        db: Database session
-        current_user: Authenticated user (loaded from JWT token)
-
-    Returns:
-        PlotDetailResponse with plot details
-
-    Raises:
-        HTTPException: 404 if plot not found
+    Allows owners to view their own property, or admins with 'properties:read'.
     """
     service = PropertyService(db)
     plot = await service.get_plot_by_id(plot_id)
@@ -92,10 +80,23 @@ async def get_plot(
             detail="Plot not found",
         )
 
+    # Authorization: Owner or 'properties:read' permission
+    from app.services.user import UserService
+    user_service = UserService(db)
+    permissions = await user_service.get_user_permissions(current_user.id)
+
+    is_owner = await service.is_owner(plot_id, current_user.id)
+
+    if not is_owner and "properties:read" not in permissions:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to view this property",
+        )
+
     return PlotDetailResponse.model_validate(plot)
 
 
-@router.post("/", response_model=PlotResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=PlotResponse, status_code=status.HTTP_201_CREATED)
 async def create_plot(
     plot_data: PlotCreate,
     db: AsyncSession = Depends(get_db),

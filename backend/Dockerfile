@@ -10,16 +10,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install poetry
-RUN pip install --no-cache-dir poetry
+# Copy pinned lock file — exact versions, reproducible builds
+# requirements.lock.txt is generated from requirements.txt via:
+#   pip-compile requirements.txt --output-file requirements.lock.txt --no-config
+# Regenerate after any change to requirements.txt
+COPY requirements.lock.txt ./
 
-# Copy dependency files
-COPY pyproject.toml ./
-COPY poetry.lock* ./
-
-# Use poetry to install dependencies
-RUN poetry config virtualenvs.create false && \
-    poetry install --only main --no-interaction --no-ansi
+# Install from pinned lock file — no floating ranges, no surprise upgrades
+RUN pip install --no-cache-dir -r requirements.lock.txt
 
 # Production stage
 FROM python:3.11-slim

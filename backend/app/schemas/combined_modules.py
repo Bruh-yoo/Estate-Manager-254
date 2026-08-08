@@ -5,7 +5,8 @@ Schemas for Maintenance, Visitor, Communications, Gate Control modules.
 from datetime import datetime
 from typing import Optional, List
 from decimal import Decimal
-from pydantic import BaseModel, Field
+from uuid import UUID
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ==================== MAINTENANCE SCHEMAS ====================
@@ -24,13 +25,12 @@ class MaintenanceRequestCreate(MaintenanceRequestBase):
 class MaintenanceRequestResponse(MaintenanceRequestBase):
     id: int
     status: str
-    requested_by: Optional[str] = None
+    requested_by: Optional[UUID] = None
     requested_at: datetime
     completed_at: Optional[datetime] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class MaintenanceWorkOrderCreate(BaseModel):
@@ -51,8 +51,7 @@ class MaintenanceWorkOrderResponse(BaseModel):
     start_date: Optional[datetime] = None
     completion_date: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class MaintenanceAssetCreate(BaseModel):
@@ -70,8 +69,7 @@ class MaintenanceAssetResponse(MaintenanceAssetCreate):
     last_maintained: Optional[datetime] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ==================== VISITOR SCHEMAS ====================
@@ -88,14 +86,13 @@ class VisitorRegistrationCreate(BaseModel):
 
 class VisitorRegistrationResponse(VisitorRegistrationCreate):
     id: int
-    host_member_id: str
+    host_member_id: UUID
     status: str
-    registered_by: Optional[str] = None
+    registered_by: Optional[UUID] = None
     registered_at: datetime
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class VisitorCheckInOut(BaseModel):
@@ -109,19 +106,18 @@ class VisitorLogResponse(BaseModel):
     registration_id: int
     check_in_at: Optional[datetime] = None
     check_out_at: Optional[datetime] = None
-    checked_in_by: Optional[str] = None
-    checked_out_by: Optional[str] = None
+    checked_in_by: Optional[UUID] = None
+    checked_out_by: Optional[UUID] = None
     notes: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ==================== COMMUNICATIONS SCHEMAS ====================
 
 class CommunicationsMessageCreate(BaseModel):
-    recipient_id: str
+    recipient_id: UUID
     message_type: str
     channel: str
     subject: Optional[str] = None
@@ -130,7 +126,7 @@ class CommunicationsMessageCreate(BaseModel):
 
 class CommunicationsMessageResponse(CommunicationsMessageCreate):
     id: int
-    sender_id: str
+    sender_id: UUID
     status: str
     sent_at: Optional[datetime] = None
     delivered_at: Optional[datetime] = None
@@ -139,8 +135,7 @@ class CommunicationsMessageResponse(CommunicationsMessageCreate):
     error_message: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CommunicationsTemplateCreate(BaseModel):
@@ -153,11 +148,10 @@ class CommunicationsTemplateCreate(BaseModel):
 
 class CommunicationsTemplateResponse(CommunicationsTemplateCreate):
     id: int
-    created_by: Optional[str] = None
+    created_by: Optional[UUID] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CommunicationsBulkSend(BaseModel):
@@ -173,7 +167,7 @@ class CommunicationsBulkSend(BaseModel):
 
 class GateAccessCreate(BaseModel):
     access_type: str
-    member_id: Optional[str] = None
+    member_id: Optional[UUID] = None
     visitor_id: Optional[int] = None
     vehicle_plate: Optional[str] = None
     access_level: str = "standard"
@@ -184,12 +178,11 @@ class GateAccessCreate(BaseModel):
 class GateAccessResponse(GateAccessCreate):
     id: int
     is_active: bool
-    granted_by: Optional[str] = None
+    granted_by: Optional[UUID] = None
     granted_at: datetime
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class GateAccessValidation(BaseModel):
@@ -204,5 +197,4 @@ class GateAccessLogResponse(BaseModel):
     reason_denied: Optional[str] = None
     accessed_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

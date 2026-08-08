@@ -30,7 +30,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import get_current_user, verify_permission
+from app.core.deps import get_current_user
+from app.core.security import verify_permission
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.finance import (
@@ -152,25 +153,6 @@ async def update_gl_account(
 
     await db.commit()
     return account
-
-
-@router.delete("/gl-accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_gl_account(
-    account_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> None:
-    """Delete GL account."""
-    await verify_permission(current_user, "finance:write", db)
-
-    service = FinanceService(db)
-    try:
-        success = await service.delete_gl_account(account_id)
-        if not success:
-            raise HTTPException(status_code=404, detail="GL account not found")
-        await db.commit()
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
 
 
 # ==================== TRANSACTIONS ====================

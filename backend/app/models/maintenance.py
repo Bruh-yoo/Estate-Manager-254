@@ -14,7 +14,7 @@ from typing import Optional, TYPE_CHECKING
 from uuid import UUID
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, Boolean, func, Index, Date, Numeric
+from sqlalchemy import DateTime, ForeignKey, String, Text, Boolean, func, Index, Date, Numeric, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -31,9 +31,19 @@ class MaintenanceRequest(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
+    title: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+
     issue_type: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True
     )  # plumbing, electrical, painting, etc.
+
+    @property
+    def category(self):
+        return self.issue_type
+
+    @category.setter
+    def category(self, value):
+        self.issue_type = value
 
     description: Mapped[str] = mapped_column(Text, nullable=False)
 
@@ -105,10 +115,17 @@ class MaintenanceWorkOrder(Base):
     plot_id: Mapped[int] = mapped_column(
         ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    vendor_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("maintenance_vendors.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     work_order_number: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True, unique=True
     )
+
+    title: Mapped[str] = mapped_column(String(255))
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    priority: Mapped[str] = mapped_column(String(20), default="medium")
 
     assigned_to: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)  # Vendor name
 
@@ -153,13 +170,14 @@ class MaintenanceAsset(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
-    plot_id: Mapped[int] = mapped_column(
-        ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
+    plot_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("plots.id", ondelete="CASCADE"), nullable=True, index=True
     )
 
     asset_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    location: Mapped[str] = mapped_column(String(255), nullable=False)
+    serial_number: Mapped[Optional[str]] = mapped_column(String(100))
+    location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     purchase_date: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)
     warranty_end: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)
@@ -197,7 +215,7 @@ class Vendor(Base):
     contact_person: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    services: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    services: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     rating: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(

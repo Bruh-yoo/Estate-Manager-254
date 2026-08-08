@@ -1,46 +1,49 @@
-"""Audit logging service."""
-
-from datetime import datetime
+from typing import Any, Optional
 from uuid import UUID
+from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.audit import AuditLog
-import structlog
-
-logger = structlog.get_logger()
-
 
 class AuditService:
-    """Log sensitive actions for compliance."""
+    """Service for managing audit logs."""
 
-    def __init__(self, db: AsyncSession):
-        self.db = db
-
+    @staticmethod
     async def log_action(
-        self,
-        user_id: UUID,
+        db: AsyncSession,
         action: str,
-        resource_type: str,
-        resource_id: str,
-        details: dict = None,
+        user_id: Optional[UUID] = None,
+        resource_type: Optional[str] = None,
+        resource_id: Optional[str] = None,
+        old_values: Optional[dict] = None,
+        new_values: Optional[dict] = None,
+        request: Optional[Request] = None,
+        risk_score: float = 0.0,
     ) -> AuditLog:
-        """Log an audit event."""
-        audit = AuditLog(
+        """Log a user or system action."""
+
+        ip_address = None
+        user_agent = None
+        request_id = None
+
+        if request:
+            ip_address = request.client.host if request.client else None
+            user_agent = request.headers.get("user-agent")
+            request_id = getattr(request.state, "request_id", None)
+
+        log = AuditLog(
             user_id=user_id,
             action=action,
             resource_type=resource_type,
             resource_id=resource_id,
-            details=details or {},
-            timestamp=datetime.now(),
-        )
-        self.db.add(audit)
-        await self.db.commit()
-
-        logger.info(
-            "audit_event",
-            user_id=str(user_id),
-            action=action,
-            resource_type=resource_type,
-            resource_id=resource_id,
+            old_values=old_values,
+            new_values=new_values,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            request_id=request_id,
+            risk_score=risk_score
         )
 
-        return audit
+        db.add(log)
+        # We flush but don't commit here, allowing the caller to manage the transaction
+        await db.flush()
+        return log

@@ -2,10 +2,10 @@
 Governance API schemas - Meetings, resolutions, votes, minutes.
 """
 
-from datetime import datetime
-from typing import Optional, List
+from datetime import datetime, date
+from typing import Optional, List, Union
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # Meeting Schemas
@@ -43,8 +43,7 @@ class GovernanceMeetingResponse(GovernanceMeetingBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Resolution Schemas
@@ -85,8 +84,7 @@ class GovernanceResolutionResponse(GovernanceResolutionBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Vote Schemas
@@ -94,6 +92,7 @@ class GovernanceResolutionResponse(GovernanceResolutionBase):
 class GovernanceVoteCreate(BaseModel):
     """Create vote request."""
     resolution_id: int
+    member_id: Optional[str] = None
     vote: str = Field(..., description="yes, no, abstain")
     rationale: Optional[str] = None
     proxy_voter_id: Optional[str] = None
@@ -103,14 +102,13 @@ class GovernanceVoteResponse(BaseModel):
     """Vote response."""
     id: int
     resolution_id: int
-    voter_id: str
+    voter_id: Union[UUID, str]
     vote: str
     rationale: Optional[str] = None
     proxy_voter_id: Optional[str] = None
     voted_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Minutes Schemas
@@ -148,8 +146,7 @@ class GovernanceMinutesResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Report Schemas
@@ -194,7 +191,7 @@ class GovernanceDashboard(BaseModel):
 class MeetingAttendeeBase(BaseModel):
     """Base meeting attendee schema."""
     meeting_id: int
-    member_id: Optional[str] = None
+    member_id: Optional[Union[UUID, str]] = None
     status: str = Field("invited", description="invited, attended, absent")
 
 
@@ -214,41 +211,39 @@ class MeetingAttendeeResponse(MeetingAttendeeBase):
     attended_at: Optional[datetime] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ============================================================================
 # Board Role Schemas
 # ============================================================================
 
-class BoardRoleBase(BaseModel):
+class GovernanceBoardRoleBase(BaseModel):
     """Base board role schema."""
-    member_id: str
+    member_id: Union[UUID, str]
     role_name: str = Field(..., description="chairperson, treasurer, secretary, etc.")
-    start_date: datetime
-    end_date: Optional[datetime] = None
+    start_date: date
+    end_date: Optional[date] = None
     permissions: Optional[dict] = None
 
 
-class BoardRoleCreate(BoardRoleBase):
+class GovernanceBoardRoleCreate(GovernanceBoardRoleBase):
     """Create board role request."""
 
 
-class BoardRoleUpdate(BaseModel):
+class GovernanceBoardRoleUpdate(BaseModel):
     """Update board role request."""
-    end_date: Optional[datetime] = None
+    end_date: Optional[date] = None
     is_active: Optional[bool] = None
 
 
-class BoardRoleResponse(BoardRoleBase):
+class GovernanceBoardRoleResponse(GovernanceBoardRoleBase):
     """Board role response."""
     id: int
     is_active: bool = True
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ============================================================================
@@ -293,8 +288,7 @@ class MeetingResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ResolutionCreate(BaseModel):
@@ -332,8 +326,7 @@ class ResolutionResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ResolutionVoteCreate(BaseModel):
@@ -350,5 +343,10 @@ class ResolutionVoteResponse(BaseModel):
     vote: str
     voted_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
+
+
+# Board Role aliases
+BoardRoleCreate = GovernanceBoardRoleCreate
+BoardRoleUpdate = GovernanceBoardRoleUpdate
+BoardRoleResponse = GovernanceBoardRoleResponse

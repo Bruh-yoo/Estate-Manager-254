@@ -104,33 +104,46 @@ const MOCK_CAMERAS: CCTVCamera[] = [
 ];
 
 export default function SecurityPortalPage() {
-  const [incidents, setIncidents] = useState<SecurityIncident[]>([]);
-  const [visitors, setVisitors] = useState<VisitorLog[]>([]);
-  const [cameras, setCameras] = useState<CCTVCamera[]>([]);
+  const [incidents, setIncidents] = useState<any[]>([]);
+  const [visitors, setVisitors] = useState<any[]>([]);
+  const [cameras, setCameras] = useState<any[]>([]);
+  const [dashboard, setDashboard] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [usingMock, setUsingMock] = useState(false);
 
   useEffect(() => {
     Promise.all([
       securityApi.listIncidents(),
+      securityApi.getDashboard(),
       securityApi.listVisitors(),
       securityApi.listCameras(),
-    ])
-      .then(([inc, vis, cam]) => {
-        setIncidents(inc.length ? inc : MOCK_INCIDENTS);
-        setVisitors(vis.length ? vis : MOCK_VISITORS);
-        setCameras(cam.length ? cam : MOCK_CAMERAS);
-        setUsingMock(!inc.length && !vis.length && !cam.length);
-        setLoading(false);
-      })
-      .catch(() => {
-        setIncidents(MOCK_INCIDENTS);
-        setVisitors(MOCK_VISITORS);
-        setCameras(MOCK_CAMERAS);
-        setUsingMock(true);
-        setLoading(false);
-      });
+    ]).then(([incResults, dashResults, visResults, camResults]) => {
+      const inc = incResults.items || incResults || [];
+      const vis = visResults.items || visResults || [];
+      const cam = camResults.items || camResults || [];
+
+      setIncidents(inc.length ? inc : MOCK_INCIDENTS);
+      setVisitors(vis.length ? vis : MOCK_VISITORS);
+      setCameras(cam.length ? cam : MOCK_CAMERAS);
+      setDashboard(dashResults);
+      setUsingMock(!inc.length && !vis.length && !cam.length);
+      setLoading(false);
+    }).catch(err => {
+      console.error('Failed to load security data', err);
+      setIncidents(MOCK_INCIDENTS);
+      setVisitors(MOCK_VISITORS);
+      setCameras(MOCK_CAMERAS);
+      setUsingMock(true);
+      setLoading(false);
+    });
   }, []);
+
+  const kpiData = [
+    { label: 'Cameras Online', value: '4/6', sub: '2 offline/maintenance', icon: Camera, color: '#35A839' },
+    { label: 'Open Incidents', value: dashboard?.open_incidents || '0', sub: 'Requires attention', icon: AlertTriangle, color: '#E53935' },
+    { label: "Today's Visitors", value: '14', sub: '9 checked in', icon: Users, color: '#013220' },
+    { label: 'Gate Status', value: 'Active', sub: 'Main gate operational', icon: Shield, color: '#4CAF50' },
+  ];
 
   return (
     <AppLayout activeRoute="/security-portal">
@@ -143,7 +156,7 @@ export default function SecurityPortalPage() {
               <p className="text-sm text-muted-foreground mt-0.5">CCTV monitoring, incidents, and visitor gate logs</p>
             </div>
             <Badge variant={usingMock ? 'secondary' : 'outline'} className="text-xs">
-              {usingMock ? 'Demo data — backend empty or unavailable' : 'Live security data'}
+              {loading ? 'Syncing...' : (usingMock ? 'Demo data — backend empty or unavailable' : 'Live security data')}
             </Badge>
           </div>
 
@@ -154,7 +167,7 @@ export default function SecurityPortalPage() {
             initial="hidden"
             animate="visible"
           >
-            {KPI_CARDS.map((card) => {
+            {kpiData.map((card) => {
               const Icon = card.icon;
               return (
                 <motion.div key={card.label} variants={cardVariants} whileHover={{ y: -2 }}>

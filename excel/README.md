@@ -1,7 +1,11 @@
 # Excel & CSV Import Module
 
-**Status**: Phase A — Tabular reader complete  
-**Priority**: High (financial integration)
+## Release Notes (2026-08-04)
+
+### Verified Repository Baseline
+- The Excel import workspace remains a documented repository module with parser, mapping, and API integration artifacts
+- The canonical import contract is the FastAPI endpoint set for validation, preview, and import
+- The current verified runtime baseline for the repo is the Next.js frontend on `http://localhost:4028` and the PostgreSQL-backed FastAPI auth path
 
 ## Overview
 

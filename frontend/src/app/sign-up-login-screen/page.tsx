@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { MfaChallenge } from '@/components/auth/MfaChallenge';
 
 // ─── Validation Schemas ───────────────────────────────────────────────────────
 
@@ -73,7 +74,7 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const router = useRouter();
-  const { login, isLoading, user } = useAuthStore();
+  const { login, isLoading, user, mfaRequired, mfaToken, resetMfaState } = useAuthStore();
 
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
@@ -94,6 +95,11 @@ function LoginForm() {
     try {
       await login(data.email, data.password);
       const state = useAuthStore.getState();
+
+      if (state.mfaRequired) {
+        return; // MfaChallenge will take over
+      }
+
       const role = (state.user?.role ?? 'member') as SilverBirchRole;
       toast.success(`Welcome back! Redirecting to your portal…`);
       router.push(ROLE_ROUTES[role] ?? '/estate-manager-dashboard');
@@ -102,6 +108,23 @@ function LoginForm() {
       toast.error(message);
     }
   };
+
+  const handleMfaSuccess = () => {
+    const state = useAuthStore.getState();
+    const role = (state.user?.role ?? 'member') as SilverBirchRole;
+    router.push(ROLE_ROUTES[role] ?? '/estate-manager-dashboard');
+  };
+
+  if (mfaRequired && mfaToken) {
+    return (
+      <div className="space-y-4">
+        <MfaChallenge mfaToken={mfaToken} onSuccess={handleMfaSuccess} />
+        <Button variant="ghost" className="w-full" onClick={resetMfaState}>
+          Back to Login
+        </Button>
+      </div>
+    );
+  }
 
   void user;
 
@@ -355,7 +378,7 @@ export default function SignUpLoginPage() {
               <span style={{ color: '#4ADE00' }}>smarter.</span>
             </h1>
             <p className="text-white/60 text-lg leading-relaxed max-w-md">
-              Enterprise-grade estate management for Kenyan gated communities. 
+              Enterprise-grade estate management for Kenyan gated communities.
               Members, levies, security, and governance — all in one platform.
             </p>
           </motion.div>

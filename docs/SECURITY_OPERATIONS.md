@@ -1,5 +1,12 @@
 # Security Operations Center (SOC)
 
+## Release Notes (2026-08-04)
+
+### Verified Repository Baseline
+- **Security module layout**: present in the monorepo as a documented service domain with operational artifacts
+- **Runtime anchor**: backend auth and frontend runtime proofs now provide a concrete live baseline for security operations documentation
+- **Current posture**: security choreography is documented as a repository-facing operational capability alongside the verified app runtime path
+
 ## Overview
 
 The Security Operations Center is a major module for Estate Manager, providing comprehensive security management for Kenyan gated communities.

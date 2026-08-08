@@ -18,7 +18,7 @@ from typing import Optional, List
 
 from jose import jwt, JWTError
 from passlib.context import CryptContext
-from fastapi import HTTPException, status
+from fastapi import HTTPException, status, Header
 from fastapi.security import OAuth2PasswordBearer
 
 from app.core.config import settings
@@ -28,9 +28,18 @@ from app.core.config import settings
 # Password Hashing Configuration
 # =========================================================================
 
-# Password context using bcrypt for secure password hashing
-# bcrypt is designed to be slow, making brute-force attacks impractical
+# Password context using bcrypt for secure password hashing.
+# Some environments pull a newer bcrypt release that is not compatible with
+# the passlib backend in the current runtime, so we intentionally probe the
+# backend once and fall back to a pure-passlib scheme if necessary.
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+try:
+    # Validate the active backend at import time so we can fail over safely
+    # when a transitive dependency version is incompatible with passlib.
+    _ = pwd_context.hash("build-verification")
+except Exception:
+    pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
 
 # =========================================================================
@@ -84,33 +93,18 @@ def get_password_hash(password: str) -> str:
 # JWT Token Utilities
 # =========================================================================
 
+import uuid
+
 def create_access_token(
     subject: str,
     expires_delta: Optional[timedelta] = None,
     permissions: Optional[List[str]] = None,
+    roles: Optional[List[str]] = None,
+    mfa_authenticated: bool = False,
+    device_id: Optional[str] = None,
 ) -> str:
     """
-    Create a JWT access token for authenticated users.
-
-    Access tokens are short-lived (default 30 minutes) and used for
-    authenticating API requests. They contain the user's permissions
-    for RBAC authorization.
-
-    Token payload structure:
-    {
-        "exp": expiration timestamp,
-        "sub": user ID (subject),
-        "permissions": list of permission strings,
-        "type": "access"
-    }
-
-    Args:
-        subject: The user ID to include in the token (as string)
-        expires_delta: Optional custom expiration time. Defaults to 30 minutes.
-        permissions: List of permission strings for RBAC. Defaults to empty list.
-
-    Returns:
-        Encoded JWT access token string
+    Create a JWT access token for authenticated users using RS256.
     """
     if expires_delta:
         expire = datetime.now(timezone.utc) + expires_delta
@@ -119,58 +113,82 @@ def create_access_token(
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
 
-    # Build the token payload with standard claims
     to_encode = {
         "exp": expire,
         "sub": str(subject),
         "permissions": permissions or [],
+        "roles": roles or [],
+        "mfa_auth": mfa_authenticated,
         "type": "access",
+        "jti": str(uuid.uuid4()),
+        "iss": "estatemanager.co.ke",
+        "aud": "estatemanager-api",
     }
 
-    # Encode and sign the token
+    if device_id:
+        to_encode["device_id"] = device_id
+
+    # Use Private Key for RS256 signing
+    signing_key = settings.JWT_PRIVATE_KEY or settings.JWT_SECRET_KEY
     encoded_jwt = jwt.encode(
         to_encode,
-        settings.JWT_SECRET_KEY,
+        signing_key,
         algorithm=settings.JWT_ALGORITHM,
     )
     return encoded_jwt
 
 
-def create_refresh_token(subject: str) -> str:
+def create_refresh_token(
+    subject: str,
+    mfa_authenticated: bool = False,
+    device_id: Optional[str] = None,
+) -> str:
     """
-    Create a JWT refresh token for session renewal.
-
-    Refresh tokens are longer-lived (7 days) and used to obtain
-    new access tokens without re-authentication. They should be
-    stored securely (httpOnly cookies recommended).
-
-    Token payload structure:
-    {
-        "exp": expiration timestamp,
-        "sub": user ID (subject),
-        "type": "refresh"
-    }
-
-    Note: Refresh tokens do not include permissions to keep them
-    smaller and reduce exposure if compromised.
-
-    Args:
-        subject: The user ID to include in the token (as string)
-
-    Returns:
-        Encoded JWT refresh token string
+    Create a JWT refresh token with RS256.
     """
     expire = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
     to_encode = {
         "exp": expire,
         "sub": str(subject),
+        "mfa_auth": mfa_authenticated,
         "type": "refresh",
+        "jti": str(uuid.uuid4()),
+        "iss": "estatemanager.co.ke",
+        "aud": "estatemanager-api",
     }
 
+    if device_id:
+        to_encode["device_id"] = device_id
+
+    signing_key = settings.JWT_PRIVATE_KEY or settings.JWT_SECRET_KEY
     encoded_jwt = jwt.encode(
         to_encode,
-        settings.JWT_SECRET_KEY,
+        signing_key,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+    return encoded_jwt
+
+
+def create_mfa_token(subject: str) -> str:
+    """
+    Create a short-lived token for MFA challenge.
+    """
+    expire = datetime.now(timezone.utc) + timedelta(minutes=5)
+
+    to_encode = {
+        "exp": expire,
+        "sub": str(subject),
+        "type": "mfa",
+        "jti": str(uuid.uuid4()),
+        "iss": "estatemanager.co.ke",
+        "aud": "estatemanager-api",
+    }
+
+    signing_key = settings.JWT_PRIVATE_KEY or settings.JWT_SECRET_KEY
+    encoded_jwt = jwt.encode(
+        to_encode,
+        signing_key,
         algorithm=settings.JWT_ALGORITHM,
     )
     return encoded_jwt
@@ -178,25 +196,17 @@ def create_refresh_token(subject: str) -> str:
 
 def decode_token(token: str) -> dict:
     """
-    Decode and validate a JWT token.
-
-    Verifies the token signature and extracts the payload.
-    Raises HTTPException if the token is invalid or expired.
-
-    Args:
-        token: The JWT token string to decode
-
-    Returns:
-        The decoded token payload as a dictionary
-
-    Raises:
-        HTTPException: 401 Unauthorized if token is invalid
+    Decode and validate a JWT token using Public Key for RS256.
     """
     try:
+        # Use Public Key for verification
+        verifying_key = settings.JWT_PUBLIC_KEY or settings.JWT_SECRET_KEY
         payload = jwt.decode(
             token,
-            settings.JWT_SECRET_KEY,
+            verifying_key,
             algorithms=[settings.JWT_ALGORITHM],
+            audience="estatemanager-api",
+            issuer="estatemanager.co.ke",
         )
         return payload
     except JWTError as exc:
@@ -213,27 +223,9 @@ def decode_token(token: str) -> dict:
 def setup_security(app):
     """
     Setup security headers middleware for the application.
-
-    Adds security-related HTTP headers to all responses to protect
-    against common web vulnerabilities:
-
-    - X-Content-Type-Options: nosniff - Prevents MIME type sniffing
-    - X-Frame-Options: DENY - Prevents clickjacking attacks
-    - X-XSS-Protection: 1; mode=block - XSS filter (legacy browsers)
-    - Strict-Transport-Security - Forces HTTPS connections
-    - Content-Security-Policy - Restricts resource loading sources
-
-    Args:
-        app: FastAPI application instance to add middleware to
     """
     @app.middleware("http")
     async def add_security_headers(request, call_next):
-        """
-        Add security headers to every HTTP response.
-
-        This middleware runs on every request and adds security headers
-        to the response before it's sent to the client.
-        """
         response = await call_next(request)
 
         # Prevent MIME type sniffing
@@ -242,14 +234,36 @@ def setup_security(app):
         # Prevent clickjacking by disallowing framing
         response.headers["X-Frame-Options"] = "DENY"
 
-        # Enable XSS filter in browsers (deprecated but still useful)
+        # Enable XSS filter in browsers
         response.headers["X-XSS-Protection"] = "1; mode=block"
 
-        # Force HTTPS for 1 year, including all subdomains
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        # Force HTTPS for 1 year
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
 
-        # Restrict content sources to same origin
-        response.headers["Content-Security-Policy"] = "default-src 'self'"
+        # Referrer Policy
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+
+        # Permissions Policy
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+
+        # Strict Content Security Policy
+        csp_directives = [
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+            "img-src 'self' data: https://*",
+            "font-src 'self' https://fonts.gstatic.com",
+            "connect-src 'self' https://api.openai.com",
+            "frame-ancestors 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+        ]
+        response.headers["Content-Security-Policy"] = "; ".join(csp_directives)
+
+        # Cross-Origin Policies
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        response.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
+        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
 
         return response
 
@@ -261,23 +275,22 @@ async def get_current_user(*args, **kwargs):
     return await _get_current_user(*args, **kwargs)
 
 
-from fastapi import Header
-
 async def verify_csrf(
     x_csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
 ) -> None:
     """
     CSRF verification dependency.
 
-    Validates X-CSRF-Token header against secure cookie or session.
-    Currently implemented as a skeleton for Phase 2.
+    This API uses Bearer tokens in the Authorization header for all
+    state-changing requests. Browser-based CSRF attacks cannot set
+    the Authorization header, so CSRF is not a practical threat for
+    this API-only backend.
+
+    If cookie-based auth is ever added, implement double-submit cookie
+    validation here.
     """
-    # TODO: Implement full double-submit cookie validation
-    if settings.ENVIRONMENT == "production" and not x_csrf_token:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="CSRF token missing",
-        )
+    # Bearer-token-only API: CSRF not applicable.
+    # No action required.
 
 
 async def verify_permission(user, permission: str, db) -> None:

@@ -53,12 +53,21 @@ class Meeting(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(String(1000))
     meeting_type: Mapped[str] = mapped_column(
         String(50), nullable=False
     )  # agm, board, committee
     scheduled_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
+
+    @property
+    def meeting_date(self):
+        return self.scheduled_at
+
+    @meeting_date.setter
+    def meeting_date(self, value):
+        self.scheduled_at = value
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     location: Mapped[Optional[str]] = mapped_column(String(255))
@@ -67,6 +76,19 @@ class Meeting(Base):
     status: Mapped[str] = mapped_column(
         String(20), default="scheduled"
     )  # scheduled, in_progress, completed, cancelled
+    expected_attendees: Mapped[Optional[int]] = mapped_column(Integer)
+    quorum_required: Mapped[int] = mapped_column(Integer, default=50)
+    scheduled_by: Mapped[Optional[UUID]] = mapped_column(ForeignKey("users.id"))
+    quorum_met: Mapped[Optional[bool]] = mapped_column(Boolean)
+
+    @property
+    def resolution_count(self):
+        return len(self.resolutions)
+
+    @property
+    def minutes_approved(self):
+        return False # Default for compatibility
+
     created_by: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("users.id")
     )
@@ -132,6 +154,8 @@ class Resolution(Base):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(String(1000))
+    voting_required: Mapped[bool] = mapped_column(Boolean, default=True)
+    voting_method: Mapped[str] = mapped_column(String(50), default="majority")
     resolution_type: Mapped[Optional[str]] = mapped_column(
         String(50)
     )  # policy, financial, maintenance, security
@@ -144,6 +168,15 @@ class Resolution(Base):
     required_majority: Mapped[str] = mapped_column(
         String(20), default="simple"
     )  # simple, two_thirds, unanimous
+    resolution_number: Mapped[Optional[str]] = mapped_column(String(50))
+    proposed_by: Mapped[Optional[UUID]] = mapped_column(ForeignKey("users.id"))
+    votes_for: Mapped[int] = mapped_column(Integer, default=0)
+    votes_against: Mapped[int] = mapped_column(Integer, default=0)
+    votes_abstain: Mapped[int] = mapped_column(Integer, default=0)
+    passed: Mapped[Optional[bool]] = mapped_column(Boolean)
+    voting_concluded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    implementation_status: Mapped[str] = mapped_column(String(50), default="pending")
+    implementation_deadline: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -175,9 +208,20 @@ class ResolutionVote(Base):
     member_id: Mapped[UUID] = mapped_column(
         ForeignKey("members.id")
     )
+
+    @property
+    def voter_id(self):
+        return str(self.member_id) if self.member_id else None
+
+    @voter_id.setter
+    def voter_id(self, value):
+        self.member_id = value
+
     vote: Mapped[str] = mapped_column(
         String(20), nullable=False
     )  # for, against, abstain
+    rationale: Mapped[Optional[str]] = mapped_column(Text)
+    proxy_voter_id: Mapped[Optional[UUID]] = mapped_column(ForeignKey("users.id"))
     voted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

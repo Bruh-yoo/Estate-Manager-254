@@ -20,13 +20,17 @@ from typing import AsyncGenerator
 from urllib.parse import urlparse, urlunparse
 
 import pytest
+import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy.pool import StaticPool
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
-from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
 from app.db.session import Base, get_db
 from app.main import app
+
+# Test password loaded from environment — matches TEST_USER_PASSWORD in test_auth.py
+TEST_USER_PASSWORD = os.getenv("TEST_USER_PASSWORD", "testpassword123")
 
 if os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1":
     settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
@@ -40,7 +44,7 @@ if os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1":
 # REQUIRES: Explicit DATABASE_URL pointing to a test Postgres instance
 # IN CI: Postgres service container provides postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db
 # LOCALLY: Set DATABASE_URL to a test Postgres DB, or use PYTEST_ALLOW_SQLITE=1 for quick local iteration
-# 
+#
 # This ensures tests use actual Postgres (matching production DB) not in-memory SQLite
 # which can mask Postgres-specific issues like transaction handling.
 
@@ -55,48 +59,54 @@ if not _test_url and not allow_sqlite:
     )
 
 if _test_url:
-    parsed = urlparse(_test_url)
-    db_name = parsed.path.lstrip("/")
-    if db_name == "estate_db":
-        parsed = parsed._replace(path="/test_estate_db")
-    elif db_name == "test_estate_db":
-        parsed = parsed._replace(path="/test_estate_db")
-    _test_url = urlunparse(parsed)
-    test_url = _test_url
+    if _test_url.startswith("sqlite"):
+        # SQLite URLs (e.g. sqlite+aiosqlite:///:memory:) are fragile
+        # when passed through urlparse/urlunparse - preserve as-is.
+        test_url = _test_url
+    else:
+        parsed = urlparse(_test_url)
+        db_name = parsed.path.lstrip("/")
+        if db_name == "estate_db":
+            parsed = parsed._replace(path="/test_estate_db")
+        elif db_name == "test_estate_db":
+            parsed = parsed._replace(path="/test_estate_db")
+        test_url = urlunparse(parsed)
 else:
     # Fallback to in-memory SQLite only if explicitly allowed
     test_url = "sqlite+aiosqlite:///:memory:"
 
-test_engine = create_async_engine(
-    test_url,
-    echo=True,  # Log SQL for debugging
-)
-
-# Create async session for testing
-# - expire_on_commit=False: Objects remain usable after commit
-# - autocommit=False: Explicit transaction control
-# - autoflush=False: Manual flush control
-AsyncSessionTest = async_sessionmaker(
-    bind=test_engine,
-    expire_on_commit=False,
-    autocommit=False,
-    autoflush=False,
-)
+# Engine and sessionmaker are initialized in setup_database fixture to ensure
+# they are created in the correct event loop.
+test_engine = None
+AsyncSessionTest = None
 
 
 # =========================================================================
 # Database Override
 # =========================================================================
 
-# Override the get_db dependency to use the test database
-# This ensures tests use the test database instead of the real one
+# Override the get_db dependency to use the test database.
+# The session factory is provided by the active per-test setup fixture so that
+# the asyncpg pool stays attached to the loop that created the request.
 async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
     """
     Override get_db for testing.
-    
+
     Provides a test database session to all route handlers.
     The session is automatically closed after the request.
     """
+    global AsyncSessionTest
+
+    if AsyncSessionTest is None:
+        # Fallback if fixture hasn't run (unlikely in normal test flow)
+        engine = create_async_engine(test_url, echo=True)
+        AsyncSessionTest = async_sessionmaker(
+            bind=engine,
+            expire_on_commit=False,
+            autocommit=False,
+            autoflush=False,
+        )
+
     async with AsyncSessionTest() as session:
         yield session
 
@@ -113,7 +123,7 @@ app.dependency_overrides[get_db] = override_get_db
 def event_loop():
     """
     Create event loop for async tests.
-    
+
     This fixture provides the event loop for all async test functions.
     It's created once per test session and closed at the end.
     """
@@ -126,37 +136,62 @@ def event_loop():
 # Database Setup/Teardown
 # =========================================================================
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest_asyncio.fixture(scope="function", autouse=True)
 async def setup_database():
     """
     Create test database tables.
-    
+
+    This fixture runs per test so the async engine is created and disposed
+    in the same event loop context as the test coroutine and its HTTP request
+    chain. That avoids the asyncpg loop-affinity error seen in the Postgres
+    auth suite.
+
     This fixture:
     1. Creates all tables before tests run
     2. Drops all tables after tests complete
-    
-    The autouse=True means it's automatically applied to all tests.
-    Uses the Postgres test database configured via DATABASE_URL in CI.
     """
+    global test_engine, AsyncSessionTest
+
+    engine_args = {"echo": True}
+    if "sqlite" in test_url:
+        engine_args["poolclass"] = StaticPool
+        engine_args["connect_args"] = {"check_same_thread": False}
+
+    test_engine = create_async_engine(
+        test_url,
+        **engine_args
+    )
+    AsyncSessionTest = async_sessionmaker(
+        bind=test_engine,
+        expire_on_commit=False,
+        autocommit=False,
+        autoflush=False,
+    )
+
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    yield
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    yield AsyncSessionTest
+
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
+    await test_engine.dispose()
 
 
 # =========================================================================
 # Database Session Fixture
 # =========================================================================
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def db() -> AsyncGenerator[AsyncSession, None]:
     """
     Create database session for tests.
-    
+
     Provides a fresh database session for each test.
     The session is automatically closed after the test.
-    
+
     Yields:
         AsyncSession: SQLAlchemy async session
     """
@@ -168,14 +203,14 @@ async def db() -> AsyncGenerator[AsyncSession, None]:
 # Test Client Fixture
 # =========================================================================
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def client() -> AsyncGenerator[AsyncClient, None]:
     """
     Create test client.
-    
+
     Provides an HTTPX async client for testing API endpoints.
     The client is configured with the FastAPI app.
-    
+
     Yields:
         AsyncClient: HTTPX async client
     """
@@ -187,26 +222,28 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
 # Test User Fixture
 # =========================================================================
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_user(db: AsyncSession) -> dict:
     """
     Create test user.
-    
+
     Creates a test user in the database for use in tests.
     The user is created with a known password for testing.
-    
+
     Args:
         db: Database session
-        
+
     Returns:
         dict with user id and email
     """
     from app.models.user import User
     from app.core.security import get_password_hash
+    import uuid
 
+    email = f"test_{uuid.uuid4().hex[:8]}@example.com"
     user = User(
-        email="test@example.com",
-        password_hash=get_password_hash("testpassword123"),
+        email=email,
+        password_hash=get_password_hash(TEST_USER_PASSWORD),
         first_name="Test",
         last_name="User",
         is_active=True,
@@ -221,17 +258,17 @@ async def test_user(db: AsyncSession) -> dict:
 # Test Token Fixtures
 # =========================================================================
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_token(test_user: dict) -> str:
     """
     Create test token.
-    
+
     Creates a JWT access token for the test user.
     The token has no permissions for testing unauthorized access.
-    
+
     Args:
         test_user: Test user fixture
-        
+
     Returns:
         str: JWT access token
     """
@@ -240,17 +277,17 @@ async def test_token(test_user: dict) -> str:
     return create_access_token(subject=str(test_user["id"]))
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_token_with_permissions(test_user: dict) -> str:
     """
     Create test token with permissions.
-    
+
     Creates a JWT access token for the test user with
     a set of permissions for testing authorized access.
-    
+
     Args:
         test_user: Test user fixture
-        
+
     Returns:
         str: JWT access token with permissions
     """
@@ -258,7 +295,8 @@ async def test_token_with_permissions(test_user: dict) -> str:
 
     return create_access_token(
         subject=str(test_user["id"]),
-        permissions=["members:read", "members:write", "properties:read", "contributions:read", "payments:read"],
+        permissions=["members:read", "members:write", "properties:read",
+                     "contributions:read", "payments:read"],
     )
 
 
@@ -266,7 +304,7 @@ async def test_token_with_permissions(test_user: dict) -> str:
 # Auth Headers Fixture
 # ============================================================================
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def auth_headers(test_token: str) -> dict:
     """
     Create authorization headers for tests.
