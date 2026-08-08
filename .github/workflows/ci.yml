@@ -72,7 +72,7 @@ jobs:
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
-          file: ./backend/coverage.xml
+          files: ./backend/coverage.xml
           fail_ci_if_error: false
 
   frontend-test:
@@ -152,17 +152,54 @@ jobs:
     #   SSH_KEY   - private key for SSH access to the production server
     #   SSH_HOST  - production server hostname or IP
     #   SSH_USER  - SSH username on the production server
-    # Until those secrets are configured this job is intentionally a no-op.
+    #   DATABASE_URL - production database connection string
+    # The deploy FAILS LOUDLY if any required secret is missing — it never
+    # reports success while skipping the deploy. See CD_SECRETS_CHECKLIST.md.
     steps:
       - uses: actions/checkout@v4
 
-      - name: Deploy (manual gate — configure SSH secrets to enable)
+      - name: Verify required secrets are present
         run: |
-          echo "Deployment gate: SSH_HOST=${{ secrets.SSH_HOST || '(not set)' }}"
-          if [ -z "${{ secrets.SSH_HOST }}" ]; then
-            echo "SSH_HOST secret not set — skipping automated deploy."
-            echo "To enable: add SSH_KEY, SSH_HOST, SSH_USER to repository secrets."
-            exit 0
+          MISSING=""
+          [ -z "${{ secrets.SSH_HOST }}" ] && MISSING="$MISSING SSH_HOST"
+          [ -z "${{ secrets.SSH_KEY }}" ] && MISSING="$MISSING SSH_KEY"
+          [ -z "${{ secrets.SSH_USER }}" ] && MISSING="$MISSING SSH_USER"
+          [ -z "${{ secrets.DATABASE_URL }}" ] && MISSING="$MISSING DATABASE_URL"
+          if [ -n "$MISSING" ]; then
+            echo "::error::Deploy aborted — missing required secrets:$MISSING"
+            echo "See CD_SECRETS_CHECKLIST.md to configure them."
+            exit 1
           fi
-          echo "Deploying ${{ needs.build-and-push.outputs.version }} to production..."
-          # kubectl apply -f kubernetes/   # uncomment when K8s cluster is configured
+          echo "All required secrets present."
+
+      - name: Deploy via SSH (isolated deploy script)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
+          VERSION: ${{ needs.build-and-push.outputs.version }}
+        run: |
+          # Delegate to the same isolated deploy script used by cd.yml.
+          # Keeping this as a discrete script makes it easy to swap for
+          # a Kubernetes deploy later.
+          cat > /tmp/deploy.sh <<'DEPLOY_SCRIPT'
+          set -euo pipefail
+          echo "Deploying ${VERSION} (${IMAGE}) to ${SSH_HOST}..."
+          eval "$(ssh-agent -s)"
+          echo "$SSH_KEY" | ssh-add -
+          ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
+            docker pull ${IMAGE} &&
+            docker stop estate-backend || true &&
+            docker rm estate-backend || true &&
+            docker run -d --name estate-backend \
+              -p 8000:8000 \
+              --restart unless-stopped \
+              -e DATABASE_URL='${DATABASE_URL}' \
+              ${IMAGE}
+          "
+          echo "Deploy complete: ${VERSION}"
+          DEPLOY_SCRIPT
+          chmod +x /tmp/deploy.sh
+          /tmp/deploy.sh

@@ -12,6 +12,7 @@ All endpoints return responses in the standardized envelope format.
 
 from slowapi.util import get_remote_address
 from slowapi import Limiter
+import structlog
 from app.schemas.auth import (
     LoginRequest,
     LoginResponse,
@@ -47,6 +48,8 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.models.user import User
 from app.services.token_blacklist import blacklist_service
+
+logger = structlog.get_logger()
 
 TOKEN_TYPE_BEARER = "bearer"  # nosec: false positive, this is token metadata
 

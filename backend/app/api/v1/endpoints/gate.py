@@ -26,8 +26,14 @@ async def grant_access(
     data: GateAccessCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """Grant gate access to a person or vehicle."""
+    """Grant gate access to a person or vehicle.
+
+    Requires security, admin, or superadmin role. Any authenticated user being
+    able to grant access for arbitrary member_ids is a privilege escalation
+    vector. Resident visitor pre-registration uses POST /visitor/register.
+    """
     service = DomainServicesHub(db)
     access = await service.grant_access(
         access_type=data.access_type,
@@ -70,13 +76,18 @@ async def validate_access(
 @router.get("/logs", response_model=dict)
 async def list_access_logs(
     access_id: Optional[int] = Query(None),
-    granted_only: bool = Query(False),
+    granted_only: bool = Query(False, description="Filter to granted-only logs"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """List gate access logs."""
+    """List gate access logs.
+
+    Requires security, admin, or superadmin role — access logs contain
+    sensitive security and visitor information.
+    """
     service = DomainServicesHub(db)
     logs, total = await service.list_access_logs(
         access_id=access_id,

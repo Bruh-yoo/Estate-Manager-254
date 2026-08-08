@@ -30,7 +30,7 @@ from app.services.contribution import ContributionService
 router = APIRouter()
 
 
-@router.get("/", response_model=List[ContributionResponse])
+@router.get("", response_model=List[ContributionResponse])
 async def get_contributions(
     skip: int = 0,
     limit: int = 100,
@@ -94,7 +94,7 @@ async def get_contribution(
     return ContributionResponse.model_validate(contribution)
 
 
-@router.post("/", response_model=ContributionResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=ContributionResponse, status_code=status.HTTP_201_CREATED)
 async def create_contribution(
     contribution_data: ContributionCreate,
     db: AsyncSession = Depends(get_db),

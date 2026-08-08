@@ -75,3 +75,75 @@ async def test_login_invalid_credentials(client: AsyncClient):
         },
     )
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_login_failure_does_not_raise_nameerror(client: AsyncClient):
+    """F-02 regression: login failure branch must not raise NameError.
+
+    Previously auth.py called logger.warning(...) without defining logger,
+    so a failed login (user-not-found) crashed with NameError instead of
+    returning 401. This test exercises the failure branch specifically.
+    """
+    response = await client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "no-such-user@example.com",
+            "password": "wrongpassword",
+        },
+    )
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_login_wrong_password_does_not_raise_nameerror(
+    client: AsyncClient, test_user: dict
+):
+    """F-02 regression: wrong-password branch must not raise NameError."""
+    response = await client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": test_user["email"],
+            "password": "definitely-wrong-password",
+        },
+    )
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_mfa_recovery_failure_does_not_raise_nameerror(
+    client: AsyncClient, db
+):
+    """F-02 regression: MFA recovery failure branch must not raise NameError.
+
+    Previously auth.py called logger.warning(...) in the mfa_recover failure
+    path without a defined logger, crashing with NameError instead of 401.
+    """
+    from app.models.user import User
+    from app.core.security import get_password_hash, create_mfa_token
+    import uuid
+
+    user = User(
+        email=f"mfa_recover_{uuid.uuid4().hex[:8]}@example.com",
+        password_hash=get_password_hash("testpassword123"),
+        first_name="MFA",
+        last_name="Recover",
+        is_active=True,
+        mfa_enabled=True,
+        mfa_secret="JBSWY3DPEHPK3PXP",
+        backup_codes={"codes": [get_password_hash("valid-backup-code")], "used": []},
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+
+    mfa_token = create_mfa_token(str(user.id))
+
+    response = await client.post(
+        "/api/v1/auth/mfa/recover",
+        json={
+            "mfa_token": mfa_token,
+            "backup_code": "wrongcode1",  # 10 chars, within 8-12 schema range
+        },
+    )
+    assert response.status_code == 401

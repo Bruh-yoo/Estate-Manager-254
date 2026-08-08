@@ -1,0 +1,39 @@
+# CD Secrets Checklist
+
+This document lists every secret the CI/CD pipeline needs, who must configure it, and how. **This is a handoff for a human with repository-admin access** — the secrets themselves cannot be configured from code.
+
+## Required Secrets
+
+Configure these in **GitHub → Settings → Secrets and variables → Actions** for the repository.
+
+| Secret | Purpose | Required By | Notes |
+|--------|---------|-------------|-------|
+| `SSH_HOST` | Production server hostname/IP | `deploy` job (cd.yml, ci.yml) | The deploy **fails loudly** if missing — it never silently skips. |
+| `SSH_KEY` | Private key for SSH access to production | `deploy` job | Must be the **private** key. Store as a single-line secret (newlines are preserved by GitHub). |
+| `SSH_USER` | SSH username on the production server | `deploy` job | e.g. `deploy` or `ubuntu`. |
+| `DATABASE_URL` | Production database connection string | `deploy` job (migrations) | Format: `postgresql+asyncpg://user:pass@host:port/db`. |
+| `GITHUB_TOKEN` | Automatically provided by GitHub | `build-and-push`, `deploy` | No action needed — auto-injected. |
+
+## Optional / Recommended
+
+| Secret | Purpose | Notes |
+|--------|---------|-------|
+| `SENTRY_DSN` | Error tracking | Referenced in `app/core/config.py`; not required for deploy. |
+| Container registry credentials | If using a private registry other than GHCR | Currently using `ghcr.io` with `GITHUB_TOKEN` — no extra secret needed. |
+| Scanning-tool tokens | If using a hosted SAST/SCA service | Currently using local `bandit`/`pip-audit`/`trivy` — no token needed. |
+
+## How to Configure
+
+1. Go to **GitHub → your repo → Settings → Secrets and variables → Actions**.
+2. Click **New repository secret**.
+3. Add each secret from the table above.
+4. Verify the `deploy` job in `.github/workflows/cd.yml` now passes the "Verify required secrets are present" step.
+
+## Verification
+
+- With secrets **unset**, a push to `main` should **fail** the `deploy` job with a clear message naming the missing secret(s) — it must **not** report green while skipping the deploy.
+- With secrets **set**, a push to `main` runs: validate → build → scan → deploy → health check → rollback-on-failure → notify.
+
+## Rotation
+
+See `SECRETS_ROTATION_CHECKLIST.md` for the rotation procedure. Rotate `SSH_KEY` and `DATABASE_URL` on any suspected compromise or per your org's policy.

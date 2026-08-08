@@ -31,6 +31,8 @@ class MaintenanceRequest(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
+    title: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+
     issue_type: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True
     )  # plumbing, electrical, painting, etc.
@@ -113,6 +115,9 @@ class MaintenanceWorkOrder(Base):
     plot_id: Mapped[int] = mapped_column(
         ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    vendor_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("maintenance_vendors.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     work_order_number: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True, unique=True
@@ -165,14 +170,14 @@ class MaintenanceAsset(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
-    plot_id: Mapped[int] = mapped_column(
-        ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
+    plot_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("plots.id", ondelete="CASCADE"), nullable=True, index=True
     )
 
     asset_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     serial_number: Mapped[Optional[str]] = mapped_column(String(100))
-    location: Mapped[str] = mapped_column(String(255), nullable=False)
+    location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     purchase_date: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)
     warranty_end: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)

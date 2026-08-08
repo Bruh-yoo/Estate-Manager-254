@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import get_current_user
+from app.core.deps import get_current_user
 from app.db.session import get_db
 from app.models.maintenance import (
     MaintenanceRequest,
@@ -103,8 +103,8 @@ async def create_maintenance_request(
     if "category" in data:
         data["issue_type"] = data.pop("category")
 
-    # Set required model fields
-    data["requested_by"] = UUID(current_user["id"]) if isinstance(current_user.get("id"), str) else current_user.get("id")
+    # Set required model fields — current_user is a User ORM object
+    data["requested_by"] = UUID(str(current_user.id)) if isinstance(current_user.id, str) else current_user.id
     data["requested_at"] = datetime.utcnow()
 
     if isinstance(data.get("member_id"), str):

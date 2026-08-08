@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, require_roles
 from app.db.session import get_db
+from app.models.user import User
 from app.models.security import Camera, SecurityIncident, GateEntry, PatrolLog
 from app.schemas.security import (
     CameraCreate,
@@ -43,7 +44,7 @@ router = APIRouter()
 @router.get("/cameras", response_model=List[CameraResponse])
 async def list_cameras(
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = 100,
 ) -> Any:
@@ -69,7 +70,7 @@ async def list_cameras(
 async def create_camera(
     camera_data: CameraCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """
     Create a new CCTV camera.
@@ -92,7 +93,7 @@ async def create_camera(
 async def get_camera(
     camera_id: int,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """
     Get a specific camera by ID.
@@ -121,7 +122,7 @@ async def update_camera(
     camera_id: int,
     camera_data: CameraUpdate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """
     Update a CCTV camera.
@@ -158,7 +159,7 @@ async def update_camera(
 @router.get("/incidents", response_model=List[SecurityIncidentResponse])
 async def list_incidents(
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = 100,
     status: str = None,
@@ -182,7 +183,7 @@ async def list_incidents(
     if severity:
         query = query.where(SecurityIncident.severity == severity)
 
-    query = query.order_by(SecurityIncident.incident_time.desc()).offset(skip).limit(limit)
+    query = query.order_by(SecurityIncident.occurred_at.desc()).offset(skip).limit(limit)
 
     result = await db.execute(query)
     incidents = result.scalars().all()
@@ -193,7 +194,7 @@ async def list_incidents(
 async def create_incident(
     incident_data: SecurityIncidentCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """
     Report a new security incident.
@@ -219,7 +220,7 @@ async def create_incident(
 async def get_incident(
     incident_id: int,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """
     Get a specific security incident.
@@ -250,7 +251,7 @@ async def update_incident(
     incident_id: int,
     incident_data: SecurityIncidentUpdate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """
     Update a security incident.
@@ -314,18 +315,13 @@ async def gate_checkout(
     entry_id: int,
     checkout_data: GateCheckout,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """
-    Record a gate checkout.
+    """Record a gate checkout (exit).
 
-    Args:
-        entry_id: Entry record ID
-        checkout_data: Checkout time
-        db: Database session
-
-    Returns:
-        Updated GateEntryResponse
+    Requires security, admin, or superadmin role. Any authenticated user being
+    able to close out arbitrary entry records is a privilege escalation vector.
     """
     result = await db.execute(select(GateEntry).where(GateEntry.id == entry_id))
     entry = result.scalar_one_or_none()
@@ -345,7 +341,7 @@ async def gate_checkout(
 @router.get("/gate/entries", response_model=List[GateEntryResponse])
 async def list_gate_entries(
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = 100,
 ) -> Any:
@@ -378,7 +374,7 @@ async def list_gate_entries(
 async def create_patrol(
     patrol_data: PatrolLogCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """
     Create a new patrol log entry.
@@ -402,7 +398,7 @@ async def update_patrol(
     patrol_id: int,
     patrol_data: PatrolLogUpdate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """
     Update a patrol log.
@@ -435,7 +431,7 @@ async def update_patrol(
 @router.get("/patrol", response_model=List[PatrolLogResponse])
 async def list_patrols(
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = 100,
 ) -> Any:
@@ -452,7 +448,7 @@ async def list_patrols(
     """
     result = await db.execute(
         select(PatrolLog)
-        .order_by(PatrolLog.start_time.desc())
+        .order_by(PatrolLog.patrol_time.desc())
         .offset(skip)
         .limit(limit)
     )

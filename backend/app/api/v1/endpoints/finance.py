@@ -30,7 +30,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import get_current_user, verify_permission
+from app.core.deps import get_current_user
+from app.core.security import verify_permission
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.finance import (

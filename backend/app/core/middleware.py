@@ -149,15 +149,20 @@ def setup_middleware(app):
                     content={"success": False, "message": "Request body too large"},
                 )
 
-            # Slow-path: stream and count bytes for chunked / no Content-Length requests
-            body_size = 0
-            async for chunk in request.stream():
-                body_size += len(chunk)
-                if body_size > MAX_REQUEST_SIZE:
-                    return JSONResponse(
-                        status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
-                        content={"success": False, "message": "Request body too large"},
-                    )
+            # Slow-path: read and count bytes for chunked / no Content-Length requests.
+            # Use request.body() (not request.stream()) so the body is cached and
+            # still available for FastAPI to parse afterward. Streaming consumes
+            # the body, causing every POST/PUT/PATCH to fail with 422 "Field required".
+            try:
+                body = await request.body()
+            except Exception:
+                return await call_next(request)
+            body_size = len(body or b"")
+            if body_size > MAX_REQUEST_SIZE:
+                return JSONResponse(
+                    status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
+                    content={"success": False, "message": "Request body too large"},
+                )
 
         return await call_next(request)
 

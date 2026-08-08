@@ -107,3 +107,27 @@ Security updates are announced through:
 - GitHub Security Advisories
 - Release notes in CHANGELOG.md
 - Email notifications to registered users
+
+## Risk Register
+
+### Accepted Risk: ecdsa 0.19.2 timing side-channel (CVE-2024-23342 / PYSEC-2026-1325)
+
+**Status:** Accepted (documented) — not migrated in this remediation pass.
+
+**Finding:** `ecdsa==0.19.2` has a known timing side-channel (Minerva attack on P-256 curve) with no planned upstream fix. It is pulled in **transitively** via `python-jose`.
+
+**Justification:** The application signs all JWTs with **RS256** (`JWT_ALGORITHM = "RS256"` in `backend/app/core/config.py`). The ECDSA code path in `ecdsa` is **not reachable at runtime** — no token-signing or verification call site uses ES256/ECDSA. Confirmed by:
+- `JWT_ALGORITHM = "RS256"` in `backend/app/core/config.py`
+- All token-signing call sites (`create_access_token`, `create_refresh_token`, `create_mfa_token` in `backend/app/core/security.py`) use `settings.JWT_ALGORITHM` (RS256).
+
+**Affected code:** `python-jose` dependency chain only. No direct application code imports or calls `ecdsa`.
+
+**Current mitigations:**
+- RS256 signing does not exercise the vulnerable ECDSA code path.
+- JWT secrets are stored as environment variables / files, not in the repo.
+
+**Monitoring plan:** Re-check status on every `pip-audit` run. Watch for an upstream fix or advisory update to `ecdsa` or `python-jose`.
+
+**Re-evaluation date:** Next quarterly dependency review (target: 2026-11-01).
+
+**Planned follow-up (separate, non-urgent):** Track a future migration from `python-jose` to `pyjwt` + `cryptography` as its own hardening item, on its own timeline with its own test coverage. `python-jose` has had algorithm-confusion issues historically beyond this specific CVE, so a planned move off it is worth doing eventually — just not incidentally inside this blocker-remediation pass.

@@ -31,7 +31,7 @@ from app.services.property import PropertyService
 router = APIRouter()
 
 
-@router.get("/", response_model=List[PlotResponse])
+@router.get("", response_model=List[PlotResponse])
 async def get_plots(
     skip: int = 0,
     limit: int = 100,
@@ -96,7 +96,7 @@ async def get_plot(
     return PlotDetailResponse.model_validate(plot)
 
 
-@router.post("/", response_model=PlotResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=PlotResponse, status_code=status.HTTP_201_CREATED)
 async def create_plot(
     plot_data: PlotCreate,
     db: AsyncSession = Depends(get_db),

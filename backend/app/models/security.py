@@ -111,29 +111,47 @@ class GateEntry(Base):
 
 
 class PatrolLog(Base):
-    """Security patrol log model."""
+    """Security patrol log model.
+
+    Schema contract (PatrolLogCreate/PatrolLogResponse) uses:
+      area, patrol_type, patrol_time, is_complete, notes.
+    Legacy Phase-1 fields (route_name, start_time, end_time, status) are
+    retained as optional for backward compatibility.
+    """
 
     __tablename__ = "patrol_logs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+
+    # Schema-contract fields
+    area: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    patrol_type: Mapped[str] = mapped_column(
+        String(50), nullable=False, default="regular"
+    )  # regular, special, emergency
+    patrol_time: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=func.now()
+    )
+    is_complete: Mapped[bool] = mapped_column(Boolean, default=False)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    # Legacy Phase-1 fields (kept optional for backward compatibility)
     guard_id: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("users.id")
     )
     route_name: Mapped[Optional[str]] = mapped_column(String(100))
-    start_time: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    start_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     end_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     checkpoints: Mapped[Optional[dict]] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(
         String(20), default="in_progress"
     )  # in_progress, completed, missed
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
     def __repr__(self) -> str:
-        return f"<PatrolLog {self.id}:{self.route_name}>"
+        return f"<PatrolLog {self.id}:{self.area or self.route_name}>"
 
 
 # ---------------------------------------------------------------------------

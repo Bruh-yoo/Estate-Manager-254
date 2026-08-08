@@ -92,7 +92,7 @@ async def mpesa_status(
     return status_response
 
 
-@router.get("/", response_model=List[PaymentResponse])
+@router.get("", response_model=List[PaymentResponse])
 async def get_payments(
     skip: int = 0,
     limit: int = 100,
@@ -156,7 +156,7 @@ async def get_payment(
     return PaymentResponse.model_validate(payment)
 
 
-@router.post("/", response_model=PaymentResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=PaymentResponse, status_code=status.HTTP_201_CREATED)
 async def create_payment(
     payment_data: PaymentCreate,
     db: AsyncSession = Depends(get_db),

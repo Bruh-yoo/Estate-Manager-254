@@ -56,7 +56,7 @@ def _member_detail_response(member) -> MemberDetailResponse:
     return response
 
 
-@router.get("/", response_model=List[MemberResponse])
+@router.get("", response_model=List[MemberResponse])
 async def get_members(
     skip: int = 0,
     limit: int = 100,
@@ -120,7 +120,7 @@ async def get_member(
     return _member_detail_response(member)
 
 
-@router.post("/", response_model=MemberResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=MemberResponse, status_code=status.HTTP_201_CREATED)
 async def create_member(
     member_data: MemberCreate,
     db: AsyncSession = Depends(get_db),
