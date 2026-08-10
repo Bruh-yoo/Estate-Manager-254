@@ -380,7 +380,7 @@ wcwidth==0.8.2
     # via prompt-toolkit
 weaviate-client==4.22.0
     # via -r requirements.txt
-websockets==15.0.1
+websockets==17.0.1
     # via
     #   langgraph-sdk
     #   langsmith
