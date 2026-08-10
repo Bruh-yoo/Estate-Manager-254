@@ -251,7 +251,7 @@ pydantic[email]==2.13.4
     #   openai
     #   pydantic-settings
     #   weaviate-client
-pydantic-core==2.46.4
+pydantic-core==2.48.0
     # via pydantic
 pydantic-settings==2.14.2
     # via
