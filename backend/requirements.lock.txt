@@ -98,7 +98,7 @@ frozenlist==1.8.0
     #   aiosignal
 greenlet==3.5.4
     # via sqlalchemy
-grpcio==1.78.0
+grpcio==1.83.0
     # via weaviate-client
 h11==0.16.0
     # via
