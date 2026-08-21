@@ -5,6 +5,7 @@ Collections, Compliance, Risk, and Forecasting APIs
 
 from typing import Optional, Any
 from datetime import datetime
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.ai.agents.advanced_agents import (
@@ -16,6 +17,7 @@ from app.ai.agents.advanced_agents import (
 from app.core.deps import get_current_user
 
 router = APIRouter()
+logger = structlog.get_logger()
 
 
 # ==================== COLLECTIONS AI ENDPOINTS ====================
@@ -43,7 +45,8 @@ async def analyze_arrears(
             "timestamp": datetime.utcnow().isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("collections_analyze_arrears_failed", member_id=member_id, error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to analyze member arrears")
 
 
 @router.get("/collections/risk/{member_id}")
@@ -79,7 +82,8 @@ async def predict_default_risk(
             "recommended_actions": actions,
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("collections_predict_default_risk_failed", member_id=member_id, error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to predict default risk")
 
 
 @router.post("/collections/strategy/{member_id}")
@@ -104,7 +108,8 @@ async def generate_collection_strategy(
             "created_at": datetime.utcnow().isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("collections_generate_strategy_failed", member_id=member_id, error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to generate collection strategy")
 
 
 @router.get("/collections/recovery-plan/{member_id}")
@@ -120,7 +125,8 @@ async def get_recovery_plan(
             "recovery_plan": plan,
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("collections_get_recovery_plan_failed", member_id=member_id, error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to retrieve recovery plan")
 
 
 @router.get("/collections/effectiveness/{strategy_id}")
@@ -137,7 +143,8 @@ async def track_effectiveness(
             "timestamp": datetime.utcnow().isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("collections_track_effectiveness_failed", strategy_id=strategy_id, error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to track strategy effectiveness")
 
 
 # ==================== COMPLIANCE AI ENDPOINTS ====================
@@ -161,7 +168,8 @@ async def audit_compliance_status(
             "status": audit,
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("compliance_audit_failed", error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to run compliance audit")
 
 
 @router.get("/compliance/violations")
@@ -192,7 +200,8 @@ async def identify_violations(
             "violations": violations,
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("compliance_identify_violations_failed", error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to identify compliance violations")
 
 
 @router.post("/compliance/remediate/{violation_id}")
@@ -217,7 +226,8 @@ async def remediate_violation(
             "created_at": datetime.utcnow().isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("compliance_remediate_violation_failed", violation_id=violation_id, error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to generate remediation plan")
 
 
 # ==================== RISK ASSESSMENT ENDPOINTS ====================
@@ -242,7 +252,8 @@ async def run_risk_assessment(
             "assessment": assessment,
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("risk_assess_failed", error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to run risk assessment")
 
 
 @router.get("/risk/scorecard")
@@ -265,7 +276,8 @@ async def get_risk_scorecard(
             "scorecard": scorecard,
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("risk_get_scorecard_failed", error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to retrieve risk scorecard")
 
 
 @router.get("/risk/financial")
@@ -280,7 +292,8 @@ async def assess_financial_risk(
             "financial_risks": risks,
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("risk_assess_financial_failed", error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to assess financial risks")
 
 
 @router.get("/risk/operational")
@@ -295,7 +308,8 @@ async def assess_operational_risk(
             "operational_risks": risks,
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("risk_assess_operational_failed", error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to assess operational risks")
 
 
 @router.get("/risk/market")
@@ -310,7 +324,8 @@ async def assess_market_risk(
             "market_risks": risks,
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("risk_assess_market_failed", error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to assess market risks")
 
 
 @router.post("/risk/mitigate/{risk_id}")
@@ -330,7 +345,8 @@ async def create_mitigation_plan(
             },
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("risk_create_mitigation_plan_failed", risk_id=risk_id, error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to create mitigation plan")
 
 
 # ==================== FORECASTING ENDPOINTS ====================
@@ -360,7 +376,8 @@ async def forecast_revenue(
             "generated_at": datetime.utcnow().isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("forecast_revenue_failed", months=months, error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to generate revenue forecast")
 
 
 @router.post("/forecast/expenses")
@@ -384,7 +401,8 @@ async def forecast_expenses(
             "generated_at": datetime.utcnow().isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("forecast_expenses_failed", months=months, error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to generate expense forecast")
 
 
 @router.post("/forecast/cash-flow")
@@ -409,7 +427,8 @@ async def forecast_cash_flow(
             "generated_at": datetime.utcnow().isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("forecast_cash_flow_failed", months=months, error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to generate cash flow forecast")
 
 
 @router.post("/forecast/scenarios")
@@ -439,7 +458,8 @@ async def generate_scenarios(
             "generated_at": datetime.utcnow().isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("forecast_generate_scenarios_failed", scenario_type=scenario_type, error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to generate scenarios")
 
 
 @router.post("/forecast/variance")
@@ -476,4 +496,5 @@ async def analyze_variance(
             "analysis_date": datetime.utcnow().isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("forecast_analyze_variance_failed", error_type=type(e).__name__)
+        raise HTTPException(status_code=400, detail="Failed to analyze variance")
