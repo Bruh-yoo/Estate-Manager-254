@@ -6,12 +6,8 @@ This module provides pytest fixtures for testing the Estate Manager application:
 - Test client for API testing
 - Test user and token fixtures
 
-Fixtures are used to provide test dependencies to test functions.
-The async fixtures are configured for pytest-asyncio.
-
-DATABASE_URL is REQUIRED for tests - it must point to a Postgres test database.
-In CI, a Postgres service container is provided.
-Locally, either set DATABASE_URL or use PYTEST_ALLOW_SQLITE=1 for quick iteration (not recommended).
+CRITICAL: Tests must ALWAYS use PostgreSQL in CI environments.
+SQLite fallback is intentionally disabled in CI to prevent silent test failures.
 """
 
 import asyncio
@@ -32,31 +28,49 @@ from app.main import app
 # Test password loaded from environment — matches TEST_USER_PASSWORD in test_auth.py
 TEST_USER_PASSWORD = os.getenv("TEST_USER_PASSWORD", "testpassword123")
 
-if os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1":
-    settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+# Detect CI environments
+IS_CI_ENVIRONMENT = bool(os.getenv("CI") or os.getenv("GITHUB_ACTIONS") or os.getenv("GITLAB_CI"))
 
+# Check for dangerous SQLite fallback attempt in CI
+if IS_CI_ENVIRONMENT and os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1":
+    raise RuntimeError(
+        "[FATAL] PYTEST_ALLOW_SQLITE=1 is NOT ALLOWED in CI environments.\n"
+        "Reason: SQLite behavior differs from PostgreSQL (async, transactions, isolation).\n"
+        "This would cause tests to pass in CI but fail in production.\n"
+        "Fix: Ensure CI workflow sets DATABASE_URL to point to a real Postgres instance.\n"
+        "See: .github/workflows/ci.yml (backend-test service must have postgres service)"
+    )
+
+# For local development ONLY, allow explicit SQLite opt-in
+if os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1" and not IS_CI_ENVIRONMENT:
+    settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
 # =========================================================================
 # Test Database Configuration
 # =========================================================================
 
-# Create test database engine
-# REQUIRES: Explicit DATABASE_URL pointing to a test Postgres instance
-# IN CI: Postgres service container provides postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db
-# LOCALLY: Set DATABASE_URL to a test Postgres DB, or use PYTEST_ALLOW_SQLITE=1 for quick local iteration
-#
-# This ensures tests use actual Postgres (matching production DB) not in-memory SQLite
-# which can mask Postgres-specific issues like transaction handling.
-
 _test_url = str(settings.DATABASE_URL) if settings.DATABASE_URL else ""
-allow_sqlite = os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1"
+allow_sqlite_local = os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1"
 
-if not _test_url and not allow_sqlite:
-    raise ValueError(
-        "DATABASE_URL environment variable is required for tests. "
-        "Set it to your test Postgres database, or set PYTEST_ALLOW_SQLITE=1 "
-        "to allow in-memory SQLite for quick local iteration (NOT RECOMMENDED for CI)."
-    )
+if not _test_url:
+    if IS_CI_ENVIRONMENT:
+        # In CI, this is a fatal error
+        raise ValueError(
+            "[FATAL] DATABASE_URL environment variable is not set.\n"
+            "In CI, DATABASE_URL MUST be provided by the workflow configuration.\n"
+            "See .github/workflows/ci.yml for required Postgres service setup.\n"
+            "SQLite fallback is explicitly disabled in CI."
+        )
+    elif not allow_sqlite_local:
+        # In local dev, offer clear guidance
+        raise ValueError(
+            "DATABASE_URL environment variable is required.\n"
+            "Options:\n"
+            "  1. Set DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/test_db\n"
+            "  2. Run: docker-compose up postgres-test\n"
+            "     Then: export DATABASE_URL='postgresql+asyncpg://test_user:test_password@localhost:5433/test_estate_db'\n"
+            "  3. For quick local iteration ONLY (not recommended): export PYTEST_ALLOW_SQLITE=1"
+        )
 
 if _test_url:
     if _test_url.startswith("sqlite"):
@@ -72,7 +86,7 @@ if _test_url:
             parsed = parsed._replace(path="/test_estate_db")
         test_url = urlunparse(parsed)
 else:
-    # Fallback to in-memory SQLite only if explicitly allowed
+    # Fallback to in-memory SQLite only if explicitly allowed AND not in CI
     test_url = "sqlite+aiosqlite:///:memory:"
 
 # Engine and sessionmaker are initialized in setup_database fixture to ensure
@@ -255,16 +269,16 @@ async def test_user(db: AsyncSession) -> dict:
 
 
 # =========================================================================
-# Test Token Fixtures
+# Token Fixtures
 # =========================================================================
 
 @pytest_asyncio.fixture
 async def test_token(test_user: dict) -> str:
     """
-    Create test token.
+    Create test JWT token.
 
-    Creates a JWT access token for the test user.
-    The token has no permissions for testing unauthorized access.
+    Creates an access token for the test user.
+    Token is valid for testing authenticated endpoints.
 
     Args:
         test_user: Test user fixture
@@ -273,48 +287,64 @@ async def test_token(test_user: dict) -> str:
         str: JWT access token
     """
     from app.core.security import create_access_token
+    from datetime import timedelta
 
-    return create_access_token(subject=str(test_user["id"]))
+    token = create_access_token(
+        subject=str(test_user["id"]),
+        expires_delta=timedelta(hours=1),
+        permissions=["read", "write"],
+        roles=["user"],
+    )
+    return token
 
 
 @pytest_asyncio.fixture
-async def test_token_with_permissions(test_user: dict) -> str:
+async def admin_token(test_user: dict, db: AsyncSession) -> str:
     """
-    Create test token with permissions.
+    Create admin JWT token.
 
-    Creates a JWT access token for the test user with
-    a set of permissions for testing authorized access.
+    Creates an access token for the test user with admin role.
 
     Args:
         test_user: Test user fixture
+        db: Database session
 
     Returns:
-        str: JWT access token with permissions
+        str: JWT access token with admin role
     """
     from app.core.security import create_access_token
+    from datetime import timedelta
 
-    return create_access_token(
+    token = create_access_token(
         subject=str(test_user["id"]),
-        permissions=["members:read", "members:write", "properties:read",
-                     "contributions:read", "payments:read"],
+        expires_delta=timedelta(hours=1),
+        permissions=["read", "write", "delete"],
+        roles=["admin"],
     )
+    return token
 
-
-# ============================================================================
-# Auth Headers Fixture
-# ============================================================================
 
 @pytest_asyncio.fixture
-async def auth_headers(test_token: str) -> dict:
+async def security_user_token(test_user: dict, db: AsyncSession) -> str:
     """
-    Create authorization headers for tests.
+    Create security role token.
 
-    Provides a dict with the Authorization header for use in test requests.
+    Creates an access token for the test user with security role.
 
     Args:
-        test_token: Test token fixture
+        test_user: Test user fixture
+        db: Database session
 
     Returns:
-        dict: Authorization headers
+        str: JWT access token with security role
     """
-    return {"Authorization": f"Bearer {test_token}"}
+    from app.core.security import create_access_token
+    from datetime import timedelta
+
+    token = create_access_token(
+        subject=str(test_user["id"]),
+        expires_delta=timedelta(hours=1),
+        permissions=["read", "write"],
+        roles=["security"],
+    )
+    return token
