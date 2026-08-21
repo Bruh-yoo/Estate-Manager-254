@@ -723,7 +723,7 @@ async def webauthn_register_verify(
             challenge=challenge,
         )
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=type(e).__name__)
 
     # Save credential
     credential_id = verify_data.response["id"]
@@ -822,7 +822,7 @@ async def webauthn_login_verify(
             credential=credential,
         )
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=type(e).__name__)
 
     # Update sign count
     credential["sign_count"] = verification.new_sign_count

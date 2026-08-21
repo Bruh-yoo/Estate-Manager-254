@@ -73,7 +73,7 @@ async def chat_with_estategpt(
 
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Chat error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Operation failed")
 
 
 @router.post("/chat/stream")
@@ -107,7 +107,7 @@ async def stream_chat_with_estategpt(
 
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Stream error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Operation failed")
 
 
 # ==================== CONVERSATION ENDPOINTS ====================
@@ -137,7 +137,7 @@ async def list_conversations(
         }
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"List error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Operation failed")
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetailResponse)
@@ -188,7 +188,7 @@ async def get_conversation(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Get error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Operation failed")
 
 
 @router.post("/clear-context", status_code=status.HTTP_204_NO_CONTENT)
@@ -210,7 +210,7 @@ async def clear_conversation_context(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Clear error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Operation failed")
 
 
 # ==================== FINDINGS ENDPOINTS ====================
@@ -252,7 +252,7 @@ async def list_findings(
         }
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"List error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Operation failed")
 
 
 @router.post("/findings", response_model=AIFindingResponse, status_code=status.HTTP_201_CREATED)
@@ -287,7 +287,7 @@ async def create_finding(
 
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Create error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Operation failed")
 
 
 @router.put("/findings/{finding_id}/resolve", response_model=AIFindingResponse)
@@ -325,7 +325,7 @@ async def resolve_finding(
         raise
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Update error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Operation failed")
 
 
 @router.get("/findings/summary", response_model=AIFindingSummary)
@@ -365,7 +365,7 @@ async def get_findings_summary(
         )
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Summary error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Operation failed")
 
 
 # ==================== CONTEXT & ANALYTICS ENDPOINTS ====================
@@ -391,7 +391,7 @@ async def get_user_context(
         )
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Context error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Operation failed")
 
 
 @router.get("/usage", response_model=AIUsageSummary)
@@ -429,4 +429,4 @@ async def get_usage_summary(
         )
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Usage error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Operation failed")

@@ -125,7 +125,7 @@ async def create_plot(
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e),
+            detail=type(e).__name__,
         )
 
 
