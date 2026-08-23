@@ -15,9 +15,6 @@ env:
 #   SSH_USER  - SSH username on the production server
 #   DATABASE_URL - production database connection string (for migrations)
 #   GITHUB_TOKEN - automatically provided by GitHub
-#
-# The deploy stage FAILS LOUDLY if any required secret is missing.
-# It never reports success while skipping the deploy.
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -27,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -38,7 +37,7 @@ jobs:
           cd backend
           pip install -r requirements.lock.txt
           pip install -r requirements-dev.txt
-          pip install pytest-cov pytest-asyncio alembic flake8 mypy bandit pip-audit
+          pip install pytest-cov pytest-asyncio alembic flake8 mypy bandit pip-audit black
 
       - name: Lint (flake8)
         run: |
@@ -66,17 +65,17 @@ jobs:
       - name: Dependency scan (pip-audit)
         run: |
           cd backend
-          pip-audit -r requirements.lock.txt || echo "pip-audit found findings — see SECURITY.md risk register for accepted items"
+          pip-audit -r requirements.lock.txt --strict
 
       - name: SAST (bandit)
         run: |
           cd backend
-          bandit -r app/ -f json -o bandit_report.json || true
+          bandit -r app/ -ll
 
-      - name: Secret scan
-        run: |
-          cd backend
-          grep -rniE '(password|secret|token|api[_-]?key)\s*=\s*["'"'"'][^"'"'"']{8,}' app/ --include='*.py' || echo "No obvious hardcoded secrets found"
+      - name: Secret scan (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # ---------------------------------------------------------------------------
   # Stage 2: Build and scan container images
@@ -129,24 +128,22 @@ jobs:
           docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ github.sha }}
 
       - name: Container scan (trivy)
-        run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy image --exit-code 1 --severity CRITICAL \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }} || \
-            echo "Trivy found CRITICAL findings — review before deploy"
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
 
   # ---------------------------------------------------------------------------
-  # Stage 3: Deploy (discrete, isolated stage — swap-friendly for future K8s)
+  # Stage 3: Deploy
   # ---------------------------------------------------------------------------
   deploy:
     needs: build-and-push
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     steps:
       - uses: actions/checkout@v4
 
-      # Fail loudly if required secrets are missing — never report success
-      # while skipping the deploy.
       - name: Verify required secrets are present
         run: |
           MISSING=""
@@ -170,30 +167,24 @@ jobs:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
           VERSION: ${{ needs.build-and-push.outputs.version }}
         run: |
-          # Write the deploy script to a temp file and execute it.
-          # Keeping this as a discrete script (not fused into the YAML) makes
-          # it easy to swap for a Kubernetes deploy later.
           cat > /tmp/deploy.sh <<'DEPLOY_SCRIPT'
           set -euo pipefail
-
           echo "Deploying ${VERSION} (${IMAGE}) to ${SSH_HOST}..."
-
-          # Set up SSH agent
           eval "$(ssh-agent -s)"
           echo "$SSH_KEY" | ssh-add -
 
-          # Health check helper
+          # Health check helper using /ready
           health_check() {
             local url="$1"
             for i in $(seq 1 30); do
               if curl -fsS "$url" >/dev/null 2>&1; then
-                echo "Health check passed: $url"
+                echo "Readiness check passed: $url"
                 return 0
               fi
               echo "Waiting for $url (attempt $i/30)..."
               sleep 5
             done
-            echo "Health check failed: $url"
+            echo "Readiness check failed: $url"
             return 1
           }
 
@@ -209,9 +200,9 @@ jobs:
               ${IMAGE}
           "
 
-          # Health check the new container
-          if ! health_check "http://${SSH_HOST}:8000/health"; then
-            echo "::error::Deploy health check failed — rolling back to previous image"
+          # Health check the new container using /ready
+          if ! health_check "http://${SSH_HOST}:8000/ready"; then
+            echo "::error::Readiness check failed — rolling back to previous image"
             ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
               docker stop estate-backend || true &&
               docker rm estate-backend || true &&
@@ -231,7 +222,6 @@ jobs:
               ${IMAGE} \
               alembic upgrade head
           "
-
           echo "Deploy complete: ${VERSION}"
           DEPLOY_SCRIPT
           chmod +x /tmp/deploy.sh

@@ -205,9 +205,11 @@ class GateCheckout(BaseModel):
 
 class PatrolLogBase(BaseModel):
     """Base patrol log schema."""
-    area: str = Field(..., max_length=255)
-    patrol_type: str = Field(..., description="regular, special, emergency")
-    notes: Optional[str] = None
+    route_name: Optional[str] = Field(None, max_length=100)
+    start_time: datetime = Field(..., description="Patrol start time")
+    end_time: Optional[datetime] = None
+    checkpoints: Optional[dict] = None
+    status: str = Field("in_progress", description="in_progress, completed, missed")
 
 
 class PatrolLogCreate(PatrolLogBase):
@@ -223,8 +225,7 @@ class PatrolLogUpdate(BaseModel):
 class PatrolLogResponse(PatrolLogBase):
     """Patrol log response."""
     id: int
-    patrol_time: datetime
-    is_complete: bool = False
+    guard_id: Optional[UUID] = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

@@ -2,9 +2,9 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ master, develop ]
   pull_request:
-    branches: [ main ]
+    branches: [ master ]
 
 env:
   REGISTRY: ghcr.io
@@ -29,6 +29,8 @@ jobs:
           - 5432:5432
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -48,12 +50,11 @@ jobs:
           cd backend
           pip install -r requirements.lock.txt
           pip install -r requirements-dev.txt
-          pip install pytest-cov pytest-asyncio alembic
+          pip install pytest-cov pytest-asyncio alembic flake8 mypy bandit pip-audit
 
       - name: Run linting (flake8)
         run: |
           cd backend
-          pip install flake8 mypy
           flake8 app/ --count --select=E9,F63,F7,F82 --show-source --statistics
           flake8 app/ --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
 
@@ -67,13 +68,30 @@ jobs:
           DATABASE_URL: postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db
         run: |
           cd backend
-          pytest --cov=app --cov-report=xml --cov-report=term-missing -v tests/
+          pytest --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=80 -v tests/
+
+      - name: Dependency scan (pip-audit)
+        run: |
+          cd backend
+          pip-audit -r requirements.lock.txt --strict
+
+      - name: SAST (bandit)
+        run: |
+          cd backend
+          bandit -r app/ -ll
+
+      - name: Secret scan (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@v4
         with:
           files: ./backend/coverage.xml
           fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   frontend-test:
     runs-on: ubuntu-latest
@@ -100,9 +118,11 @@ jobs:
   build-and-push:
     needs: [backend-test, frontend-test]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/master'
     outputs:
       version: ${{ steps.version.outputs.version }}
+      backend_digest: ${{ steps.backend.outputs.digest }}
+      frontend_digest: ${{ steps.frontend.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
 
@@ -123,83 +143,23 @@ jobs:
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
 
       - name: Build and push Backend image
-        run: |
-          docker build \
-            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:latest \
-            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ steps.version.outputs.version }} \
-            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }} \
-            ./backend
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:latest
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ steps.version.outputs.version }}
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
+        id: backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ steps.version.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
+          push: true
 
       - name: Build and push Frontend image
-        run: |
-          docker build \
-            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:latest \
-            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ steps.version.outputs.version }} \
-            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ github.sha }} \
-            ./frontend
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:latest
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ steps.version.outputs.version }}
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ github.sha }}
-
-  deploy:
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    # Prerequisites: set these repository secrets before enabling deployment:
-    #   SSH_KEY   - private key for SSH access to the production server
-    #   SSH_HOST  - production server hostname or IP
-    #   SSH_USER  - SSH username on the production server
-    #   DATABASE_URL - production database connection string
-    # The deploy FAILS LOUDLY if any required secret is missing — it never
-    # reports success while skipping the deploy. See CD_SECRETS_CHECKLIST.md.
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Verify required secrets are present
-        run: |
-          MISSING=""
-          [ -z "${{ secrets.SSH_HOST }}" ] && MISSING="$MISSING SSH_HOST"
-          [ -z "${{ secrets.SSH_KEY }}" ] && MISSING="$MISSING SSH_KEY"
-          [ -z "${{ secrets.SSH_USER }}" ] && MISSING="$MISSING SSH_USER"
-          [ -z "${{ secrets.DATABASE_URL }}" ] && MISSING="$MISSING DATABASE_URL"
-          if [ -n "$MISSING" ]; then
-            echo "::error::Deploy aborted — missing required secrets:$MISSING"
-            echo "See CD_SECRETS_CHECKLIST.md to configure them."
-            exit 1
-          fi
-          echo "All required secrets present."
-
-      - name: Deploy via SSH (isolated deploy script)
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_KEY: ${{ secrets.SSH_KEY }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
-          VERSION: ${{ needs.build-and-push.outputs.version }}
-        run: |
-          # Delegate to the same isolated deploy script used by cd.yml.
-          # Keeping this as a discrete script makes it easy to swap for
-          # a Kubernetes deploy later.
-          cat > /tmp/deploy.sh <<'DEPLOY_SCRIPT'
-          set -euo pipefail
-          echo "Deploying ${VERSION} (${IMAGE}) to ${SSH_HOST}..."
-          eval "$(ssh-agent -s)"
-          echo "$SSH_KEY" | ssh-add -
-          ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
-            docker pull ${IMAGE} &&
-            docker stop estate-backend || true &&
-            docker rm estate-backend || true &&
-            docker run -d --name estate-backend \
-              -p 8000:8000 \
-              --restart unless-stopped \
-              -e DATABASE_URL='${DATABASE_URL}' \
-              ${IMAGE}
-          "
-          echo "Deploy complete: ${VERSION}"
-          DEPLOY_SCRIPT
-          chmod +x /tmp/deploy.sh
-          /tmp/deploy.sh
+        id: frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ steps.version.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ github.sha }}
+          push: true

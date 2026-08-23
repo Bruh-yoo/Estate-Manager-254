@@ -22,13 +22,19 @@ The application follows a modular architecture with:
 
 from contextlib import asynccontextmanager
 
+from fastapi import FastAPI, Depends
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+import redis.asyncio as aioredis
+
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.core.middleware import setup_middleware
 from app.core.security import setup_security
 from app.core.exceptions import register_exception_handlers
 from app.api.v1.api import api_router
-from fastapi import FastAPI
+from app.db.session import get_db
 import structlog
 
 
@@ -60,9 +66,9 @@ async def lifespan(app: FastAPI):
             logger.warning("startup_warning", message="SENTRY_DSN not set in production")
 
     logger.info("startup_complete", environment=settings.ENVIRONMENT)
-    
+
     yield
-    
+
     # Shutdown
     logger.info("shutdown_complete")
 
@@ -131,14 +137,43 @@ async def root():
 
 
 @app.get("/health")
-async def health_check():
+async def health():
     """
-    Health check endpoint.
-
-    Used by load balancers and monitoring systems to verify
-    the application is running and responsive.
-
-    Returns:
-        dict: Health status and version
+    Liveness probe.
+    Returns 200 as long as the application process is running.
     """
-    return {"status": "healthy", "version": settings.VERSION}
+    return {"status": "healthy"}
+
+@app.get("/ready")
+async def ready(db: AsyncSession = Depends(get_db)):
+    """
+    Readiness probe.
+    Checks connections to critical dependencies (Postgres, Redis).
+    """
+    checks = {}
+
+    # Check Postgres
+    try:
+        await db.execute(text("SELECT 1"))
+        checks["postgres"] = "ok"
+    except Exception as e:
+        checks["postgres"] = f"fail: {str(e)}"
+
+    # Check Redis
+    try:
+        r = aioredis.from_url(str(settings.REDIS_URL))
+        await r.ping()
+        await r.close()
+        checks["redis"] = "ok"
+    except Exception as e:
+        checks["redis"] = f"fail: {str(e)}"
+
+    healthy = all(v == "ok" for v in checks.values())
+    return JSONResponse(
+        status_code=200 if healthy else 503,
+        content={
+            "status": "ready" if healthy else "not_ready",
+            "checks": checks,
+            "version": settings.VERSION
+        },
+    )

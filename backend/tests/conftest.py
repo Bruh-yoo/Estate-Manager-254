@@ -33,6 +33,10 @@ from app.main import app
 TEST_USER_PASSWORD = os.getenv("TEST_USER_PASSWORD", "testpassword123")
 
 if os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1":
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        raise RuntimeError(
+            "SQLite fallback disabled in CI — set DATABASE_URL to a real Postgres instance."
+        )
     settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
 

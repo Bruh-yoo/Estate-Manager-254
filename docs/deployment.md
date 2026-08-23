@@ -1,11 +1,13 @@
 # Deployment Guide
 
-## Release Notes (2026-08-04)
+## Release Notes (2026-08-23)
 
-### Verified Deployment Baseline
-- **Frontend runtime**: `next dev -p 4028` served successfully on `http://localhost:4028`
-- **Backend runtime**: app import and auth regression path validated under local Postgres settings
-- **Compose orchestration**: repository-level docker compose remains available, but the direct frontend dev entrypoint is the verified live path for local serving
+### Audit Remediation (Urgent)
+- **Verdict**: [NOT READY FOR STAGING] pending remediation verification.
+- **Liveness/Readiness**: `/ready` endpoint implemented for dependency health monitoring.
+- **CI Security**: Bandit, pip-audit, Trivy, and Gitleaks integrated as gating checks.
+- **DB Security**: Multi-role structure (admin vs app) implemented; TLS enforced in connection strings.
+- **Resource Limits**: Bounds applied to all containerized services.
 
 ### Current Environment Mapping
 | Service | Verified Local Target | Notes |
@@ -75,15 +77,24 @@ docker-compose exec backend alembic upgrade head
 Create a `.env` file with the following variables:
 
 ```bash
-# Database
-DATABASE_URL=postgresql+asyncpg://estate_user:estate_password@postgres:5432/estate_db
+# Database — Primary Admin
+POSTGRES_USER=estate_admin
+POSTGRES_PASSWORD=your-strong-password
+POSTGRES_DB=estate_db
+
+# Database — Application Role (Least Privilege)
+APP_DB_USER=estate_app
+APP_DB_PASSWORD=your-app-password
+DATABASE_URL=postgresql+asyncpg://estate_app:your-app-password@postgres:5432/estate_db?ssl=require
 
 # Redis
 REDIS_URL=redis://redis:6379/0
 
-# Security
-SECRET_KEY=your-secret-key-here
-JWT_SECRET_KEY=your-jwt-secret-key-here
+# Security (Min 32 chars, RS256 enforced)
+SECRET_KEY=your-32-char-secret-key-here
+JWT_SECRET_KEY=your-32-char-jwt-secret-here
+JWT_ALGORITHM=RS256
+```
 
 # M-PESA
 MPESA_CONSUMER_KEY=your-consumer-key
@@ -171,25 +182,40 @@ The pipeline is defined in [`.github/workflows/ci.yml`](../.github/workflows/ci.
 
 | Job | Trigger | What it does |
 |-----|---------|-------------|
-| `backend-test` | push/PR to main or develop | Spins up Postgres 15 service container; installs deps via `pip install -r requirements.txt -r requirements-dev.txt`; runs flake8, mypy, pytest with coverage; uploads to Codecov |
-| `frontend-test` | push/PR to main or develop | `npm ci`, ESLint, Jest (`--passWithNoTests`) |
-| `build-and-push` | push to main only | Builds backend + frontend Docker images; pushes to `ghcr.io` tagged `latest`, semver, and commit SHA |
-| `deploy` | push to main only | Gated — exits cleanly until `SSH_KEY`, `SSH_HOST`, `SSH_USER` repository secrets are configured |
+| `backend-test` | push/PR | Runs flake8, mypy, pytest with coverage gate (80% minimum); uploads to Codecov |
+| `frontend-test` | push/PR | `npm ci`, ESLint, Jest |
+| `build-and-push` | push to master | Builds Docker images with digest tracking |
+| `deploy` | push to master | Gated by Bandit, pip-audit, Trivy, and Gitleaks security scans; includes health-gated promotion/rollback |
 
 ---
 
 ## Monitoring
 
-### Health Check Endpoint
+### Health Check Endpoints
 
+**Liveness Check**
 ```
 GET /health
 ```
-
 Response:
 ```json
 {
-  "status": "healthy",
+  "status": "healthy"
+}
+```
+
+**Readiness Check (Postgres + Redis)**
+```
+GET /ready
+```
+Response:
+```json
+{
+  "status": "ready",
+  "checks": {
+    "postgres": "ok",
+    "redis": "ok"
+  },
   "version": "1.0.0"
 }
 ```
@@ -219,10 +245,10 @@ Logs are output in JSON format for easy parsing:
 
 ```bash
 # Create backup
-docker exec estate-postgres pg_dump -U estate_user estate_db > backup.sql
+docker exec estate-postgres pg_dump -U estate_admin estate_db > backup.sql
 
 # Restore backup
-docker exec -i estate-postgres psql -U estate_user estate_db < backup.sql
+docker exec -i estate-postgres psql -U estate_admin estate_db < backup.sql
 ```
 
 ### Automated Backups
@@ -231,7 +257,7 @@ Configure cron job for daily backups:
 
 ```bash
 # Daily backup at 2 AM
-0 2 * * * docker exec estate-postgres pg_dump -U estate_user estate_db > /backups/estate_$(date +%Y%m%d).sql
+0 2 * * * docker exec estate-postgres pg_dump -U estate_admin estate_db > /backups/estate_$(date +%Y%m%d).sql
 ```
 
 ### File Storage
