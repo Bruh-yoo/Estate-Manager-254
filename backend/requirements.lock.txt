@@ -117,7 +117,7 @@ httpx==0.28.1
     #   weaviate-client
 httpx-sse==0.4.3
     # via langchain-community
-idna==3.18
+idna==3.19
     # via
     #   anyio
     #   email-validator
