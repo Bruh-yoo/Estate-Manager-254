@@ -166,7 +166,7 @@ langchain-text-splitters==1.1.2
     # via
     #   -r requirements.txt
     #   langchain-classic
-langgraph==1.2.10
+langgraph==1.2.11
     # via langchain
 langgraph-checkpoint==4.1.1
     # via
