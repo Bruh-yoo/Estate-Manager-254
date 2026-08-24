@@ -168,7 +168,7 @@ langchain-text-splitters==1.1.2
     #   langchain-classic
 langgraph==1.2.10
     # via langchain
-langgraph-checkpoint==4.1.1
+langgraph-checkpoint==4.2.0
     # via
     #   langgraph
     #   langgraph-prebuilt
