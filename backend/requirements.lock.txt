@@ -378,7 +378,7 @@ watchfiles==1.2.0
     # via uvicorn
 wcwidth==0.8.2
     # via prompt-toolkit
-weaviate-client==4.22.0
+weaviate-client==4.23.0
     # via -r requirements.txt
 websockets==15.0.1
     # via
