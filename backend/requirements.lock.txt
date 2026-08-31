@@ -227,7 +227,7 @@ propcache==0.5.2
     # via
     #   aiohttp
     #   yarl
-protobuf==6.33.6
+protobuf==7.36.0
     # via weaviate-client
 psycopg2-binary==2.9.12
     # via -r requirements.txt
