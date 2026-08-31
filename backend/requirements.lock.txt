@@ -31,7 +31,7 @@ attrs==26.1.0
     # via aiohttp
 authlib==1.7.2
     # via weaviate-client
-bcrypt==4.3.0
+bcrypt==5.0.0
     # via
     #   -r requirements.txt
     #   passlib
