@@ -26,7 +26,6 @@ import Icon from '@/components/ui/AppIcon';
 import CreatePropertyModal from './components/CreatePropertyModal';
 import EditPropertyModal from './components/EditPropertyModal';
 
-
 // ─── Badge helpers ────────────────────────────────────────────────────────────
 
 const STATUS_VARIANT: Record<PlotStatus, 'success' | 'secondary' | 'warning' | 'destructive'> = {
@@ -48,7 +47,7 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
     key: 'plot_number',
     label: 'Plot #',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <span className="font-bold text-primary font-mono text-xs">{row.plot_number}</span>
     ),
   },
@@ -56,15 +55,13 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
     key: 'block',
     label: 'Block',
     sortable: true,
-    render: (row) => (
-      <span className="text-sm text-muted-foreground">{row.block ?? '—'}</span>
-    ),
+    render: row => <span className="text-sm text-muted-foreground">{row.block ?? '—'}</span>,
   },
   {
     key: 'category',
     label: 'Category',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <Badge variant={CATEGORY_VARIANT[row.category]} className="capitalize">
         {row.category}
       </Badge>
@@ -74,15 +71,13 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
     key: 'type',
     label: 'Type',
     sortable: true,
-    render: (row) => (
-      <span className="text-sm text-foreground capitalize">{row.type ?? '—'}</span>
-    ),
+    render: row => <span className="text-sm text-foreground capitalize">{row.type ?? '—'}</span>,
   },
   {
     key: 'size_sq_m',
     label: 'Size (m²)',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <span className="font-tabular text-sm text-foreground">
         {row.size_sq_m != null ? `${row.size_sq_m} m²` : '—'}
       </span>
@@ -92,7 +87,7 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
     key: 'size_sq_f',
     label: 'Size (ft²)',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <span className="font-tabular text-sm text-muted-foreground">
         {row.size_sq_f != null ? `${row.size_sq_f} ft²` : '—'}
       </span>
@@ -102,7 +97,7 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
     key: 'status',
     label: 'Status',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <Badge variant={STATUS_VARIANT[row.status]} className="capitalize">
         {row.status}
       </Badge>
@@ -111,7 +106,9 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
 ];
 
 // ─── Typed DataTable wrapper to avoid generic JSX parsing issues ──────────────
-const PropertiesDataTable = DataTable as React.ComponentType<Parameters<typeof DataTable<PlotResponse>>[0]>;
+const PropertiesDataTable = DataTable as React.ComponentType<
+  Parameters<typeof DataTable<PlotResponse>>[0]
+>;
 
 // ─── KPI card animation ───────────────────────────────────────────────────────
 
@@ -132,14 +129,18 @@ export default function PropertiesPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editProperty, setEditProperty] = useState<PlotResponse | null>(null);
 
-  const { data: rawProperties = [], isLoading, error } = useQuery<PlotResponse[]>({
+  const {
+    data: rawProperties = [],
+    isLoading,
+    error,
+  } = useQuery<PlotResponse[]>({
     queryKey: ['properties'],
     queryFn: () => propertiesApi.list({ skip: 0, limit: 200 }),
     staleTime: 30_000,
   });
 
   // Apply category + status filters
-  const properties = rawProperties.filter((p) => {
+  const properties = rawProperties.filter(p => {
     const matchCat = categoryFilter === 'all' || p.category === categoryFilter;
     const matchStatus = statusFilter === 'all' || p.status === statusFilter;
     return matchCat && matchStatus;
@@ -147,16 +148,40 @@ export default function PropertiesPage() {
 
   // KPI counts
   const total = rawProperties.length;
-  const available = rawProperties.filter((p) => p.status === 'available').length;
-  const occupied = rawProperties.filter((p) => p.status === 'occupied').length;
-  const commercial = rawProperties.filter((p) => p.category === 'commercial').length;
-  const residential = rawProperties.filter((p) => p.category === 'residential').length;
+  const available = rawProperties.filter(p => p.status === 'available').length;
+  const occupied = rawProperties.filter(p => p.status === 'occupied').length;
+  const commercial = rawProperties.filter(p => p.category === 'commercial').length;
+  const residential = rawProperties.filter(p => p.category === 'residential').length;
 
   const kpiCards = [
-    { id: 'kpi-total', label: 'Total Plots', value: total, icon: Building2, color: 'var(--primary)' },
-    { id: 'kpi-available', label: 'Available', value: available, icon: Home, color: 'var(--success)' },
-    { id: 'kpi-occupied', label: 'Occupied', value: occupied, icon: Building2, color: 'var(--accent)' },
-    { id: 'kpi-commercial', label: 'Commercial', value: commercial, icon: Briefcase, color: 'var(--warning)' },
+    {
+      id: 'kpi-total',
+      label: 'Total Plots',
+      value: total,
+      icon: Building2,
+      color: 'var(--primary)',
+    },
+    {
+      id: 'kpi-available',
+      label: 'Available',
+      value: available,
+      icon: Home,
+      color: 'var(--success)',
+    },
+    {
+      id: 'kpi-occupied',
+      label: 'Occupied',
+      value: occupied,
+      icon: Building2,
+      color: 'var(--accent)',
+    },
+    {
+      id: 'kpi-commercial',
+      label: 'Commercial',
+      value: commercial,
+      icon: Briefcase,
+      color: 'var(--warning)',
+    },
   ];
 
   const categoryFilters: { key: 'all' | PlotCategory; label: string }[] = [
@@ -180,7 +205,7 @@ export default function PropertiesPage() {
       key: 'id',
       label: 'Actions',
       sortable: false,
-      render: (row) => (
+      render: row => (
         <Button
           variant="ghost"
           size="sm"
@@ -216,7 +241,14 @@ export default function PropertiesPage() {
           {kpiCards.map((card, i) => {
             const Icon = card.icon;
             return (
-              <motion.div key={card.id} custom={i} variants={cardVariants} initial="hidden" animate="visible" whileHover={{ y: -2 }}>
+              <motion.div
+                key={card.id}
+                custom={i}
+                variants={cardVariants}
+                initial="hidden"
+                animate="visible"
+                whileHover={{ y: -2 }}
+              >
                 <Card style={{ borderLeft: `4px solid ${card.color}` }}>
                   <CardContent className="p-4 flex items-center gap-3">
                     <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
@@ -249,28 +281,30 @@ export default function PropertiesPage() {
               emptyDescription="No plots match your current filters."
               toolbar={
                 <div className="flex items-center gap-2 flex-wrap">
-                  {categoryFilters.map((f) => (
+                  {categoryFilters.map(f => (
                     <button
                       key={f.key}
                       onClick={() => setCategoryFilter(f.key)}
                       className={[
                         'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150',
                         categoryFilter === f.key
-                          ? 'bg-primary text-white' :'bg-muted text-muted-foreground hover:bg-border',
+                          ? 'bg-primary text-white'
+                          : 'bg-muted text-muted-foreground hover:bg-border',
                       ].join(' ')}
                     >
                       {f.label}
                     </button>
                   ))}
                   <span className="text-muted-foreground text-xs mx-1">|</span>
-                  {statusFilters.map((f) => (
+                  {statusFilters.map(f => (
                     <button
                       key={f.key}
                       onClick={() => setStatusFilter(f.key)}
                       className={[
                         'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150',
                         statusFilter === f.key
-                          ? 'bg-primary text-white' :'bg-muted text-muted-foreground hover:bg-border',
+                          ? 'bg-primary text-white'
+                          : 'bg-muted text-muted-foreground hover:bg-border',
                       ].join(' ')}
                     >
                       {f.label}
@@ -278,7 +312,7 @@ export default function PropertiesPage() {
                   ))}
                 </div>
               }
-              bulkActions={(ids) => (
+              bulkActions={ids => (
                 <Button
                   variant="outline"
                   size="sm"
@@ -292,10 +326,7 @@ export default function PropertiesPage() {
         </Card>
 
         {/* ── Modals ── */}
-        <CreatePropertyModal
-          open={createOpen}
-          onClose={() => setCreateOpen(false)}
-        />
+        <CreatePropertyModal open={createOpen} onClose={() => setCreateOpen(false)} />
         <EditPropertyModal
           open={!!editProperty}
           property={editProperty}

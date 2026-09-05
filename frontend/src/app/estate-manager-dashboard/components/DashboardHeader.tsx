@@ -21,12 +21,13 @@ export default function DashboardHeader() {
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <span className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style={{ backgroundColor: 'var(--primary)' }}>
+        <span
+          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
+          style={{ backgroundColor: 'var(--primary)' }}
+        >
           July 2026
         </span>
-        <button className="btn-primary text-sm py-2 px-4">
-          Export Report
-        </button>
+        <button className="btn-primary text-sm py-2 px-4">Export Report</button>
       </div>
     </div>
   );

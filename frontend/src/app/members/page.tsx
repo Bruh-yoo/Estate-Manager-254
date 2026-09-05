@@ -26,7 +26,6 @@ import Icon from '@/components/ui/AppIcon';
 import CreateMemberModal from './components/CreateMemberModal';
 import EditMemberModal from './components/EditMemberModal';
 
-
 // ─── Status badge helper ──────────────────────────────────────────────────────
 
 const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'secondary'> = {
@@ -43,7 +42,7 @@ const COLUMNS: ColumnDef<MemberResponse>[] = [
     key: 'member_number',
     label: 'Member #',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <span className="font-bold text-primary font-mono text-xs">{row.member_number}</span>
     ),
   },
@@ -51,7 +50,7 @@ const COLUMNS: ColumnDef<MemberResponse>[] = [
     key: 'first_name',
     label: 'Full Name',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <div>
         <p className="font-semibold text-foreground">
           {row.first_name} {row.last_name}
@@ -64,7 +63,7 @@ const COLUMNS: ColumnDef<MemberResponse>[] = [
     key: 'phone',
     label: 'Phone',
     sortable: false,
-    render: (row) => (
+    render: row => (
       <span className="text-sm text-muted-foreground font-mono">{row.phone ?? '—'}</span>
     ),
   },
@@ -72,7 +71,7 @@ const COLUMNS: ColumnDef<MemberResponse>[] = [
     key: 'id_number',
     label: 'ID Number',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <span className="font-mono text-xs text-muted-foreground">{row.id_number ?? '—'}</span>
     ),
   },
@@ -80,7 +79,7 @@ const COLUMNS: ColumnDef<MemberResponse>[] = [
     key: 'kra_pin',
     label: 'KRA PIN',
     sortable: false,
-    render: (row) => (
+    render: row => (
       <span className="font-mono text-xs text-muted-foreground">{row.kra_pin ?? '—'}</span>
     ),
   },
@@ -88,7 +87,7 @@ const COLUMNS: ColumnDef<MemberResponse>[] = [
     key: 'address',
     label: 'Address',
     sortable: false,
-    render: (row) => (
+    render: row => (
       <span className="text-sm text-muted-foreground max-w-[180px] truncate block">
         {row.address ?? '—'}
       </span>
@@ -98,7 +97,7 @@ const COLUMNS: ColumnDef<MemberResponse>[] = [
     key: 'status',
     label: 'Status',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <Badge variant={STATUS_VARIANT[row.status] ?? 'secondary'} className="capitalize">
         {row.status}
       </Badge>
@@ -107,7 +106,9 @@ const COLUMNS: ColumnDef<MemberResponse>[] = [
 ];
 
 // ─── Typed DataTable wrapper to avoid generic JSX parsing issues ──────────────
-const MembersDataTable = DataTable as React.ComponentType<Parameters<typeof DataTable<MemberResponse>>[0]>;
+const MembersDataTable = DataTable as React.ComponentType<
+  Parameters<typeof DataTable<MemberResponse>>[0]
+>;
 
 // ─── KPI summary cards ────────────────────────────────────────────────────────
 
@@ -116,7 +117,11 @@ const cardVariants = {
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { delay: i * 0.08, duration: 0.3, ease: [0.25, 0.1, 0.25, 1] as [number, number, number, number] },
+    transition: {
+      delay: i * 0.08,
+      duration: 0.3,
+      ease: [0.25, 0.1, 0.25, 1] as [number, number, number, number],
+    },
   }),
 };
 
@@ -127,26 +132,35 @@ export default function MembersPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editMember, setEditMember] = useState<MemberDetailResponse | null>(null);
 
-  const { data: rawMembers = [], isLoading, error } = useQuery<MemberResponse[]>({
+  const {
+    data: rawMembers = [],
+    isLoading,
+    error,
+  } = useQuery<MemberResponse[]>({
     queryKey: ['members'],
     queryFn: () => membersApi.list({ skip: 0, limit: 200 }),
     staleTime: 30_000,
   });
 
   // Apply status filter on top of DataTable's own search/date filters
-  const members = statusFilter === 'all'
-    ? rawMembers
-    : rawMembers.filter((m) => m.status === statusFilter);
+  const members =
+    statusFilter === 'all' ? rawMembers : rawMembers.filter(m => m.status === statusFilter);
 
   // KPI counts
   const total = rawMembers.length;
-  const active = rawMembers.filter((m) => m.status === 'active').length;
-  const inactive = rawMembers.filter((m) => m.status !== 'active').length;
+  const active = rawMembers.filter(m => m.status === 'active').length;
+  const inactive = rawMembers.filter(m => m.status !== 'active').length;
 
   const kpiCards = [
     { id: 'kpi-total', label: 'Total Members', value: total, icon: Users, color: 'var(--primary)' },
     { id: 'kpi-active', label: 'Active', value: active, icon: UserCheck, color: 'var(--success)' },
-    { id: 'kpi-inactive', label: 'Inactive / Suspended', value: inactive, icon: UserX, color: 'var(--danger)' },
+    {
+      id: 'kpi-inactive',
+      label: 'Inactive / Suspended',
+      value: inactive,
+      icon: UserX,
+      color: 'var(--danger)',
+    },
   ];
 
   const statusFilters = [
@@ -163,7 +177,7 @@ export default function MembersPage() {
       key: 'actions',
       label: '',
       sortable: false,
-      render: (row) => (
+      render: row => (
         <Button
           variant="ghost"
           size="sm"
@@ -201,15 +215,26 @@ export default function MembersPage() {
           {kpiCards.map((card, i) => {
             const Icon = card.icon;
             return (
-              <motion.div key={card.id} custom={i} variants={cardVariants} initial="hidden" animate="visible" whileHover={{ y: -2 }}>
+              <motion.div
+                key={card.id}
+                custom={i}
+                variants={cardVariants}
+                initial="hidden"
+                animate="visible"
+                whileHover={{ y: -2 }}
+              >
                 <Card style={{ borderLeft: `4px solid ${card.color}` }}>
                   <CardContent className="p-5 flex items-center gap-4">
                     <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
                       <Icon size={18} className="text-foreground" />
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">{card.label}</p>
-                      <p className="text-2xl font-bold font-tabular text-foreground">{card.value}</p>
+                      <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
+                        {card.label}
+                      </p>
+                      <p className="text-2xl font-bold font-tabular text-foreground">
+                        {card.value}
+                      </p>
                     </div>
                   </CardContent>
                 </Card>
@@ -228,20 +253,29 @@ export default function MembersPage() {
               isLoading={isLoading}
               error={error ? 'Failed to load members. Showing cached data.' : null}
               searchPlaceholder="Search by name, email, member number…"
-              searchFields={['member_number', 'first_name', 'last_name', 'email', 'phone', 'id_number', 'address']}
+              searchFields={[
+                'member_number',
+                'first_name',
+                'last_name',
+                'email',
+                'phone',
+                'id_number',
+                'address',
+              ]}
               exportFilename="silverbirch-members"
               emptyMessage="No members found"
               emptyDescription="No members match your current filters."
               toolbar={
                 <div className="flex items-center gap-2 flex-wrap">
-                  {statusFilters.map((f) => (
+                  {statusFilters.map(f => (
                     <button
                       key={f.key}
                       onClick={() => setStatusFilter(f.key)}
                       className={[
                         'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150',
                         statusFilter === f.key
-                          ? 'bg-primary text-white' :'bg-muted text-muted-foreground hover:bg-border',
+                          ? 'bg-primary text-white'
+                          : 'bg-muted text-muted-foreground hover:bg-border',
                       ].join(' ')}
                     >
                       {f.label}
@@ -249,7 +283,7 @@ export default function MembersPage() {
                   ))}
                 </div>
               }
-              bulkActions={(ids) => (
+              bulkActions={ids => (
                 <Button
                   variant="outline"
                   size="sm"

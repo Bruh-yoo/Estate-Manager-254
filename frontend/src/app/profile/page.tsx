@@ -20,9 +20,23 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion } from 'framer-motion';
 import {
-  User, Mail, Phone, MapPin, Shield, Bell, Lock,
-  CheckCircle2, AlertCircle, Eye, EyeOff, Save, Key,
-  Building2, Calendar, CreditCard, Settings,
+  User,
+  Mail,
+  Phone,
+  MapPin,
+  Shield,
+  Bell,
+  Lock,
+  CheckCircle2,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Save,
+  Key,
+  Building2,
+  Calendar,
+  CreditCard,
+  Settings,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { membersApi } from '@/lib/api/members';
@@ -40,14 +54,16 @@ import { toast } from 'sonner';
 
 // ─── Zod Schemas ──────────────────────────────────────────────────────────────
 
-const passwordSchema = z.object({
-  current_password: z.string().min(8, 'Current password must be at least 8 characters'),
-  new_password: z.string().min(8, 'New password must be at least 8 characters'),
-  confirm_password: z.string().min(8, 'Please confirm your new password'),
-}).refine((d) => d.new_password === d.confirm_password, {
-  message: 'Passwords do not match',
-  path: ['confirm_password'],
-});
+const passwordSchema = z
+  .object({
+    current_password: z.string().min(8, 'Current password must be at least 8 characters'),
+    new_password: z.string().min(8, 'New password must be at least 8 characters'),
+    confirm_password: z.string().min(8, 'Please confirm your new password'),
+  })
+  .refine(d => d.new_password === d.confirm_password, {
+    message: 'Passwords do not match',
+    path: ['confirm_password'],
+  });
 
 const contactPrefsSchema = z.object({
   phone: z.string().optional(),
@@ -74,7 +90,8 @@ interface NotifSettings {
 const sectionVariants = {
   hidden: { opacity: 0, y: 16 },
   visible: (i: number) => ({
-    opacity: 1, y: 0,
+    opacity: 1,
+    y: 0,
     transition: { delay: i * 0.07, duration: 0.35 },
   }),
 };
@@ -134,7 +151,7 @@ export default function ProfilePage() {
   const pwdMutation = useMutation({
     mutationFn: async (data: PasswordFormData) => {
       // MOCK: swap for real endpoint when backend exists
-      await new Promise((r) => setTimeout(r, 800));
+      await new Promise(r => setTimeout(r, 800));
       void data; // suppress unused warning
       return { success: true };
     },
@@ -160,7 +177,7 @@ export default function ProfilePage() {
 
   // ── Notification toggle ────────────────────────────────────────────────────
   const toggleNotif = (key: keyof NotifSettings) => {
-    setNotifSettings((prev) => ({ ...prev, [key]: !prev[key] }));
+    setNotifSettings(prev => ({ ...prev, [key]: !prev[key] }));
     toast.success('Notification preference updated');
   };
 
@@ -199,7 +216,9 @@ export default function ProfilePage() {
                 {/* Avatar */}
                 <div
                   className="w-20 h-20 rounded-2xl flex items-center justify-center text-white text-2xl font-bold flex-shrink-0 shadow-lg"
-                  style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)' }}
+                  style={{
+                    background: 'linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)',
+                  }}
                 >
                   {initials}
                 </div>
@@ -209,7 +228,9 @@ export default function ProfilePage() {
                     <h2 className="text-xl font-bold text-foreground">{displayName}</h2>
                     <Badge
                       className="capitalize text-white border-0"
-                      style={{ backgroundColor: ROLE_COLORS[user?.role ?? 'member'] ?? 'var(--primary)' }}
+                      style={{
+                        backgroundColor: ROLE_COLORS[user?.role ?? 'member'] ?? 'var(--primary)',
+                      }}
                     >
                       {user?.role ?? '—'}
                     </Badge>
@@ -281,38 +302,72 @@ export default function ProfilePage() {
                 <CardContent className="space-y-4">
                   {memberLoading ? (
                     <div className="space-y-3">
-                      {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10 w-full rounded-lg" />)}
+                      {[1, 2, 3, 4].map(i => (
+                        <Skeleton key={i} className="h-10 w-full rounded-lg" />
+                      ))}
                     </div>
                   ) : memberDetail ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <InfoField icon={<CreditCard size={14} />} label="Member Number" value={memberDetail.member_number} />
-                      <InfoField icon={<Shield size={14} />} label="Status" value={
-                        <Badge variant={memberDetail.status === 'active' ? 'success' : 'secondary'} className="capitalize">
-                          {memberDetail.status}
-                        </Badge>
-                      } />
-                      <InfoField icon={<User size={14} />} label="National ID" value={memberDetail.id_number ?? '—'} />
-                      <InfoField icon={<Key size={14} />} label="KRA PIN" value={memberDetail.kra_pin ?? '—'} />
-                      <InfoField icon={<MapPin size={14} />} label="Address" value={memberDetail.address ?? '—'} />
+                      <InfoField
+                        icon={<CreditCard size={14} />}
+                        label="Member Number"
+                        value={memberDetail.member_number}
+                      />
+                      <InfoField
+                        icon={<Shield size={14} />}
+                        label="Status"
+                        value={
+                          <Badge
+                            variant={memberDetail.status === 'active' ? 'success' : 'secondary'}
+                            className="capitalize"
+                          >
+                            {memberDetail.status}
+                          </Badge>
+                        }
+                      />
+                      <InfoField
+                        icon={<User size={14} />}
+                        label="National ID"
+                        value={memberDetail.id_number ?? '—'}
+                      />
+                      <InfoField
+                        icon={<Key size={14} />}
+                        label="KRA PIN"
+                        value={memberDetail.kra_pin ?? '—'}
+                      />
+                      <InfoField
+                        icon={<MapPin size={14} />}
+                        label="Address"
+                        value={memberDetail.address ?? '—'}
+                      />
                       {memberDetail.membership_start && (
-                        <InfoField icon={<Calendar size={14} />} label="Member Since" value={memberDetail.membership_start} />
+                        <InfoField
+                          icon={<Calendar size={14} />}
+                          label="Member Since"
+                          value={memberDetail.membership_start}
+                        />
                       )}
                       {memberDetail.membership_end && (
-                        <InfoField icon={<Calendar size={14} />} label="Membership End" value={memberDetail.membership_end} />
+                        <InfoField
+                          icon={<Calendar size={14} />}
+                          label="Membership End"
+                          value={memberDetail.membership_end}
+                        />
                       )}
                       {/* Emergency Contact */}
-                      {memberDetail.emergency_contact && Object.keys(memberDetail.emergency_contact).length > 0 && (
-                        <div className="sm:col-span-2 border border-border rounded-xl p-4 bg-muted/30">
-                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-                            Emergency Contact
-                          </p>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            {Object.entries(memberDetail.emergency_contact).map(([k, v]) => (
-                              <InfoField key={k} label={k.replace(/_/g, ' ')} value={v} />
-                            ))}
+                      {memberDetail.emergency_contact &&
+                        Object.keys(memberDetail.emergency_contact).length > 0 && (
+                          <div className="sm:col-span-2 border border-border rounded-xl p-4 bg-muted/30">
+                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
+                              Emergency Contact
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {Object.entries(memberDetail.emergency_contact).map(([k, v]) => (
+                                <InfoField key={k} label={k.replace(/_/g, ' ')} value={v} />
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
                     </div>
                   ) : (
                     <div className="text-center py-8 text-muted-foreground">
@@ -333,12 +388,22 @@ export default function ProfilePage() {
                   </h3>
                 </CardHeader>
                 <CardContent>
-                  <form onSubmit={handleContactSubmit((d) => contactMutation.mutate(d))} className="space-y-5">
+                  <form
+                    onSubmit={handleContactSubmit(d => contactMutation.mutate(d))}
+                    className="space-y-5"
+                  >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-1.5">
                         <Label htmlFor="cp-email">Email Address</Label>
-                        <Input id="cp-email" value={user?.email ?? ''} disabled className="bg-muted/50" />
-                        <p className="text-xs text-muted-foreground">Email is managed by your account credentials</p>
+                        <Input
+                          id="cp-email"
+                          value={user?.email ?? ''}
+                          disabled
+                          className="bg-muted/50"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Email is managed by your account credentials
+                        </p>
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="cp-phone">Phone Number</Label>
@@ -364,7 +429,7 @@ export default function ProfilePage() {
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label>Preferred Contact Method</Label>
                         <div className="flex flex-wrap gap-3 mt-1">
-                          {(['email', 'phone', 'both'] as const).map((opt) => (
+                          {(['email', 'phone', 'both'] as const).map(opt => (
                             <label key={opt} className="flex items-center gap-2 cursor-pointer">
                               <input
                                 type="radio"
@@ -379,7 +444,11 @@ export default function ProfilePage() {
                       </div>
                     </div>
                     <div className="flex justify-end">
-                      <Button type="submit" disabled={contactSubmitting || contactMutation.isPending} size="sm">
+                      <Button
+                        type="submit"
+                        disabled={contactSubmitting || contactMutation.isPending}
+                        size="sm"
+                      >
                         <Save size={14} className="mr-1.5" />
                         {contactMutation.isPending ? 'Saving…' : 'Save Preferences'}
                       </Button>
@@ -475,7 +544,10 @@ export default function ProfilePage() {
                   </p>
                 </CardHeader>
                 <CardContent>
-                  <form onSubmit={handlePwdSubmit((d) => pwdMutation.mutate(d))} className="space-y-4 max-w-md">
+                  <form
+                    onSubmit={handlePwdSubmit(d => pwdMutation.mutate(d))}
+                    className="space-y-4 max-w-md"
+                  >
                     {/* Current password */}
                     <div className="space-y-1.5">
                       <Label htmlFor="pwd-current">Current Password</Label>
@@ -549,7 +621,11 @@ export default function ProfilePage() {
                       )}
                     </div>
                     <div className="flex justify-end pt-1">
-                      <Button type="submit" disabled={pwdSubmitting || pwdMutation.isPending} size="sm">
+                      <Button
+                        type="submit"
+                        disabled={pwdSubmitting || pwdMutation.isPending}
+                        size="sm"
+                      >
                         <Key size={14} className="mr-1.5" />
                         {pwdMutation.isPending ? 'Updating…' : 'Update Password'}
                       </Button>
@@ -564,9 +640,21 @@ export default function ProfilePage() {
                       <Settings size={12} /> Account Information
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <InfoField icon={<User size={13} />} label="User ID" value={<span className="font-mono text-xs">{user?.id ?? '—'}</span>} />
-                      <InfoField icon={<Shield size={13} />} label="Role" value={<span className="capitalize">{user?.role ?? '—'}</span>} />
-                      <InfoField icon={<Mail size={13} />} label="Email" value={user?.email ?? '—'} />
+                      <InfoField
+                        icon={<User size={13} />}
+                        label="User ID"
+                        value={<span className="font-mono text-xs">{user?.id ?? '—'}</span>}
+                      />
+                      <InfoField
+                        icon={<Shield size={13} />}
+                        label="Role"
+                        value={<span className="capitalize">{user?.role ?? '—'}</span>}
+                      />
+                      <InfoField
+                        icon={<Mail size={13} />}
+                        label="Email"
+                        value={user?.email ?? '—'}
+                      />
                     </div>
                   </div>
                 </CardContent>
@@ -581,7 +669,11 @@ export default function ProfilePage() {
 
 function MfaSettingsSection() {
   const { user } = useAuthStore();
-  const [setupData, setSetupData] = useState<{ secret: string; qr_code: string; backup_codes: string[] } | null>(null);
+  const [setupData, setSetupData] = useState<{
+    secret: string;
+    qr_code: string;
+    backup_codes: string[];
+  } | null>(null);
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [enabling, setEnabling] = useState(false);
@@ -623,7 +715,11 @@ function MfaSettingsSection() {
         <div className="space-y-4 bg-muted/30 p-4 rounded-xl border border-border">
           <p className="text-sm font-medium">Scan this QR code with your authenticator app:</p>
           <div className="bg-white p-2 inline-block rounded-lg">
-            <img src={`data:image/png;base64,${setupData.qr_code}`} alt="MFA QR Code" className="w-48 h-48" />
+            <img
+              src={`data:image/png;base64,${setupData.qr_code}`}
+              alt="MFA QR Code"
+              className="w-48 h-48"
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="mfa-code">Verification Code</Label>
@@ -632,7 +728,7 @@ function MfaSettingsSection() {
                 id="mfa-code"
                 maxLength={6}
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
                 placeholder="000000"
                 className="max-w-[120px] font-mono text-center tracking-widest"
               />
@@ -642,20 +738,32 @@ function MfaSettingsSection() {
             </div>
           </div>
           <div className="mt-4">
-            <p className="text-xs font-semibold text-muted-foreground uppercase mb-2">Backup Codes</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase mb-2">
+              Backup Codes
+            </p>
             <div className="grid grid-cols-2 gap-2">
-              {setupData.backup_codes.map((c) => (
-                <code key={c} className="text-xs bg-background p-1 rounded border border-border text-center">{c}</code>
+              {setupData.backup_codes.map(c => (
+                <code
+                  key={c}
+                  className="text-xs bg-background p-1 rounded border border-border text-center"
+                >
+                  {c}
+                </code>
               ))}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-2 italic">Save these codes in a safe place. You can use them if you lose access to your authenticator app.</p>
+            <p className="text-[10px] text-muted-foreground mt-2 italic">
+              Save these codes in a safe place. You can use them if you lose access to your
+              authenticator app.
+            </p>
           </div>
         </div>
       ) : (
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-medium">Two-Factor Authentication (TOTP)</p>
-            <p className="text-xs text-muted-foreground">Add an extra layer of security to your account.</p>
+            <p className="text-xs text-muted-foreground">
+              Add an extra layer of security to your account.
+            </p>
           </div>
           <Button variant="outline" size="sm" onClick={handleSetup} disabled={loading}>
             {loading ? 'Initializing...' : 'Setup MFA'}
@@ -706,7 +814,9 @@ function NotifToggle({ label, description, checked, onChange }: NotifToggleProps
           'relative flex-shrink-0 w-10 h-5 rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-1',
           checked ? 'bg-accent' : 'bg-border',
         ].join(' ')}
-        style={checked ? { '--tw-ring-color': 'var(--accent)' } as React.CSSProperties : undefined}
+        style={
+          checked ? ({ '--tw-ring-color': 'var(--accent)' } as React.CSSProperties) : undefined
+        }
       >
         <span
           className={[

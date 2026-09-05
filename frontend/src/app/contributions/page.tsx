@@ -25,7 +25,6 @@ import { toast } from 'sonner';
 import Icon from '@/components/ui/AppIcon';
 import RecordContributionModal from './components/RecordContributionModal';
 
-
 // ─── Status badge helper ──────────────────────────────────────────────────────
 
 const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'secondary'> = {
@@ -47,7 +46,7 @@ const COLUMNS: ColumnDef<ContributionResponse>[] = [
     key: 'reference_number',
     label: 'Reference',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <span className="font-mono text-xs text-primary font-bold">
         {row.reference_number ?? `CONT-${row.id}`}
       </span>
@@ -57,15 +56,13 @@ const COLUMNS: ColumnDef<ContributionResponse>[] = [
     key: 'member_id',
     label: 'Member ID',
     sortable: true,
-    render: (row) => (
-      <span className="font-mono text-xs text-muted-foreground">{row.member_id}</span>
-    ),
+    render: row => <span className="font-mono text-xs text-muted-foreground">{row.member_id}</span>,
   },
   {
     key: 'plot_id',
     label: 'Plot ID',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <span className="font-tabular text-sm text-muted-foreground">#{row.plot_id}</span>
     ),
   },
@@ -74,7 +71,7 @@ const COLUMNS: ColumnDef<ContributionResponse>[] = [
     label: 'Due Date',
     sortable: true,
     dateField: true,
-    render: (row) => (
+    render: row => (
       <span className="font-tabular text-sm text-foreground whitespace-nowrap">{row.due_date}</span>
     ),
   },
@@ -82,7 +79,7 @@ const COLUMNS: ColumnDef<ContributionResponse>[] = [
     key: 'amount_due',
     label: 'Amount Due',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <span className="font-tabular font-semibold text-foreground">{fmt(row.amount_due)}</span>
     ),
   },
@@ -90,8 +87,10 @@ const COLUMNS: ColumnDef<ContributionResponse>[] = [
     key: 'amount_paid',
     label: 'Amount Paid',
     sortable: true,
-    render: (row) => (
-      <span className={`font-tabular font-semibold ${row.amount_paid >= row.amount_due ? 'text-success' : row.amount_paid > 0 ? 'text-warning' : 'text-muted-foreground'}`}>
+    render: row => (
+      <span
+        className={`font-tabular font-semibold ${row.amount_paid >= row.amount_due ? 'text-success' : row.amount_paid > 0 ? 'text-warning' : 'text-muted-foreground'}`}
+      >
         {row.amount_paid > 0 ? fmt(row.amount_paid) : '—'}
       </span>
     ),
@@ -100,8 +99,10 @@ const COLUMNS: ColumnDef<ContributionResponse>[] = [
     key: 'penalty_applied',
     label: 'Penalty',
     sortable: true,
-    render: (row) => (
-      <span className={`font-tabular text-sm ${row.penalty_applied > 0 ? 'text-danger font-semibold' : 'text-muted-foreground'}`}>
+    render: row => (
+      <span
+        className={`font-tabular text-sm ${row.penalty_applied > 0 ? 'text-danger font-semibold' : 'text-muted-foreground'}`}
+      >
         {row.penalty_applied > 0 ? fmt(row.penalty_applied) : '—'}
       </span>
     ),
@@ -110,8 +111,10 @@ const COLUMNS: ColumnDef<ContributionResponse>[] = [
     key: 'carry_forward',
     label: 'Carry Forward',
     sortable: true,
-    render: (row) => (
-      <span className={`font-tabular text-sm ${row.carry_forward > 0 ? 'text-danger font-bold' : 'text-muted-foreground'}`}>
+    render: row => (
+      <span
+        className={`font-tabular text-sm ${row.carry_forward > 0 ? 'text-danger font-bold' : 'text-muted-foreground'}`}
+      >
         {row.carry_forward > 0 ? fmt(row.carry_forward) : '—'}
       </span>
     ),
@@ -120,7 +123,7 @@ const COLUMNS: ColumnDef<ContributionResponse>[] = [
     key: 'status',
     label: 'Status',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <Badge variant={STATUS_VARIANT[row.status] ?? 'secondary'} className="capitalize">
         {row.status}
       </Badge>
@@ -129,7 +132,9 @@ const COLUMNS: ColumnDef<ContributionResponse>[] = [
 ];
 
 // ─── Typed DataTable wrapper to avoid generic JSX parsing issues ──────────────
-const ContributionsDataTable = DataTable as React.ComponentType<Parameters<typeof DataTable<ContributionResponse>>[0]>;
+const ContributionsDataTable = DataTable as React.ComponentType<
+  Parameters<typeof DataTable<ContributionResponse>>[0]
+>;
 
 // ─── KPI card animation ───────────────────────────────────────────────────────
 
@@ -149,30 +154,59 @@ export default function ContributionsPage() {
   const [showRecordModal, setShowRecordModal] = useState(false);
   const queryClient = useQueryClient();
 
-  const { data: rawContributions = [], isLoading, error } = useQuery<ContributionResponse[]>({
+  const {
+    data: rawContributions = [],
+    isLoading,
+    error,
+  } = useQuery<ContributionResponse[]>({
     queryKey: ['contributions'],
     queryFn: () => contributionsApi.list({ skip: 0, limit: 500 }),
     staleTime: 30_000,
   });
 
   // Apply status filter
-  const contributions = statusFilter === 'all'
-    ? rawContributions
-    : rawContributions.filter((c) => c.status === statusFilter);
+  const contributions =
+    statusFilter === 'all'
+      ? rawContributions
+      : rawContributions.filter(c => c.status === statusFilter);
 
   // KPI aggregates
   const totalDue = rawContributions.reduce((s, c) => s + c.amount_due, 0);
   const totalPaid = rawContributions.reduce((s, c) => s + c.amount_paid, 0);
   const totalOverdue = rawContributions
-    .filter((c) => c.status === 'overdue')
+    .filter(c => c.status === 'overdue')
     .reduce((s, c) => s + (c.amount_due - c.amount_paid), 0);
   const totalPenalties = rawContributions.reduce((s, c) => s + c.penalty_applied, 0);
 
   const kpiCards = [
-    { id: 'kpi-due', label: 'Total Due', value: fmt(totalDue), icon: Receipt, color: 'var(--primary)' },
-    { id: 'kpi-paid', label: 'Total Collected', value: fmt(totalPaid), icon: CheckCircle2, color: 'var(--success)' },
-    { id: 'kpi-overdue', label: 'Outstanding', value: fmt(totalOverdue), icon: AlertCircle, color: 'var(--danger)' },
-    { id: 'kpi-penalties', label: 'Penalties Applied', value: fmt(totalPenalties), icon: Clock, color: 'var(--warning)' },
+    {
+      id: 'kpi-due',
+      label: 'Total Due',
+      value: fmt(totalDue),
+      icon: Receipt,
+      color: 'var(--primary)',
+    },
+    {
+      id: 'kpi-paid',
+      label: 'Total Collected',
+      value: fmt(totalPaid),
+      icon: CheckCircle2,
+      color: 'var(--success)',
+    },
+    {
+      id: 'kpi-overdue',
+      label: 'Outstanding',
+      value: fmt(totalOverdue),
+      icon: AlertCircle,
+      color: 'var(--danger)',
+    },
+    {
+      id: 'kpi-penalties',
+      label: 'Penalties Applied',
+      value: fmt(totalPenalties),
+      icon: Clock,
+      color: 'var(--warning)',
+    },
   ];
 
   const statusFilters = [
@@ -205,15 +239,26 @@ export default function ContributionsPage() {
           {kpiCards.map((card, i) => {
             const Icon = card.icon;
             return (
-              <motion.div key={card.id} custom={i} variants={cardVariants} initial="hidden" animate="visible" whileHover={{ y: -2 }}>
+              <motion.div
+                key={card.id}
+                custom={i}
+                variants={cardVariants}
+                initial="hidden"
+                animate="visible"
+                whileHover={{ y: -2 }}
+              >
                 <Card style={{ borderLeft: `4px solid ${card.color}` }}>
                   <CardContent className="p-4 flex items-center gap-3">
                     <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
                       <Icon size={16} className="text-foreground" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs text-muted-foreground font-medium truncate">{card.label}</p>
-                      <p className="text-base font-bold font-tabular text-foreground truncate">{card.value}</p>
+                      <p className="text-xs text-muted-foreground font-medium truncate">
+                        {card.label}
+                      </p>
+                      <p className="text-base font-bold font-tabular text-foreground truncate">
+                        {card.value}
+                      </p>
                     </div>
                   </CardContent>
                 </Card>
@@ -239,14 +284,15 @@ export default function ContributionsPage() {
               emptyDescription="No contributions match your current filters or date range."
               toolbar={
                 <div className="flex items-center gap-2 flex-wrap">
-                  {statusFilters.map((f) => (
+                  {statusFilters.map(f => (
                     <button
                       key={f.key}
                       onClick={() => setStatusFilter(f.key)}
                       className={[
                         'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150',
                         statusFilter === f.key
-                          ? 'bg-primary text-white' :'bg-muted text-muted-foreground hover:bg-border',
+                          ? 'bg-primary text-white'
+                          : 'bg-muted text-muted-foreground hover:bg-border',
                       ].join(' ')}
                     >
                       {f.label}
@@ -254,7 +300,7 @@ export default function ContributionsPage() {
                   ))}
                 </div>
               }
-              bulkActions={(ids) => (
+              bulkActions={ids => (
                 <Button
                   variant="outline"
                   size="sm"

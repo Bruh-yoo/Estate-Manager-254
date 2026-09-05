@@ -17,7 +17,13 @@ import { toast } from 'sonner';
 import { Loader2, Plus, X, Building2 } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { propertiesApi } from '@/lib/api/properties';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -94,13 +100,13 @@ export default function CreatePropertyModal({ open, onClose }: CreatePropertyMod
   const addAmenity = () => {
     const trimmed = amenityInput.trim();
     if (trimmed && !amenities.includes(trimmed)) {
-      setAmenities((prev) => [...prev, trimmed]);
+      setAmenities(prev => [...prev, trimmed]);
     }
     setAmenityInput('');
   };
 
   const removeAmenity = (item: string) => {
-    setAmenities((prev) => prev.filter((a) => a !== item));
+    setAmenities(prev => prev.filter(a => a !== item));
   };
 
   const onSubmit = (data: PropertyFormData) => {
@@ -122,7 +128,7 @@ export default function CreatePropertyModal({ open, onClose }: CreatePropertyMod
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
+    <Dialog open={open} onOpenChange={v => !v && handleClose()}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -138,14 +144,18 @@ export default function CreatePropertyModal({ open, onClose }: CreatePropertyMod
           {/* Plot Number + Block */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="plot_number">Plot Number <span className="text-danger">*</span></Label>
+              <Label htmlFor="plot_number">
+                Plot Number <span className="text-danger">*</span>
+              </Label>
               <Input
                 id="plot_number"
                 placeholder="e.g. A101"
                 aria-invalid={!!errors.plot_number}
                 {...register('plot_number')}
               />
-              {errors.plot_number && <p className="text-xs text-danger">{errors.plot_number.message}</p>}
+              {errors.plot_number && (
+                <p className="text-xs text-danger">{errors.plot_number.message}</p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="block">Block</Label>
@@ -168,9 +178,11 @@ export default function CreatePropertyModal({ open, onClose }: CreatePropertyMod
 
           {/* Category */}
           <div className="space-y-1.5">
-            <Label>Category <span className="text-danger">*</span></Label>
+            <Label>
+              Category <span className="text-danger">*</span>
+            </Label>
             <div className="grid grid-cols-2 gap-2">
-              {(['residential', 'commercial'] as const).map((cat) => (
+              {(['residential', 'commercial'] as const).map(cat => (
                 <label
                   key={cat}
                   className="flex items-center gap-2 p-3 rounded-lg border border-border cursor-pointer transition-all duration-150 hover:border-accent has-[:checked]:border-accent has-[:checked]:bg-accent/10"
@@ -188,11 +200,7 @@ export default function CreatePropertyModal({ open, onClose }: CreatePropertyMod
           {category === 'residential' && (
             <div className="space-y-1.5">
               <Label htmlFor="type">Property Type</Label>
-              <select
-                id="type"
-                className="input-field"
-                {...register('type')}
-              >
+              <select id="type" className="input-field" {...register('type')}>
                 <option value="">Select type…</option>
                 <option value="detached">Detached</option>
                 <option value="semi-detached">Semi-Detached</option>
@@ -231,18 +239,27 @@ export default function CreatePropertyModal({ open, onClose }: CreatePropertyMod
               <Input
                 placeholder="e.g. Parking, Garden, CCTV…"
                 value={amenityInput}
-                onChange={(e) => setAmenityInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.preventDefault(); addAmenity(); }
+                onChange={e => setAmenityInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addAmenity();
+                  }
                 }}
               />
-              <Button type="button" variant="outline" size="sm" onClick={addAmenity} className="flex-shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addAmenity}
+                className="flex-shrink-0"
+              >
                 <Plus size={14} />
               </Button>
             </div>
             {amenities.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {amenities.map((a) => (
+                {amenities.map(a => (
                   <Badge key={a} variant="secondary" className="gap-1 pr-1">
                     {a}
                     <button
@@ -261,7 +278,9 @@ export default function CreatePropertyModal({ open, onClose }: CreatePropertyMod
 
           {/* Status */}
           <div className="space-y-1.5">
-            <Label htmlFor="status">Status <span className="text-danger">*</span></Label>
+            <Label htmlFor="status">
+              Status <span className="text-danger">*</span>
+            </Label>
             <select id="status" className="input-field" {...register('status')}>
               <option value="available">Available</option>
               <option value="occupied">Occupied</option>
@@ -278,9 +297,13 @@ export default function CreatePropertyModal({ open, onClose }: CreatePropertyMod
             </Button>
             <Button type="submit" disabled={mutation.isPending} className="flex-1 gap-2">
               {mutation.isPending ? (
-                <><Loader2 size={15} className="animate-spin" /> Creating…</>
+                <>
+                  <Loader2 size={15} className="animate-spin" /> Creating…
+                </>
               ) : (
-                <><Plus size={15} /> Create Property</>
+                <>
+                  <Plus size={15} /> Create Property
+                </>
               )}
             </Button>
           </div>

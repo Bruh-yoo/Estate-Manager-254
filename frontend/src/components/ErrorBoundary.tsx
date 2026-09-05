@@ -35,13 +35,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       stack: error.stack,
       componentStack: info.componentStack,
     });
-    
+
     // Call optional error reporter (Sentry, LogRocket, etc.)
     this.props.onError?.(error, info);
   }
 
   handleReset = () => {
-    this.setState((prev) => ({
+    this.setState(prev => ({
       hasError: false,
       error: null,
       retryCount: prev.retryCount + 1,
@@ -118,9 +118,7 @@ function DefaultErrorFallback({
         Component Error
       </p>
 
-      <h2 className="text-lg font-bold text-foreground mb-2">
-        Something went wrong
-      </h2>
+      <h2 className="text-lg font-bold text-foreground mb-2">Something went wrong</h2>
 
       <p className="text-sm text-muted-foreground mb-1 max-w-sm leading-relaxed">
         {error.message || 'An unexpected error occurred in this section.'}

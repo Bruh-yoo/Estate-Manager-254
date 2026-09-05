@@ -15,7 +15,7 @@ interface MfaChallengeProps {
 export function MfaChallenge({ mfaToken, onSuccess }: MfaChallengeProps) {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
-  const setTokens = useAuthStore((state) => state.setTokens);
+  const setTokens = useAuthStore(state => state.setTokens);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +48,7 @@ export function MfaChallenge({ mfaToken, onSuccess }: MfaChallengeProps) {
             type="text"
             maxLength={6}
             value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
             className="w-full text-center text-2xl tracking-[1em] font-mono border rounded-md p-2"
             placeholder="000000"
             autoFocus

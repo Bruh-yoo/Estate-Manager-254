@@ -1,8 +1,14 @@
 'use client';
 import React from 'react';
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, ReferenceLine,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  ReferenceLine,
 } from 'recharts';
 import type { LevyTrendPoint } from '@/lib/api/finance';
 
@@ -11,14 +17,24 @@ interface TooltipPayload {
   name: string;
 }
 
-const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: TooltipPayload[]; label?: string }) => {
+const CustomTooltip = ({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: TooltipPayload[];
+  label?: string;
+}) => {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-card border border-border rounded-xl shadow-elevated px-4 py-3">
       <p className="text-xs font-semibold text-muted-foreground mb-2">{label}</p>
       {payload.map((p, i) => (
         <div key={`tip-${i}`} className="flex items-center justify-between gap-4">
-          <span className="text-xs text-muted-foreground capitalize">{p.name === 'rate' ? 'Collection Rate' : p.name}</span>
+          <span className="text-xs text-muted-foreground capitalize">
+            {p.name === 'rate' ? 'Collection Rate' : p.name}
+          </span>
           <span className="text-sm font-bold font-tabular text-foreground">
             {p.name === 'rate' ? `${p.value}%` : `KES ${p.value.toLocaleString()}`}
           </span>
@@ -50,12 +66,44 @@ export default function LevyCollectionChart({ data }: LevyCollectionChartProps) 
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-        <XAxis dataKey="week" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} width={40} />
+        <XAxis
+          dataKey="week"
+          tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+          axisLine={false}
+          tickLine={false}
+          tickFormatter={v => `${(v / 1000).toFixed(0)}k`}
+          width={40}
+        />
         <Tooltip content={<CustomTooltip />} />
-        <ReferenceLine y={target} stroke="var(--border)" strokeDasharray="4 4" label={{ value: 'Target', fontSize: 10, fill: 'var(--muted-foreground)' }} />
-        <Area type="monotone" dataKey="billed" stroke="var(--border)" strokeWidth={1.5} fill="url(#gradBilled)" name="Billed" />
-        <Area type="monotone" dataKey="collected" stroke="var(--primary)" strokeWidth={2} fill="url(#gradCollected)" name="Collected" dot={{ r: 3, fill: 'var(--primary)' }} activeDot={{ r: 5 }} />
+        <ReferenceLine
+          y={target}
+          stroke="var(--border)"
+          strokeDasharray="4 4"
+          label={{ value: 'Target', fontSize: 10, fill: 'var(--muted-foreground)' }}
+        />
+        <Area
+          type="monotone"
+          dataKey="billed"
+          stroke="var(--border)"
+          strokeWidth={1.5}
+          fill="url(#gradBilled)"
+          name="Billed"
+        />
+        <Area
+          type="monotone"
+          dataKey="collected"
+          stroke="var(--primary)"
+          strokeWidth={2}
+          fill="url(#gradCollected)"
+          name="Collected"
+          dot={{ r: 3, fill: 'var(--primary)' }}
+          activeDot={{ r: 5 }}
+        />
       </AreaChart>
     </ResponsiveContainer>
   );

@@ -32,17 +32,19 @@ const loginSchema = z.object({
   rememberMe: z.boolean().optional(),
 });
 
-const registerSchema = z.object({
-  first_name: z.string().min(2, 'First name required'),
-  last_name: z.string().min(2, 'Last name required'),
-  email: z.string().email('Please enter a valid email address'),
-  phone: z.string().optional(),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  confirmPassword: z.string(),
-}).refine((d) => d.password === d.confirmPassword, {
-  message: 'Passwords do not match',
-  path: ['confirmPassword'],
-});
+const registerSchema = z
+  .object({
+    first_name: z.string().min(2, 'First name required'),
+    last_name: z.string().min(2, 'Last name required'),
+    email: z.string().email('Please enter a valid email address'),
+    phone: z.string().optional(),
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+    confirmPassword: z.string(),
+  })
+  .refine(d => d.password === d.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
 
 type LoginFormData = z.infer<typeof loginSchema>;
 type RegisterFormData = z.infer<typeof registerSchema>;
@@ -58,7 +60,6 @@ const ROLE_ROUTES: Record<SilverBirchRole, string> = {
   member: '/member-portal',
 };
 
-
 // ─── Login Form ───────────────────────────────────────────────────────────────
 
 function LoginForm() {
@@ -66,7 +67,11 @@ function LoginForm() {
   const router = useRouter();
   const { login, isLoading, user, mfaRequired, mfaToken, resetMfaState } = useAuthStore();
 
-  const { register, handleSubmit, formState: { errors } } = useForm<LoginFormData>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
   });
 
@@ -120,7 +125,9 @@ function LoginForm() {
           {...register('email')}
         />
         {errors.email && (
-          <p className="text-xs text-danger" role="alert">{errors.email.message}</p>
+          <p className="text-xs text-danger" role="alert">
+            {errors.email.message}
+          </p>
         )}
       </div>
 
@@ -151,7 +158,9 @@ function LoginForm() {
           </button>
         </div>
         {errors.password && (
-          <p className="text-xs text-danger" role="alert">{errors.password.message}</p>
+          <p className="text-xs text-danger" role="alert">
+            {errors.password.message}
+          </p>
         )}
       </div>
 
@@ -169,9 +178,14 @@ function LoginForm() {
 
       <Button type="submit" disabled={isLoading} className="w-full py-3 text-base h-12">
         {isLoading ? (
-          <><Loader2 size={18} className="animate-spin" /> Signing in…</>
+          <>
+            <Loader2 size={18} className="animate-spin" /> Signing in…
+          </>
         ) : (
-          <><span>Sign In</span><ArrowRight size={18} /></>
+          <>
+            <span>Sign In</span>
+            <ArrowRight size={18} />
+          </>
         )}
       </Button>
     </form>
@@ -184,7 +198,11 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<RegisterFormData>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
   });
 
@@ -217,19 +235,47 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label htmlFor="first_name">First Name</Label>
-          <Input id="first_name" placeholder="John" aria-invalid={!!errors.first_name} {...register('first_name')} />
-          {errors.first_name && <p className="text-xs text-danger" role="alert">{errors.first_name.message}</p>}
+          <Input
+            id="first_name"
+            placeholder="John"
+            aria-invalid={!!errors.first_name}
+            {...register('first_name')}
+          />
+          {errors.first_name && (
+            <p className="text-xs text-danger" role="alert">
+              {errors.first_name.message}
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="last_name">Last Name</Label>
-          <Input id="last_name" placeholder="Kamau" aria-invalid={!!errors.last_name} {...register('last_name')} />
-          {errors.last_name && <p className="text-xs text-danger" role="alert">{errors.last_name.message}</p>}
+          <Input
+            id="last_name"
+            placeholder="Kamau"
+            aria-invalid={!!errors.last_name}
+            {...register('last_name')}
+          />
+          {errors.last_name && (
+            <p className="text-xs text-danger" role="alert">
+              {errors.last_name.message}
+            </p>
+          )}
         </div>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="reg-email">Email Address</Label>
-        <Input id="reg-email" type="email" placeholder="you@silverbirch.co.ke" aria-invalid={!!errors.email} {...register('email')} />
-        {errors.email && <p className="text-xs text-danger" role="alert">{errors.email.message}</p>}
+        <Input
+          id="reg-email"
+          type="email"
+          placeholder="you@silverbirch.co.ke"
+          aria-invalid={!!errors.email}
+          {...register('email')}
+        />
+        {errors.email && (
+          <p className="text-xs text-danger" role="alert">
+            {errors.email.message}
+          </p>
+        )}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="phone">Phone (optional)</Label>
@@ -255,15 +301,35 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
-        {errors.password && <p className="text-xs text-danger" role="alert">{errors.password.message}</p>}
+        {errors.password && (
+          <p className="text-xs text-danger" role="alert">
+            {errors.password.message}
+          </p>
+        )}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="confirmPassword">Confirm Password</Label>
-        <Input id="confirmPassword" type="password" placeholder="Repeat password" aria-invalid={!!errors.confirmPassword} {...register('confirmPassword')} />
-        {errors.confirmPassword && <p className="text-xs text-danger" role="alert">{errors.confirmPassword.message}</p>}
+        <Input
+          id="confirmPassword"
+          type="password"
+          placeholder="Repeat password"
+          aria-invalid={!!errors.confirmPassword}
+          {...register('confirmPassword')}
+        />
+        {errors.confirmPassword && (
+          <p className="text-xs text-danger" role="alert">
+            {errors.confirmPassword.message}
+          </p>
+        )}
       </div>
       <Button type="submit" disabled={isLoading} className="w-full h-12 text-base">
-        {isLoading ? <><Loader2 size={18} className="animate-spin" /> Creating account…</> : 'Create Account'}
+        {isLoading ? (
+          <>
+            <Loader2 size={18} className="animate-spin" /> Creating account…
+          </>
+        ) : (
+          'Create Account'
+        )}
       </Button>
     </form>
   );
@@ -285,16 +351,26 @@ export default function SignUpLoginPage() {
       >
         {/* Background blobs */}
         <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full opacity-10"
-            style={{ background: 'radial-gradient(circle, #35A839 0%, transparent 70%)' }} />
-          <div className="absolute bottom-1/4 right-1/4 w-64 h-64 rounded-full opacity-10"
-            style={{ background: 'radial-gradient(circle, #C0C0C0 0%, transparent 70%)' }} />
+          <div
+            className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full opacity-10"
+            style={{ background: 'radial-gradient(circle, #35A839 0%, transparent 70%)' }}
+          />
+          <div
+            className="absolute bottom-1/4 right-1/4 w-64 h-64 rounded-full opacity-10"
+            style={{ background: 'radial-gradient(circle, #C0C0C0 0%, transparent 70%)' }}
+          />
         </div>
 
         {/* Logo */}
         <div className="relative z-10 flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden">
-            <Image src="/assets/images/EM_LOGO-1784445160595.png" alt="Estate Manager logo" width={44} height={44} className="object-contain" />
+            <Image
+              src="/assets/images/EM_LOGO-1784445160595.png"
+              alt="Estate Manager logo"
+              width={44}
+              height={44}
+              className="object-contain"
+            />
           </div>
           <div>
             <p className="text-white font-bold text-lg leading-tight">Estate Manager</p>
@@ -313,12 +389,13 @@ export default function SignUpLoginPage() {
               <Leaf size={10} /> Kenyan Gated Communities
             </Badge>
             <h1 className="text-4xl xl:text-5xl font-bold text-white leading-tight mb-4">
-              Manage your estate<br />
+              Manage your estate
+              <br />
               <span style={{ color: '#4ADE00' }}>smarter.</span>
             </h1>
             <p className="text-white/60 text-lg leading-relaxed max-w-md">
-              Enterprise-grade estate management for Kenyan gated communities.
-              Members, levies, security, and governance — all in one platform.
+              Enterprise-grade estate management for Kenyan gated communities. Members, levies,
+              security, and governance — all in one platform.
             </p>
           </motion.div>
 
@@ -329,8 +406,17 @@ export default function SignUpLoginPage() {
             transition={{ delay: 0.4, duration: 0.5 }}
             className="flex flex-wrap gap-2 mt-8"
           >
-            {['M-Pesa Payments', 'CCTV Monitoring', 'Board Governance', 'Levy Management', 'Visitor Gate Logs'].map((f) => (
-              <span key={f} className="px-3 py-1.5 rounded-full text-xs font-semibold text-white/80 border border-white/20 bg-white/5">
+            {[
+              'M-Pesa Payments',
+              'CCTV Monitoring',
+              'Board Governance',
+              'Levy Management',
+              'Visitor Gate Logs',
+            ].map(f => (
+              <span
+                key={f}
+                className="px-3 py-1.5 rounded-full text-xs font-semibold text-white/80 border border-white/20 bg-white/5"
+              >
                 {f}
               </span>
             ))}
@@ -354,7 +440,13 @@ export default function SignUpLoginPage() {
           {/* Mobile logo */}
           <div className="flex items-center gap-3 mb-8 lg:hidden">
             <div className="w-10 h-10 rounded-xl overflow-hidden border border-border">
-              <Image src="/assets/images/EM_LOGO-1784445160595.png" alt="Estate Manager logo" width={40} height={40} className="object-contain" />
+              <Image
+                src="/assets/images/EM_LOGO-1784445160595.png"
+                alt="Estate Manager logo"
+                width={40}
+                height={40}
+                className="object-contain"
+              />
             </div>
             <div>
               <p className="font-bold text-foreground">Estate Manager</p>
@@ -368,14 +460,20 @@ export default function SignUpLoginPage() {
                 {activeTab === 'login' ? 'Welcome back' : 'Create account'}
               </CardTitle>
               <CardDescription>
-                {activeTab === 'login' ? 'Sign in to your Estate Manager portal' : 'Register for Estate Manager'}
+                {activeTab === 'login'
+                  ? 'Sign in to your Estate Manager portal'
+                  : 'Register for Estate Manager'}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'login' | 'register')}>
+              <Tabs value={activeTab} onValueChange={v => setActiveTab(v as 'login' | 'register')}>
                 <TabsList className="w-full mb-6">
-                  <TabsTrigger value="login" className="flex-1">Sign In</TabsTrigger>
-                  <TabsTrigger value="register" className="flex-1">Register</TabsTrigger>
+                  <TabsTrigger value="login" className="flex-1">
+                    Sign In
+                  </TabsTrigger>
+                  <TabsTrigger value="register" className="flex-1">
+                    Register
+                  </TabsTrigger>
                 </TabsList>
 
                 <AnimatePresence mode="wait">
@@ -386,10 +484,18 @@ export default function SignUpLoginPage() {
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.2 }}
                   >
-                    <TabsContent value="login" forceMount className={activeTab !== 'login' ? 'hidden' : ''}>
+                    <TabsContent
+                      value="login"
+                      forceMount
+                      className={activeTab !== 'login' ? 'hidden' : ''}
+                    >
                       <LoginForm />
                     </TabsContent>
-                    <TabsContent value="register" forceMount className={activeTab !== 'register' ? 'hidden' : ''}>
+                    <TabsContent
+                      value="register"
+                      forceMount
+                      className={activeTab !== 'register' ? 'hidden' : ''}
+                    >
                       <RegisterForm onSuccess={() => setActiveTab('login')} />
                     </TabsContent>
                   </motion.div>
@@ -399,14 +505,22 @@ export default function SignUpLoginPage() {
               <Separator className="my-4" />
               <p className="text-center text-xs text-muted-foreground">
                 {activeTab === 'login' ? (
-                  <>Don&apos;t have an account?{' '}
-                    <button onClick={() => setActiveTab('register')} className="text-accent font-semibold hover:underline">
+                  <>
+                    Don&apos;t have an account?{' '}
+                    <button
+                      onClick={() => setActiveTab('register')}
+                      className="text-accent font-semibold hover:underline"
+                    >
                       Register
                     </button>
                   </>
                 ) : (
-                  <>Already have an account?{' '}
-                    <button onClick={() => setActiveTab('login')} className="text-accent font-semibold hover:underline">
+                  <>
+                    Already have an account?{' '}
+                    <button
+                      onClick={() => setActiveTab('login')}
+                      className="text-accent font-semibold hover:underline"
+                    >
                       Sign in
                     </button>
                   </>

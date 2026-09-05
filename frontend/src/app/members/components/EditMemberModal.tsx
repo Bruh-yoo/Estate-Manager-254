@@ -17,9 +17,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  X, User, Upload, CheckCircle2, Loader2, AlertCircle,
-} from 'lucide-react';
+import { X, User, Upload, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
 import { membersApi } from '@/lib/api/members';
 import type { MemberDetailResponse } from '@/types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -111,15 +109,14 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
         address: data.address,
         status: data.status,
         membership_start: data.membership_start,
-        emergency_contact:
-          data.ec_name
-            ? {
-                name: data.ec_name,
-                relationship: data.ec_relationship ?? '',
-                phone: data.ec_phone ?? '',
-                email: data.ec_email ?? '',
-              }
-            : undefined,
+        emergency_contact: data.ec_name
+          ? {
+              name: data.ec_name,
+              relationship: data.ec_relationship ?? '',
+              phone: data.ec_phone ?? '',
+              email: data.ec_email ?? '',
+            }
+          : undefined,
       };
       return membersApi.update(member.id, payload);
     },
@@ -135,10 +132,7 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
     },
   });
 
-  const handleFileChange = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    type: 'id' | 'kra'
-  ) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, type: 'id' | 'kra') => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
@@ -156,10 +150,16 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
 
   if (!member) return null;
 
-  const memberName = `${member.first_name ?? ''} ${member.last_name ?? ''}`.trim() || member.member_number;
+  const memberName =
+    `${member.first_name ?? ''} ${member.last_name ?? ''}`.trim() || member.member_number;
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={o => {
+        if (!o) onClose();
+      }}
+    >
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -168,7 +168,7 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit((d) => updateMutation.mutate(d))}>
+        <form onSubmit={handleSubmit(d => updateMutation.mutate(d))}>
           <Tabs defaultValue="details" className="mt-2">
             <TabsList className="mb-4">
               <TabsTrigger value="details">Details</TabsTrigger>
@@ -182,7 +182,9 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
                 <div className="space-y-1.5">
                   <Label htmlFor="em-memno">Member Number *</Label>
                   <Input id="em-memno" {...register('member_number')} />
-                  {errors.member_number && <p className="text-xs text-danger">{errors.member_number.message}</p>}
+                  {errors.member_number && (
+                    <p className="text-xs text-danger">{errors.member_number.message}</p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="em-status">Status</Label>
@@ -236,7 +238,9 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
                   onClick={() => idInputRef.current?.click()}
                   className={[
                     'border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-colors',
-                    idDocFile ? 'border-success bg-success/5' : 'border-border hover:border-primary/50 hover:bg-muted/30',
+                    idDocFile
+                      ? 'border-success bg-success/5'
+                      : 'border-border hover:border-primary/50 hover:bg-muted/30',
                   ].join(' ')}
                 >
                   <input
@@ -244,7 +248,7 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
                     type="file"
                     accept=".pdf,.jpg,.jpeg,.png"
                     className="hidden"
-                    onChange={(e) => handleFileChange(e, 'id')}
+                    onChange={e => handleFileChange(e, 'id')}
                   />
                   {idDocFile ? (
                     <div className="flex items-center justify-center gap-2 text-success">
@@ -252,7 +256,11 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
                       <span className="text-sm font-medium">{idDocFile.name}</span>
                       <button
                         type="button"
-                        onClick={(e) => { e.stopPropagation(); setIdDocFile(null); setValue('id_document_name', ''); }}
+                        onClick={e => {
+                          e.stopPropagation();
+                          setIdDocFile(null);
+                          setValue('id_document_name', '');
+                        }}
                         className="ml-1 text-muted-foreground hover:text-danger"
                       >
                         <X size={13} />
@@ -273,7 +281,9 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
                   onClick={() => kraInputRef.current?.click()}
                   className={[
                     'border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-colors',
-                    kraDocFile ? 'border-success bg-success/5' : 'border-border hover:border-primary/50 hover:bg-muted/30',
+                    kraDocFile
+                      ? 'border-success bg-success/5'
+                      : 'border-border hover:border-primary/50 hover:bg-muted/30',
                   ].join(' ')}
                 >
                   <input
@@ -281,7 +291,7 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
                     type="file"
                     accept=".pdf,.jpg,.jpeg,.png"
                     className="hidden"
-                    onChange={(e) => handleFileChange(e, 'kra')}
+                    onChange={e => handleFileChange(e, 'kra')}
                   />
                   {kraDocFile ? (
                     <div className="flex items-center justify-center gap-2 text-success">
@@ -289,7 +299,11 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
                       <span className="text-sm font-medium">{kraDocFile.name}</span>
                       <button
                         type="button"
-                        onClick={(e) => { e.stopPropagation(); setKraDocFile(null); setValue('kra_document_name', ''); }}
+                        onClick={e => {
+                          e.stopPropagation();
+                          setKraDocFile(null);
+                          setValue('kra_document_name', '');
+                        }}
                         className="ml-1 text-muted-foreground hover:text-danger"
                       >
                         <X size={13} />
@@ -298,7 +312,9 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
                   ) : (
                     <>
                       <Upload size={22} className="mx-auto mb-1.5 text-muted-foreground" />
-                      <p className="text-sm text-muted-foreground">Click to replace KRA Certificate</p>
+                      <p className="text-sm text-muted-foreground">
+                        Click to replace KRA Certificate
+                      </p>
                     </>
                   )}
                 </div>
@@ -324,17 +340,30 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="eec-rel">Relationship</Label>
-                    <Input id="eec-rel" placeholder="Spouse, Parent…" {...register('ec_relationship')} />
+                    <Input
+                      id="eec-rel"
+                      placeholder="Spouse, Parent…"
+                      {...register('ec_relationship')}
+                    />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="eec-phone">Phone</Label>
-                    <Input id="eec-phone" placeholder="+254 722 000 000" {...register('ec_phone')} />
+                    <Input
+                      id="eec-phone"
+                      placeholder="+254 722 000 000"
+                      {...register('ec_phone')}
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="eec-email">Email</Label>
-                    <Input id="eec-email" type="email" placeholder="jane@gmail.com" {...register('ec_email')} />
+                    <Input
+                      id="eec-email"
+                      type="email"
+                      placeholder="jane@gmail.com"
+                      {...register('ec_email')}
+                    />
                   </div>
                 </div>
               </div>
@@ -348,9 +377,13 @@ export default function EditMemberModal({ open, onClose, member }: EditMemberMod
             </Button>
             <Button type="submit" size="sm" disabled={updateMutation.isPending || !isDirty}>
               {updateMutation.isPending ? (
-                <><Loader2 size={14} className="mr-1.5 animate-spin" /> Saving…</>
+                <>
+                  <Loader2 size={14} className="mr-1.5 animate-spin" /> Saving…
+                </>
               ) : (
-                <><CheckCircle2 size={14} className="mr-1.5" /> Save Changes</>
+                <>
+                  <CheckCircle2 size={14} className="mr-1.5" /> Save Changes
+                </>
               )}
             </Button>
           </div>

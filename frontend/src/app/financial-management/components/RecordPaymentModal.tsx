@@ -53,10 +53,7 @@ export default function RecordPaymentModal({ onClose }: { onClose: () => void })
   });
 
   useEffect(() => {
-    Promise.all([
-      membersApi.list({ limit: 200 }),
-      contributionsApi.list(0, 200),
-    ])
+    Promise.all([membersApi.list({ limit: 200 }), contributionsApi.list(0, 200)])
       .then(([m, c]) => {
         setMembers(m);
         setContributions(c);
@@ -67,7 +64,7 @@ export default function RecordPaymentModal({ onClose }: { onClose: () => void })
   const pollMpesaStatus = async (checkoutId: string, maxAttempts = 12) => {
     setPolling(true);
     for (let i = 0; i < maxAttempts; i += 1) {
-      await new Promise((r) => setTimeout(r, 5000));
+      await new Promise(r => setTimeout(r, 5000));
       try {
         const status = await paymentsApi.getMpesaStatus(checkoutId);
         if (status.status === 'completed') {
@@ -137,7 +134,7 @@ export default function RecordPaymentModal({ onClose }: { onClose: () => void })
   };
 
   const memberContributions = (memberId: string) =>
-    contributions.filter((c) => c.member_id === memberId && c.status !== 'paid');
+    contributions.filter(c => c.member_id === memberId && c.status !== 'paid');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -167,25 +164,31 @@ export default function RecordPaymentModal({ onClose }: { onClose: () => void })
                   <Label>Member</Label>
                   <select className="input-field w-full" {...mpesaForm.register('member_id')}>
                     <option value="">Select member…</option>
-                    {members.map((m) => (
+                    {members.map(m => (
                       <option key={m.id} value={m.id}>
                         {m.member_number} — {m.first_name} {m.last_name}
                       </option>
                     ))}
                   </select>
                   {mpesaForm.formState.errors.member_id && (
-                    <p className="text-xs text-danger">{mpesaForm.formState.errors.member_id.message}</p>
+                    <p className="text-xs text-danger">
+                      {mpesaForm.formState.errors.member_id.message}
+                    </p>
                   )}
                 </div>
 
                 {mpesaForm.watch('member_id') && (
                   <div className="space-y-1.5">
                     <Label>Contribution (optional)</Label>
-                    <select className="input-field w-full" {...mpesaForm.register('contribution_id')}>
+                    <select
+                      className="input-field w-full"
+                      {...mpesaForm.register('contribution_id')}
+                    >
                       <option value="">General payment</option>
-                      {memberContributions(mpesaForm.watch('member_id')).map((c) => (
+                      {memberContributions(mpesaForm.watch('member_id')).map(c => (
                         <option key={c.id} value={String(c.id)}>
-                          {c.reference_number ?? `CONT-${c.id}`} — KES {c.amount_due.toLocaleString()} ({c.status})
+                          {c.reference_number ?? `CONT-${c.id}`} — KES{' '}
+                          {c.amount_due.toLocaleString()} ({c.status})
                         </option>
                       ))}
                     </select>
@@ -197,27 +200,41 @@ export default function RecordPaymentModal({ onClose }: { onClose: () => void })
                     <Label>M-PESA Phone</Label>
                     <Input placeholder="07XX XXX XXX" {...mpesaForm.register('phone_number')} />
                     {mpesaForm.formState.errors.phone_number && (
-                      <p className="text-xs text-danger">{mpesaForm.formState.errors.phone_number.message}</p>
+                      <p className="text-xs text-danger">
+                        {mpesaForm.formState.errors.phone_number.message}
+                      </p>
                     )}
                   </div>
                   <div className="space-y-1.5">
                     <Label>Amount (KES)</Label>
-                    <Input type="number" step="1" {...mpesaForm.register('amount', { valueAsNumber: true })} />
+                    <Input
+                      type="number"
+                      step="1"
+                      {...mpesaForm.register('amount', { valueAsNumber: true })}
+                    />
                     {mpesaForm.formState.errors.amount && (
-                      <p className="text-xs text-danger">{mpesaForm.formState.errors.amount.message}</p>
+                      <p className="text-xs text-danger">
+                        {mpesaForm.formState.errors.amount.message}
+                      </p>
                     )}
                   </div>
                 </div>
 
                 <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg p-3">
-                  Sends a Safaricom STK push to the member&apos;s phone. Without Daraja credentials configured, the backend runs in simulation mode.
+                  Sends a Safaricom STK push to the member&apos;s phone. Without Daraja credentials
+                  configured, the backend runs in simulation mode.
                 </p>
 
                 <div className="flex justify-end gap-3 pt-2">
-                  <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+                  <Button type="button" variant="outline" onClick={onClose}>
+                    Cancel
+                  </Button>
                   <Button type="submit" disabled={isSubmitting || polling || loadingMembers}>
                     {isSubmitting || polling ? (
-                      <><Loader2 size={16} className="animate-spin mr-1.5" /> {polling ? 'Waiting for PIN…' : 'Sending…'}</>
+                      <>
+                        <Loader2 size={16} className="animate-spin mr-1.5" />{' '}
+                        {polling ? 'Waiting for PIN…' : 'Sending…'}
+                      </>
                     ) : (
                       'Send STK Push'
                     )}
@@ -232,7 +249,7 @@ export default function RecordPaymentModal({ onClose }: { onClose: () => void })
                   <Label>Member</Label>
                   <select className="input-field w-full" {...manualForm.register('member_id')}>
                     <option value="">Select member…</option>
-                    {members.map((m) => (
+                    {members.map(m => (
                       <option key={m.id} value={m.id}>
                         {m.member_number} — {m.first_name} {m.last_name}
                       </option>
@@ -243,7 +260,10 @@ export default function RecordPaymentModal({ onClose }: { onClose: () => void })
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label>Amount (KES)</Label>
-                    <Input type="number" {...manualForm.register('amount', { valueAsNumber: true })} />
+                    <Input
+                      type="number"
+                      {...manualForm.register('amount', { valueAsNumber: true })}
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label>Payment Date</Label>
@@ -254,11 +274,17 @@ export default function RecordPaymentModal({ onClose }: { onClose: () => void })
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label>Reference</Label>
-                    <Input placeholder="Bank ref / receipt no." {...manualForm.register('reference')} />
+                    <Input
+                      placeholder="Bank ref / receipt no."
+                      {...manualForm.register('reference')}
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label>Method</Label>
-                    <select className="input-field w-full" {...manualForm.register('payment_method')}>
+                    <select
+                      className="input-field w-full"
+                      {...manualForm.register('payment_method')}
+                    >
                       <option value="bank">Bank Transfer</option>
                       <option value="cash">Cash</option>
                       <option value="mpesa">M-PESA (manual ref)</option>
@@ -267,9 +293,17 @@ export default function RecordPaymentModal({ onClose }: { onClose: () => void })
                 </div>
 
                 <div className="flex justify-end gap-3 pt-2">
-                  <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+                  <Button type="button" variant="outline" onClick={onClose}>
+                    Cancel
+                  </Button>
                   <Button type="submit" disabled={isSubmitting || loadingMembers}>
-                    {isSubmitting ? <><Loader2 size={16} className="animate-spin mr-1.5" /> Recording…</> : 'Record Payment'}
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin mr-1.5" /> Recording…
+                      </>
+                    ) : (
+                      'Record Payment'
+                    )}
                   </Button>
                 </div>
               </form>

@@ -14,7 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { financeApi } from '@/lib/api/finance';
 
 const LevyCollectionChart = dynamic(
-  () => import('./LevyCollectionChart').then((mod) => ({ default: mod.default })),
+  () => import('./LevyCollectionChart').then(mod => ({ default: mod.default })),
   {
     ssr: false,
     loading: () => (
@@ -27,7 +27,7 @@ const LevyCollectionChart = dynamic(
 );
 
 const RevenueExpensesChart = dynamic(
-  () => import('./RevenueExpensesChart').then((mod) => ({ default: mod.default })),
+  () => import('./RevenueExpensesChart').then(mod => ({ default: mod.default })),
   {
     ssr: false,
     loading: () => (

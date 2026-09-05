@@ -16,7 +16,13 @@ import { Loader2, Save, X, Building2, Plus } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { propertiesApi } from '@/lib/api/properties';
 import type { PlotResponse, PlotDetailResponse } from '@/types';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -136,7 +142,7 @@ export default function EditPropertyModal({ open, property, onClose }: EditPrope
   if (!property) return null;
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
+    <Dialog open={open} onOpenChange={v => !v && handleClose()}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -152,14 +158,18 @@ export default function EditPropertyModal({ open, property, onClose }: EditPrope
           {/* Plot Number + Block */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="edit_plot_number">Plot Number <span className="text-danger">*</span></Label>
+              <Label htmlFor="edit_plot_number">
+                Plot Number <span className="text-danger">*</span>
+              </Label>
               <Input
                 id="edit_plot_number"
                 placeholder="e.g. A101"
                 aria-invalid={!!errors.plot_number}
                 {...register('plot_number')}
               />
-              {errors.plot_number && <p className="text-xs text-danger">{errors.plot_number.message}</p>}
+              {errors.plot_number && (
+                <p className="text-xs text-danger">{errors.plot_number.message}</p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="edit_block">Block</Label>
@@ -182,9 +192,11 @@ export default function EditPropertyModal({ open, property, onClose }: EditPrope
 
           {/* Category */}
           <div className="space-y-1.5">
-            <Label>Category <span className="text-danger">*</span></Label>
+            <Label>
+              Category <span className="text-danger">*</span>
+            </Label>
             <div className="grid grid-cols-2 gap-2">
-              {(['residential', 'commercial'] as const).map((cat) => (
+              {(['residential', 'commercial'] as const).map(cat => (
                 <label
                   key={cat}
                   className="flex items-center gap-2 p-3 rounded-lg border border-border cursor-pointer transition-all duration-150 hover:border-accent has-[:checked]:border-accent has-[:checked]:bg-accent/10"
@@ -237,18 +249,27 @@ export default function EditPropertyModal({ open, property, onClose }: EditPrope
               <Input
                 placeholder="e.g. Parking, Garden, CCTV…"
                 value={amenityInput}
-                onChange={(e) => setAmenityInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.preventDefault(); addAmenity(); }
+                onChange={e => setAmenityInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addAmenity();
+                  }
                 }}
               />
-              <Button type="button" variant="outline" size="sm" onClick={addAmenity} className="flex-shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addAmenity}
+                className="flex-shrink-0"
+              >
                 <Plus size={14} />
               </Button>
             </div>
             {amenities.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {amenities.map((a) => (
+                {amenities.map(a => (
                   <Badge key={a} variant="secondary" className="gap-1 pr-1">
                     {a}
                     <button
@@ -267,7 +288,9 @@ export default function EditPropertyModal({ open, property, onClose }: EditPrope
 
           {/* Status */}
           <div className="space-y-1.5">
-            <Label htmlFor="edit_status">Status <span className="text-danger">*</span></Label>
+            <Label htmlFor="edit_status">
+              Status <span className="text-danger">*</span>
+            </Label>
             <select id="edit_status" className="input-field" {...register('status')}>
               <option value="available">Available</option>
               <option value="occupied">Occupied</option>
@@ -284,9 +307,13 @@ export default function EditPropertyModal({ open, property, onClose }: EditPrope
             </Button>
             <Button type="submit" disabled={mutation.isPending} className="flex-1 gap-2">
               {mutation.isPending ? (
-                <><Loader2 size={15} className="animate-spin" /> Saving…</>
+                <>
+                  <Loader2 size={15} className="animate-spin" /> Saving…
+                </>
               ) : (
-                <><Save size={15} /> Save Changes</>
+                <>
+                  <Save size={15} /> Save Changes
+                </>
               )}
             </Button>
           </div>

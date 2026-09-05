@@ -22,12 +22,11 @@ export default function Unauthorized() {
           Access Denied
         </p>
 
-        <h1 className="text-2xl font-bold text-foreground mb-2">
-          Unauthorized
-        </h1>
+        <h1 className="text-2xl font-bold text-foreground mb-2">Unauthorized</h1>
 
         <p className="text-sm text-muted-foreground mb-6">
-          You don't have permission to access this resource. Please contact your administrator if you believe this is a mistake.
+          You don't have permission to access this resource. Please contact your administrator if
+          you believe this is a mistake.
         </p>
 
         <Link

@@ -10,9 +10,25 @@ import PageTransition from '@/components/ui/PageTransition';
 import { excelApi } from '@/lib/api/excel';
 import { toast } from 'sonner';
 import {
-  Upload, FileSpreadsheet, ChevronRight, CheckCircle2, AlertTriangle,
-  XCircle, RefreshCw, Download, Eye, ArrowRight, Layers, Users,
-  Building2, DollarSign, Clock, Check, X, Info, ChevronDown,
+  Upload,
+  FileSpreadsheet,
+  ChevronRight,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  RefreshCw,
+  Download,
+  Eye,
+  ArrowRight,
+  Layers,
+  Users,
+  Building2,
+  DollarSign,
+  Clock,
+  Check,
+  X,
+  Info,
+  ChevronDown,
 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -105,10 +121,23 @@ const STEPS: { id: WizardStep; label: string }[] = [
   { id: 'reconcile', label: 'Reconcile' },
 ];
 
-const IMPORT_TYPE_META: Record<ImportType, { label: string; icon: React.ElementType; color: string; bg: string }> = {
+const IMPORT_TYPE_META: Record<
+  ImportType,
+  { label: string; icon: React.ElementType; color: string; bg: string }
+> = {
   members: { label: 'Members', icon: Users, color: 'text-blue-400', bg: 'bg-blue-500/10' },
-  properties: { label: 'Properties', icon: Building2, color: 'text-green-400', bg: 'bg-green-500/10' },
-  contributions: { label: 'Contributions', icon: DollarSign, color: 'text-amber-400', bg: 'bg-amber-500/10' },
+  properties: {
+    label: 'Properties',
+    icon: Building2,
+    color: 'text-green-400',
+    bg: 'bg-green-500/10',
+  },
+  contributions: {
+    label: 'Contributions',
+    icon: DollarSign,
+    color: 'text-amber-400',
+    bg: 'bg-amber-500/10',
+  },
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -135,8 +164,8 @@ export default function ExcelImportPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const preview = sheetPreviews[activeSheet] ?? sheetPreviews[0] ?? EMPTY_SHEET_PREVIEW;
-  const errorCount = validationErrors.filter((e) => e.severity === 'error').length;
-  const warningCount = validationErrors.filter((e) => e.severity === 'warning').length;
+  const errorCount = validationErrors.filter(e => e.severity === 'error').length;
+  const warningCount = validationErrors.filter(e => e.severity === 'warning').length;
 
   const processFile = useCallback(async (file: File) => {
     setSelectedFile(file);
@@ -147,7 +176,7 @@ export default function ExcelImportPage() {
       setSheetNames(result.sheet_names);
       setFileType(result.file_type ?? null);
       setValidationErrors(
-        (result.issues ?? []).map((issue) => ({
+        (result.issues ?? []).map(issue => ({
           row: issue.row ?? 0,
           column: issue.column ?? '—',
           value: '',
@@ -155,7 +184,7 @@ export default function ExcelImportPage() {
           severity: issue.severity === 'error' ? 'error' : 'warning',
         }))
       );
-      const issueCount = result.issues?.filter((issue) => issue.severity === 'error').length ?? 0;
+      const issueCount = result.issues?.filter(issue => issue.severity === 'error').length ?? 0;
       if (issueCount > 0) {
         toast.warning(`Validated with ${issueCount} issue(s) — review before importing`);
       } else {
@@ -174,14 +203,14 @@ export default function ExcelImportPage() {
     if (!selectedFile) return;
     try {
       const result = await excelApi.preview(selectedFile);
-      const previews: SheetPreview[] = result.sheets.map((sheet) => ({
+      const previews: SheetPreview[] = result.sheets.map(sheet => ({
         name: sheet.name,
         headers: sheet.headers,
         rowCount: sheet.row_count,
         rows: sheet.sample_rows,
       }));
       setSheetPreviews(previews);
-      setSheetNames(previews.map((sheet) => sheet.name));
+      setSheetNames(previews.map(sheet => sheet.name));
       setFileType(result.file_type);
       setActiveSheet(0);
     } catch {
@@ -189,14 +218,20 @@ export default function ExcelImportPage() {
     }
   }, [selectedFile, sheetNames]);
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file && (file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || file.name.endsWith('.csv'))) {
-      processFile(file);
-    }
-  }, [processFile]);
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      setIsDragging(false);
+      const file = e.dataTransfer.files[0];
+      if (
+        file &&
+        (file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || file.name.endsWith('.csv'))
+      ) {
+        processFile(file);
+      }
+    },
+    [processFile]
+  );
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -204,11 +239,12 @@ export default function ExcelImportPage() {
   };
 
   const handleAutoMap = () => {
-    const autoMapped: ColumnMapping[] = preview.headers.map((h) => {
+    const autoMapped: ColumnMapping[] = preview.headers.map(h => {
       const fields = IMPORT_FIELDS[importType];
-      const match = fields.find((f) =>
-        f.label.toLowerCase().includes(h.toLowerCase()) ||
-        h.toLowerCase().includes(f.field.toLowerCase().replace('_', ' '))
+      const match = fields.find(
+        f =>
+          f.label.toLowerCase().includes(h.toLowerCase()) ||
+          h.toLowerCase().includes(f.field.toLowerCase().replace('_', ' '))
       );
       return { sourceCol: h, targetField: match?.field ?? '' };
     });
@@ -221,13 +257,13 @@ export default function ExcelImportPage() {
     setImportProgress(0);
 
     const interval = setInterval(() => {
-      setImportProgress((p) => Math.min(p + 8, 90));
+      setImportProgress(p => Math.min(p + 8, 90));
     }, 120);
 
     try {
       const sheetMappings = mappings
-        .filter((m) => m.targetField)
-        .map((m) => ({
+        .filter(m => m.targetField)
+        .map(m => ({
           sheet_name: preview.name,
           target_table: importType,
           field_mappings: { [m.sourceCol]: m.targetField },
@@ -237,17 +273,21 @@ export default function ExcelImportPage() {
       setImportMessage(result.message);
       setImportProgress(100);
       setImportDone(true);
-      setReconcileLog((prev) => [{
-        id: `imp-${Date.now()}`,
-        timestamp: new Date().toLocaleString(),
-        importType,
-        fileName: selectedFile.name,
-        totalRows: preview.rowCount,
-        imported: result.imported_rows ?? 0,
-        skipped: result.skipped_rows ?? 0,
-        errors: result.errors?.length ?? 0,
-        status: result.status === 'success' ? 'success' : result.errors?.length ? 'partial' : 'failed',
-      }, ...prev]);
+      setReconcileLog(prev => [
+        {
+          id: `imp-${Date.now()}`,
+          timestamp: new Date().toLocaleString(),
+          importType,
+          fileName: selectedFile.name,
+          totalRows: preview.rowCount,
+          imported: result.imported_rows ?? 0,
+          skipped: result.skipped_rows ?? 0,
+          errors: result.errors?.length ?? 0,
+          status:
+            result.status === 'success' ? 'success' : result.errors?.length ? 'partial' : 'failed',
+        },
+        ...prev,
+      ]);
       toast.success(result.message);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Import failed');
@@ -257,13 +297,12 @@ export default function ExcelImportPage() {
     }
   };
 
-  const stepIndex = STEPS.findIndex((s) => s.id === step);
+  const stepIndex = STEPS.findIndex(s => s.id === step);
 
   return (
     <AppLayout activeRoute="/excel-import">
       <PageTransition>
         <div className="space-y-6 fade-in">
-
           {/* ── Header ──────────────────────────────────────────────────── */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -280,7 +319,10 @@ export default function ExcelImportPage() {
               className="btn-secondary text-sm flex items-center gap-2"
             >
               <Clock size={14} /> Reconciliation Log
-              <ChevronDown size={14} className={`transition-transform ${showReconcile ? 'rotate-180' : ''}`} />
+              <ChevronDown
+                size={14}
+                className={`transition-transform ${showReconcile ? 'rotate-180' : ''}`}
+              />
             </button>
           </div>
 
@@ -296,45 +338,92 @@ export default function ExcelImportPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/30">
-                      {['Timestamp', 'Type', 'File', 'Total', 'Imported', 'Skipped', 'Errors', 'Status'].map((h) => (
-                        <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">{h}</th>
+                      {[
+                        'Timestamp',
+                        'Type',
+                        'File',
+                        'Total',
+                        'Imported',
+                        'Skipped',
+                        'Errors',
+                        'Status',
+                      ].map(h => (
+                        <th
+                          key={h}
+                          className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground"
+                        >
+                          {h}
+                        </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {reconcileLog.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                        <td
+                          colSpan={8}
+                          className="px-4 py-8 text-center text-sm text-muted-foreground"
+                        >
                           No imports yet — completed imports appear here.
                         </td>
                       </tr>
-                    ) : reconcileLog.map((entry) => {
-                      const meta = IMPORT_TYPE_META[entry.importType];
-                      return (
-                        <tr key={entry.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
-                          <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{entry.timestamp}</td>
-                          <td className="px-4 py-3">
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${meta.bg} ${meta.color}`}>
-                              <meta.icon size={10} /> {meta.label}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-xs text-foreground max-w-[160px] truncate">{entry.fileName}</td>
-                          <td className="px-4 py-3 text-xs font-tabular text-muted-foreground">{entry.totalRows}</td>
-                          <td className="px-4 py-3 text-xs font-tabular text-green-400">{entry.imported}</td>
-                          <td className="px-4 py-3 text-xs font-tabular text-amber-400">{entry.skipped}</td>
-                          <td className="px-4 py-3 text-xs font-tabular text-red-400">{entry.errors}</td>
-                          <td className="px-4 py-3">
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
-                              entry.status === 'success' ? 'bg-green-500/10 text-green-400' :
-                              entry.status === 'partial'? 'bg-amber-500/10 text-amber-400' : 'bg-red-500/10 text-red-400'
-                            }`}>
-                              {entry.status === 'success' ? <Check size={10} /> : entry.status === 'partial' ? <AlertTriangle size={10} /> : <X size={10} />}
-                              {entry.status}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    ) : (
+                      reconcileLog.map(entry => {
+                        const meta = IMPORT_TYPE_META[entry.importType];
+                        return (
+                          <tr
+                            key={entry.id}
+                            className="border-b border-border/50 hover:bg-muted/20 transition-colors"
+                          >
+                            <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                              {entry.timestamp}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${meta.bg} ${meta.color}`}
+                              >
+                                <meta.icon size={10} /> {meta.label}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-xs text-foreground max-w-[160px] truncate">
+                              {entry.fileName}
+                            </td>
+                            <td className="px-4 py-3 text-xs font-tabular text-muted-foreground">
+                              {entry.totalRows}
+                            </td>
+                            <td className="px-4 py-3 text-xs font-tabular text-green-400">
+                              {entry.imported}
+                            </td>
+                            <td className="px-4 py-3 text-xs font-tabular text-amber-400">
+                              {entry.skipped}
+                            </td>
+                            <td className="px-4 py-3 text-xs font-tabular text-red-400">
+                              {entry.errors}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
+                                  entry.status === 'success'
+                                    ? 'bg-green-500/10 text-green-400'
+                                    : entry.status === 'partial'
+                                      ? 'bg-amber-500/10 text-amber-400'
+                                      : 'bg-red-500/10 text-red-400'
+                                }`}
+                              >
+                                {entry.status === 'success' ? (
+                                  <Check size={10} />
+                                ) : entry.status === 'partial' ? (
+                                  <AlertTriangle size={10} />
+                                ) : (
+                                  <X size={10} />
+                                )}
+                                {entry.status}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -352,13 +441,22 @@ export default function ExcelImportPage() {
                       s.id === step
                         ? 'bg-primary text-white'
                         : i < stepIndex
-                        ? 'text-primary hover:bg-primary/10 cursor-pointer' :'text-muted-foreground cursor-not-allowed'
+                          ? 'text-primary hover:bg-primary/10 cursor-pointer'
+                          : 'text-muted-foreground cursor-not-allowed'
                     }`}
                   >
-                    {i < stepIndex ? <Check size={11} /> : <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px]">{i + 1}</span>}
+                    {i < stepIndex ? (
+                      <Check size={11} />
+                    ) : (
+                      <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px]">
+                        {i + 1}
+                      </span>
+                    )}
                     {s.label}
                   </button>
-                  {i < STEPS.length - 1 && <ChevronRight size={12} className="text-muted-foreground flex-shrink-0" />}
+                  {i < STEPS.length - 1 && (
+                    <ChevronRight size={12} className="text-muted-foreground flex-shrink-0" />
+                  )}
                 </React.Fragment>
               ))}
             </div>
@@ -369,23 +467,30 @@ export default function ExcelImportPage() {
             <div className="space-y-5">
               {/* Import type selector */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {(Object.keys(IMPORT_TYPE_META) as ImportType[]).map((type) => {
+                {(Object.keys(IMPORT_TYPE_META) as ImportType[]).map(type => {
                   const meta = IMPORT_TYPE_META[type];
                   return (
                     <button
                       key={type}
                       onClick={() => setImportType(type)}
                       className={`card-base p-5 text-left transition-all border-2 ${
-                        importType === type ? 'border-primary' : 'border-transparent hover:border-border'
+                        importType === type
+                          ? 'border-primary'
+                          : 'border-transparent hover:border-border'
                       }`}
                     >
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-3 ${meta.bg}`}>
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center mb-3 ${meta.bg}`}
+                      >
                         <meta.icon size={18} className={meta.color} />
                       </div>
                       <p className="text-sm font-semibold text-foreground">Import {meta.label}</p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {type === 'members' ? 'Bulk add or update member records' :
-                         type === 'properties'? 'Import plot and property data' : 'Upload contribution and payment records'}
+                        {type === 'members'
+                          ? 'Bulk add or update member records'
+                          : type === 'properties'
+                            ? 'Import plot and property data'
+                            : 'Upload contribution and payment records'}
                       </p>
                       {importType === type && (
                         <div className="mt-2 flex items-center gap-1 text-xs text-primary font-medium">
@@ -399,17 +504,33 @@ export default function ExcelImportPage() {
 
               {/* Drop zone */}
               <div
-                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                onDragOver={e => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
                 className={`card-base p-12 text-center cursor-pointer transition-all border-2 border-dashed ${
-                  isDragging ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50 hover:bg-muted/30'
+                  isDragging
+                    ? 'border-primary bg-primary/5'
+                    : 'border-border hover:border-primary/50 hover:bg-muted/30'
                 }`}
               >
-                <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileSelect} />
-                <div className={`w-16 h-16 rounded-2xl mx-auto mb-4 flex items-center justify-center transition-all ${isDragging ? 'bg-primary/20' : 'bg-muted'}`}>
-                  <Upload size={28} className={isDragging ? 'text-primary' : 'text-muted-foreground'} />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  className="hidden"
+                  onChange={handleFileSelect}
+                />
+                <div
+                  className={`w-16 h-16 rounded-2xl mx-auto mb-4 flex items-center justify-center transition-all ${isDragging ? 'bg-primary/20' : 'bg-muted'}`}
+                >
+                  <Upload
+                    size={28}
+                    className={isDragging ? 'text-primary' : 'text-muted-foreground'}
+                  />
                 </div>
                 {uploadedFile ? (
                   <div>
@@ -419,13 +540,19 @@ export default function ExcelImportPage() {
                     <p className="text-xs text-muted-foreground mt-1">
                       {(uploadedFile.size / 1024).toFixed(1)} KB
                       {fileType ? ` · ${fileType.toUpperCase()}` : ''}
-                      {sheetNames.length ? ` · ${sheetNames.length} sheet(s)` : ' · Ready to preview'}
+                      {sheetNames.length
+                        ? ` · ${sheetNames.length} sheet(s)`
+                        : ' · Ready to preview'}
                     </p>
                   </div>
                 ) : (
                   <div>
-                    <p className="text-sm font-semibold text-foreground">Drop your Excel or CSV file here</p>
-                    <p className="text-xs text-muted-foreground mt-1">Supports .xlsx, .xls, .csv · Max 10 MB</p>
+                    <p className="text-sm font-semibold text-foreground">
+                      Drop your Excel or CSV file here
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Supports .xlsx, .xls, .csv · Max 10 MB
+                    </p>
                   </div>
                 )}
               </div>
@@ -435,7 +562,11 @@ export default function ExcelImportPage() {
                 <div className="flex items-center gap-3">
                   <Info size={15} className="text-primary flex-shrink-0" />
                   <p className="text-sm text-muted-foreground">
-                    Download the <span className="text-foreground font-medium">{IMPORT_TYPE_META[importType].label}</span> import template to ensure correct column format.
+                    Download the{' '}
+                    <span className="text-foreground font-medium">
+                      {IMPORT_TYPE_META[importType].label}
+                    </span>{' '}
+                    import template to ensure correct column format.
                   </p>
                 </div>
                 <button className="btn-secondary text-xs flex items-center gap-1.5 flex-shrink-0">
@@ -446,7 +577,10 @@ export default function ExcelImportPage() {
               <div className="flex justify-end">
                 <button
                   disabled={!uploadedFile || validating}
-                  onClick={() => { loadPreview(); setStep('preview'); }}
+                  onClick={() => {
+                    loadPreview();
+                    setStep('preview');
+                  }}
                   className="btn-primary flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Preview File <ArrowRight size={15} />
@@ -460,34 +594,51 @@ export default function ExcelImportPage() {
             <div className="space-y-4">
               <div className="flex items-center gap-3">
                 <div className="flex gap-2 flex-wrap">
-                  {(sheetNames.length > 0 ? sheetNames : sheetPreviews.map((sheet) => sheet.name)).map((sheet, i) => (
+                  {(sheetNames.length > 0
+                    ? sheetNames
+                    : sheetPreviews.map(sheet => sheet.name)
+                  ).map((sheet, i) => (
                     <button
                       key={sheet}
                       onClick={() => setActiveSheet(i)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                        activeSheet === i ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:text-foreground'
+                        activeSheet === i
+                          ? 'bg-primary text-white'
+                          : 'bg-muted text-muted-foreground hover:text-foreground'
                       }`}
                     >
-                      <Layers size={11} className="inline mr-1" />{sheet}
+                      <Layers size={11} className="inline mr-1" />
+                      {sheet}
                     </button>
                   ))}
                 </div>
-                <span className="text-xs text-muted-foreground ml-auto">{preview.rowCount} rows detected</span>
+                <span className="text-xs text-muted-foreground ml-auto">
+                  {preview.rowCount} rows detected
+                </span>
               </div>
 
               <div className="card-base overflow-hidden">
                 <div className="px-5 py-3 border-b border-border flex items-center gap-2">
                   <Eye size={14} className="text-primary" />
-                  <span className="text-sm font-semibold text-foreground">Sheet Preview — {preview.name}</span>
-                  <span className="text-xs text-muted-foreground ml-auto">Showing first 5 rows of {preview.rowCount}</span>
+                  <span className="text-sm font-semibold text-foreground">
+                    Sheet Preview — {preview.name}
+                  </span>
+                  <span className="text-xs text-muted-foreground ml-auto">
+                    Showing first 5 rows of {preview.rowCount}
+                  </span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-border bg-primary/5">
                         <th className="px-3 py-2 text-left text-muted-foreground w-8">#</th>
-                        {preview.headers.map((h) => (
-                          <th key={h} className="px-3 py-2 text-left font-semibold text-primary whitespace-nowrap">{h}</th>
+                        {preview.headers.map(h => (
+                          <th
+                            key={h}
+                            className="px-3 py-2 text-left font-semibold text-primary whitespace-nowrap"
+                          >
+                            {h}
+                          </th>
                         ))}
                       </tr>
                     </thead>
@@ -496,7 +647,9 @@ export default function ExcelImportPage() {
                         <tr key={ri} className="border-b border-border/50 hover:bg-muted/20">
                           <td className="px-3 py-2 text-muted-foreground">{ri + 1}</td>
                           {row.map((cell, ci) => (
-                            <td key={ci} className="px-3 py-2 text-foreground whitespace-nowrap">{cell || <span className="text-muted-foreground italic">—</span>}</td>
+                            <td key={ci} className="px-3 py-2 text-foreground whitespace-nowrap">
+                              {cell || <span className="text-muted-foreground italic">—</span>}
+                            </td>
                           ))}
                         </tr>
                       ))}
@@ -506,8 +659,16 @@ export default function ExcelImportPage() {
               </div>
 
               <div className="flex justify-between">
-                <button onClick={() => setStep('upload')} className="btn-secondary">Back</button>
-                <button onClick={() => { handleAutoMap(); setStep('mapping'); }} className="btn-primary flex items-center gap-2">
+                <button onClick={() => setStep('upload')} className="btn-secondary">
+                  Back
+                </button>
+                <button
+                  onClick={() => {
+                    handleAutoMap();
+                    setStep('mapping');
+                  }}
+                  className="btn-primary flex items-center gap-2"
+                >
                   Map Columns <ArrowRight size={15} />
                 </button>
               </div>
@@ -518,8 +679,13 @@ export default function ExcelImportPage() {
           {step === 'mapping' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">Map each source column to the correct {IMPORT_TYPE_META[importType].label} field</p>
-                <button onClick={handleAutoMap} className="btn-secondary text-xs flex items-center gap-1.5">
+                <p className="text-sm text-muted-foreground">
+                  Map each source column to the correct {IMPORT_TYPE_META[importType].label} field
+                </p>
+                <button
+                  onClick={handleAutoMap}
+                  className="btn-secondary text-xs flex items-center gap-1.5"
+                >
                   <RefreshCw size={12} /> Auto-Map
                 </button>
               </div>
@@ -528,37 +694,48 @@ export default function ExcelImportPage() {
                 <div className="px-5 py-3 border-b border-border">
                   <div className="grid grid-cols-3 text-xs font-semibold text-muted-foreground">
                     <span>Source Column</span>
-                    <span className="text-center"><ArrowRight size={12} className="inline" /></span>
+                    <span className="text-center">
+                      <ArrowRight size={12} className="inline" />
+                    </span>
                     <span>Target Field</span>
                   </div>
                 </div>
                 <div className="divide-y divide-border/50">
                   {preview.headers.map((header, i) => {
-                    const mapping = mappings.find((m) => m.sourceCol === header);
+                    const mapping = mappings.find(m => m.sourceCol === header);
                     return (
                       <div key={header} className="px-5 py-3 grid grid-cols-3 items-center gap-4">
                         <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded bg-muted flex items-center justify-center text-xs text-muted-foreground">{i + 1}</div>
+                          <div className="w-6 h-6 rounded bg-muted flex items-center justify-center text-xs text-muted-foreground">
+                            {i + 1}
+                          </div>
                           <span className="text-sm font-medium text-foreground">{header}</span>
                         </div>
                         <div className="flex justify-center">
-                          <ArrowRight size={14} className={mapping?.targetField ? 'text-primary' : 'text-muted-foreground'} />
+                          <ArrowRight
+                            size={14}
+                            className={
+                              mapping?.targetField ? 'text-primary' : 'text-muted-foreground'
+                            }
+                          />
                         </div>
                         <select
                           value={mapping?.targetField ?? ''}
-                          onChange={(e) => {
-                            setMappings((prev) => {
-                              const next = prev.filter((m) => m.sourceCol !== header);
-                              if (e.target.value) next.push({ sourceCol: header, targetField: e.target.value });
+                          onChange={e => {
+                            setMappings(prev => {
+                              const next = prev.filter(m => m.sourceCol !== header);
+                              if (e.target.value)
+                                next.push({ sourceCol: header, targetField: e.target.value });
                               return next;
                             });
                           }}
                           className="w-full bg-muted border border-border rounded-lg px-3 py-1.5 text-sm text-foreground focus:outline-none focus:border-primary"
                         >
                           <option value="">— Skip this column —</option>
-                          {IMPORT_FIELDS[importType].map((f) => (
+                          {IMPORT_FIELDS[importType].map(f => (
                             <option key={f.field} value={f.field}>
-                              {f.label}{f.required ? ' *' : ''}
+                              {f.label}
+                              {f.required ? ' *' : ''}
                             </option>
                           ))}
                         </select>
@@ -572,22 +749,32 @@ export default function ExcelImportPage() {
               <div className="card-base p-4">
                 <p className="text-xs font-semibold text-muted-foreground mb-2">Required Fields</p>
                 <div className="flex flex-wrap gap-2">
-                  {IMPORT_FIELDS[importType].filter((f) => f.required).map((f) => {
-                    const mapped = mappings.some((m) => m.targetField === f.field);
-                    return (
-                      <span key={f.field} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
-                        mapped ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'
-                      }`}>
-                        {mapped ? <Check size={10} /> : <X size={10} />} {f.label}
-                      </span>
-                    );
-                  })}
+                  {IMPORT_FIELDS[importType]
+                    .filter(f => f.required)
+                    .map(f => {
+                      const mapped = mappings.some(m => m.targetField === f.field);
+                      return (
+                        <span
+                          key={f.field}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
+                            mapped ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'
+                          }`}
+                        >
+                          {mapped ? <Check size={10} /> : <X size={10} />} {f.label}
+                        </span>
+                      );
+                    })}
                 </div>
               </div>
 
               <div className="flex justify-between">
-                <button onClick={() => setStep('preview')} className="btn-secondary">Back</button>
-                <button onClick={() => setStep('validate')} className="btn-primary flex items-center gap-2">
+                <button onClick={() => setStep('preview')} className="btn-secondary">
+                  Back
+                </button>
+                <button
+                  onClick={() => setStep('validate')}
+                  className="btn-primary flex items-center gap-2"
+                >
                   Validate Data <ArrowRight size={15} />
                 </button>
               </div>
@@ -600,12 +787,32 @@ export default function ExcelImportPage() {
               {/* Summary */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {[
-                  { label: 'Total Rows', value: preview.rowCount, icon: FileSpreadsheet, color: 'text-foreground', bg: 'bg-muted' },
-                  { label: 'Errors', value: errorCount, icon: XCircle, color: 'text-red-400', bg: 'bg-red-500/10' },
-                  { label: 'Warnings', value: warningCount, icon: AlertTriangle, color: 'text-amber-400', bg: 'bg-amber-500/10' },
-                ].map((s) => (
+                  {
+                    label: 'Total Rows',
+                    value: preview.rowCount,
+                    icon: FileSpreadsheet,
+                    color: 'text-foreground',
+                    bg: 'bg-muted',
+                  },
+                  {
+                    label: 'Errors',
+                    value: errorCount,
+                    icon: XCircle,
+                    color: 'text-red-400',
+                    bg: 'bg-red-500/10',
+                  },
+                  {
+                    label: 'Warnings',
+                    value: warningCount,
+                    icon: AlertTriangle,
+                    color: 'text-amber-400',
+                    bg: 'bg-amber-500/10',
+                  },
+                ].map(s => (
                   <div key={s.label} className="card-base p-4 flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${s.bg}`}>
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center ${s.bg}`}
+                    >
                       <s.icon size={18} className={s.color} />
                     </div>
                     <div>
@@ -623,23 +830,41 @@ export default function ExcelImportPage() {
                 </div>
                 <div className="divide-y divide-border/50">
                   {validationErrors.map((err, i) => (
-                    <div key={i} className={`px-5 py-3 flex items-start gap-3 ${err.severity === 'error' ? 'bg-red-500/3' : 'bg-amber-500/3'}`}>
-                      {err.severity === 'error'
-                        ? <XCircle size={15} className="text-red-400 flex-shrink-0 mt-0.5" />
-                        : <AlertTriangle size={15} className="text-amber-400 flex-shrink-0 mt-0.5" />
-                      }
+                    <div
+                      key={i}
+                      className={`px-5 py-3 flex items-start gap-3 ${err.severity === 'error' ? 'bg-red-500/3' : 'bg-amber-500/3'}`}
+                    >
+                      {err.severity === 'error' ? (
+                        <XCircle size={15} className="text-red-400 flex-shrink-0 mt-0.5" />
+                      ) : (
+                        <AlertTriangle size={15} className="text-amber-400 flex-shrink-0 mt-0.5" />
+                      )}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-semibold text-foreground">Row {err.row}</span>
+                          <span className="text-xs font-semibold text-foreground">
+                            Row {err.row}
+                          </span>
                           <span className="text-xs text-muted-foreground">·</span>
-                          <span className="text-xs font-medium text-muted-foreground">{err.column}</span>
-                          {err.value && <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">{err.value}</span>}
+                          <span className="text-xs font-medium text-muted-foreground">
+                            {err.column}
+                          </span>
+                          {err.value && (
+                            <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">
+                              {err.value}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">{err.message}</p>
                       </div>
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${
-                        err.severity === 'error' ? 'bg-red-500/10 text-red-400' : 'bg-amber-500/10 text-amber-400'
-                      }`}>{err.severity}</span>
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${
+                          err.severity === 'error'
+                            ? 'bg-red-500/10 text-red-400'
+                            : 'bg-amber-500/10 text-amber-400'
+                        }`}
+                      >
+                        {err.severity}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -649,14 +874,23 @@ export default function ExcelImportPage() {
                 <div className="card-base p-4 border border-amber-500/20 bg-amber-500/5 flex items-start gap-3">
                   <AlertTriangle size={15} className="text-amber-400 flex-shrink-0 mt-0.5" />
                   <p className="text-xs text-muted-foreground">
-                    <span className="font-semibold text-amber-300">{errorCount} error{errorCount > 1 ? 's' : ''}</span> found. Rows with errors will be skipped during import. You can still proceed — {preview.rowCount - errorCount} rows will be imported.
+                    <span className="font-semibold text-amber-300">
+                      {errorCount} error{errorCount > 1 ? 's' : ''}
+                    </span>{' '}
+                    found. Rows with errors will be skipped during import. You can still proceed —{' '}
+                    {preview.rowCount - errorCount} rows will be imported.
                   </p>
                 </div>
               )}
 
               <div className="flex justify-between">
-                <button onClick={() => setStep('mapping')} className="btn-secondary">Back</button>
-                <button onClick={() => setStep('import')} className="btn-primary flex items-center gap-2">
+                <button onClick={() => setStep('mapping')} className="btn-secondary">
+                  Back
+                </button>
+                <button
+                  onClick={() => setStep('import')}
+                  className="btn-primary flex items-center gap-2"
+                >
                   Proceed to Import <ArrowRight size={15} />
                 </button>
               </div>
@@ -675,18 +909,25 @@ export default function ExcelImportPage() {
                     <div>
                       <h3 className="text-lg font-bold text-foreground">Ready to Import</h3>
                       <p className="text-sm text-muted-foreground mt-1">
-                        {preview.rowCount - errorCount} of {preview.rowCount} rows will be imported · {errorCount} rows will be skipped
+                        {preview.rowCount - errorCount} of {preview.rowCount} rows will be imported
+                        · {errorCount} rows will be skipped
                       </p>
                     </div>
                     <div className="flex items-center justify-center gap-3 flex-wrap">
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted px-3 py-1.5 rounded-lg">
                         <FileSpreadsheet size={12} /> {uploadedFile?.name}
                       </div>
-                      <div className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg ${IMPORT_TYPE_META[importType].bg} ${IMPORT_TYPE_META[importType].color}`}>
-                        {React.createElement(IMPORT_TYPE_META[importType].icon, { size: 12 })} {IMPORT_TYPE_META[importType].label}
+                      <div
+                        className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg ${IMPORT_TYPE_META[importType].bg} ${IMPORT_TYPE_META[importType].color}`}
+                      >
+                        {React.createElement(IMPORT_TYPE_META[importType].icon, { size: 12 })}{' '}
+                        {IMPORT_TYPE_META[importType].label}
                       </div>
                     </div>
-                    <button onClick={handleImport} className="btn-primary mx-auto flex items-center gap-2">
+                    <button
+                      onClick={handleImport}
+                      className="btn-primary mx-auto flex items-center gap-2"
+                    >
                       <Upload size={15} /> Start Import
                     </button>
                   </div>
@@ -701,12 +942,18 @@ export default function ExcelImportPage() {
                     <div className="max-w-sm mx-auto space-y-2">
                       <div className="flex justify-between text-xs text-muted-foreground">
                         <span>Processing rows</span>
-                        <span>{Math.round((importProgress / 100) * (preview.rowCount - errorCount))} / {preview.rowCount - errorCount}</span>
+                        <span>
+                          {Math.round((importProgress / 100) * (preview.rowCount - errorCount))} /{' '}
+                          {preview.rowCount - errorCount}
+                        </span>
                       </div>
                       <div className="h-3 rounded-full bg-muted overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-200"
-                          style={{ width: `${importProgress}%`, background: 'var(--gradient-primary)' }}
+                          style={{
+                            width: `${importProgress}%`,
+                            background: 'var(--gradient-primary)',
+                          }}
                         />
                       </div>
                       <p className="text-xs text-muted-foreground">{importProgress}% complete</p>
@@ -722,17 +969,24 @@ export default function ExcelImportPage() {
                     <h3 className="text-lg font-bold text-foreground">Import Complete!</h3>
                     <div className="grid grid-cols-3 gap-4 max-w-sm mx-auto">
                       {[
-                        { label: 'Imported', value: preview.rowCount - errorCount, color: 'text-green-400' },
+                        {
+                          label: 'Imported',
+                          value: preview.rowCount - errorCount,
+                          color: 'text-green-400',
+                        },
                         { label: 'Skipped', value: errorCount, color: 'text-amber-400' },
                         { label: 'Errors', value: 0, color: 'text-muted-foreground' },
-                      ].map((s) => (
+                      ].map(s => (
                         <div key={s.label} className="bg-muted rounded-xl p-3 text-center">
                           <p className={`text-xl font-bold ${s.color}`}>{s.value}</p>
                           <p className="text-xs text-muted-foreground mt-0.5">{s.label}</p>
                         </div>
                       ))}
                     </div>
-                    <button onClick={() => setStep('reconcile')} className="btn-primary mx-auto flex items-center gap-2">
+                    <button
+                      onClick={() => setStep('reconcile')}
+                      className="btn-primary mx-auto flex items-center gap-2"
+                    >
                       View Reconciliation <ArrowRight size={15} />
                     </button>
                   </div>
@@ -741,7 +995,9 @@ export default function ExcelImportPage() {
 
               {!isImporting && !importDone && (
                 <div className="flex justify-start">
-                  <button onClick={() => setStep('validate')} className="btn-secondary">Back</button>
+                  <button onClick={() => setStep('validate')} className="btn-secondary">
+                    Back
+                  </button>
                 </div>
               )}
             </div>
@@ -753,7 +1009,9 @@ export default function ExcelImportPage() {
               <div className="card-base p-6 border border-green-500/20 bg-green-500/5">
                 <div className="flex items-center gap-3 mb-4">
                   <CheckCircle2 size={20} className="text-green-400" />
-                  <h3 className="text-base font-semibold text-foreground">Import Reconciliation Report</h3>
+                  <h3 className="text-base font-semibold text-foreground">
+                    Import Reconciliation Report
+                  </h3>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   {[
@@ -761,10 +1019,12 @@ export default function ExcelImportPage() {
                     { label: 'Import Type', value: IMPORT_TYPE_META[importType].label },
                     { label: 'Timestamp', value: new Date().toLocaleString('en-KE') },
                     { label: 'Status', value: 'Partial Success' },
-                  ].map((d) => (
+                  ].map(d => (
                     <div key={d.label} className="bg-muted/50 rounded-xl p-3">
                       <p className="text-xs text-muted-foreground">{d.label}</p>
-                      <p className="text-sm font-semibold text-foreground mt-0.5 truncate">{d.value}</p>
+                      <p className="text-sm font-semibold text-foreground mt-0.5 truncate">
+                        {d.value}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -772,36 +1032,67 @@ export default function ExcelImportPage() {
 
               <div className="card-base overflow-hidden">
                 <div className="px-5 py-4 border-b border-border">
-                  <h3 className="text-sm font-semibold text-foreground">Row-by-Row Reconciliation</h3>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Row-by-Row Reconciliation
+                  </h3>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-border bg-muted/30">
-                        {['Row', 'Member No', 'Name', 'Email', 'Result', 'Note'].map((h) => (
-                          <th key={h} className="px-4 py-2 text-left font-semibold text-muted-foreground">{h}</th>
+                        {['Row', 'Member No', 'Name', 'Email', 'Result', 'Note'].map(h => (
+                          <th
+                            key={h}
+                            className="px-4 py-2 text-left font-semibold text-muted-foreground"
+                          >
+                            {h}
+                          </th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
                       {preview.rows.map((row, i) => {
-                        const hasError = validationErrors.some((e) => e.row === i + 1 && e.severity === 'error');
-                        const hasWarning = validationErrors.some((e) => e.row === i + 1 && e.severity === 'warning');
+                        const hasError = validationErrors.some(
+                          e => e.row === i + 1 && e.severity === 'error'
+                        );
+                        const hasWarning = validationErrors.some(
+                          e => e.row === i + 1 && e.severity === 'warning'
+                        );
                         return (
                           <tr key={i} className="border-b border-border/50 hover:bg-muted/20">
                             <td className="px-4 py-2 text-muted-foreground">{i + 1}</td>
                             <td className="px-4 py-2 font-mono text-foreground">{row[0]}</td>
-                            <td className="px-4 py-2 text-foreground">{row[1]} {row[2]}</td>
+                            <td className="px-4 py-2 text-foreground">
+                              {row[1]} {row[2]}
+                            </td>
                             <td className="px-4 py-2 text-muted-foreground">{row[3]}</td>
                             <td className="px-4 py-2">
-                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium ${
-                                hasError ? 'bg-red-500/10 text-red-400' : hasWarning ?'bg-amber-500/10 text-amber-400': 'bg-green-500/10 text-green-400'
-                              }`}>
-                                {hasError ? <><X size={9} /> Skipped</> : hasWarning ? <><AlertTriangle size={9} /> Imported (warn)</> : <><Check size={9} /> Imported</>}
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium ${
+                                  hasError
+                                    ? 'bg-red-500/10 text-red-400'
+                                    : hasWarning
+                                      ? 'bg-amber-500/10 text-amber-400'
+                                      : 'bg-green-500/10 text-green-400'
+                                }`}
+                              >
+                                {hasError ? (
+                                  <>
+                                    <X size={9} /> Skipped
+                                  </>
+                                ) : hasWarning ? (
+                                  <>
+                                    <AlertTriangle size={9} /> Imported (warn)
+                                  </>
+                                ) : (
+                                  <>
+                                    <Check size={9} /> Imported
+                                  </>
+                                )}
                               </span>
                             </td>
                             <td className="px-4 py-2 text-muted-foreground">
-                              {validationErrors.find((e) => e.row === i + 1)?.message ?? '—'}
+                              {validationErrors.find(e => e.row === i + 1)?.message ?? '—'}
                             </td>
                           </tr>
                         );
@@ -813,7 +1104,18 @@ export default function ExcelImportPage() {
 
               <div className="flex items-center justify-between">
                 <button
-                  onClick={() => { setStep('upload'); setUploadedFile(null); setSelectedFile(null); setImportDone(false); setMappings([]); setImportMessage(''); setSheetPreviews([]); setValidationErrors([]); setSheetNames([]); setFileType(null); }}
+                  onClick={() => {
+                    setStep('upload');
+                    setUploadedFile(null);
+                    setSelectedFile(null);
+                    setImportDone(false);
+                    setMappings([]);
+                    setImportMessage('');
+                    setSheetPreviews([]);
+                    setValidationErrors([]);
+                    setSheetNames([]);
+                    setFileType(null);
+                  }}
                   className="btn-secondary flex items-center gap-2"
                 >
                   <RefreshCw size={14} /> New Import
@@ -824,7 +1126,6 @@ export default function ExcelImportPage() {
               </div>
             </div>
           )}
-
         </div>
       </PageTransition>
     </AppLayout>

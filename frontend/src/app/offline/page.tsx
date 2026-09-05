@@ -33,7 +33,7 @@ export default function OfflinePage() {
   const handleRetry = async () => {
     setIsRetrying(true);
     // Small delay to show the spinner
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await new Promise(resolve => setTimeout(resolve, 1200));
 
     if (navigator.onLine) {
       router?.push('/estate-manager-dashboard');
@@ -70,22 +70,35 @@ export default function OfflinePage() {
         {/* Description */}
         <p className="text-muted-foreground mb-8 leading-relaxed">
           {isOnline
-            ? 'Your connection has been restored. Redirecting you to the dashboard…' :'EstateManager requires an internet connection. Check your network settings and try again.'}
+            ? 'Your connection has been restored. Redirecting you to the dashboard…'
+            : 'EstateManager requires an internet connection. Check your network settings and try again.'}
         </p>
 
         {/* Retry tips */}
         {!isOnline && (
           <ul className="text-left text-sm text-muted-foreground bg-muted rounded-xl p-4 mb-8 space-y-2">
             <li className="flex items-start gap-2">
-              <Icon name="CheckCircleIcon" size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+              <Icon
+                name="CheckCircleIcon"
+                size={16}
+                className="text-muted-foreground mt-0.5 shrink-0"
+              />
               Check your Wi-Fi or mobile data connection
             </li>
             <li className="flex items-start gap-2">
-              <Icon name="CheckCircleIcon" size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+              <Icon
+                name="CheckCircleIcon"
+                size={16}
+                className="text-muted-foreground mt-0.5 shrink-0"
+              />
               Try disabling and re-enabling your network adapter
             </li>
             <li className="flex items-start gap-2">
-              <Icon name="CheckCircleIcon" size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+              <Icon
+                name="CheckCircleIcon"
+                size={16}
+                className="text-muted-foreground mt-0.5 shrink-0"
+              />
               Move closer to your router if using Wi-Fi
             </li>
           </ul>

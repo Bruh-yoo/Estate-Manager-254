@@ -41,7 +41,7 @@ export const paymentsApi = {
 
   async getByMember(memberId: string, skip = 0, limit = 100): Promise<PaymentResponse[]> {
     const rows = await this.list(skip, limit);
-    return rows.filter((row) => row.member_id === memberId);
+    return rows.filter(row => row.member_id === memberId);
   },
 
   processMpesa(data: {

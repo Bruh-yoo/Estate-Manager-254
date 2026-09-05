@@ -53,8 +53,7 @@ export interface JWTClaims {
 
 // ─── RBAC Roles — matches backend seeded roles ───────────────────────────────
 
-export type SilverBirchRole =
-  | 'superadmin' | 'admin' | 'finance' | 'board' | 'security' | 'member';
+export type SilverBirchRole = 'superadmin' | 'admin' | 'finance' | 'board' | 'security' | 'member';
 
 export const ROLE_PERMISSIONS: Record<SilverBirchRole, Record<string, string>> = {
   superadmin: { '*': 'all' },
@@ -134,7 +133,7 @@ export interface ContributionResponse {
   plan_id?: number | null;
   plot_id: number;
   member_id: string; // UUID
-  due_date: string;  // date string from backend
+  due_date: string; // date string from backend
   amount_due: number;
   amount_paid: number;
   penalty_applied: number;
@@ -158,7 +157,8 @@ export interface ContributionPlan {
 // ─── Payments — matches backend/app/schemas/finance.py ───────────────────────
 
 export type PaymentMethod = 'mpesa' | 'bank' | 'cash' | 'quickbooks';
-export type PaymentStatus = 'completed' | 'pending' | 'failed' | 'reversed' | 'paid' | 'overdue' | 'partial' | 'written_off';
+export type PaymentStatus =
+  'completed' | 'pending' | 'failed' | 'reversed' | 'paid' | 'overdue' | 'partial' | 'written_off';
 
 export interface PaymentResponse {
   id: number;
@@ -192,8 +192,7 @@ export interface ApiEnvelope<T> {
 
 // ─── Legacy types (kept for existing component compatibility) ─────────────────
 
-export type UserRole =
-  | 'estate_manager' | 'resident' | 'security' | 'maintenance' | 'board_member';
+export type UserRole = 'estate_manager' | 'resident' | 'security' | 'maintenance' | 'board_member';
 
 export interface User {
   id: string;
@@ -209,7 +208,8 @@ export interface User {
 export type UnitStatus = 'occupied' | 'vacant' | 'notice_given' | 'maintenance';
 export type UnitType = 'apartment' | 'townhouse' | 'penthouse' | 'studio';
 export type LeaseStatus = 'active' | 'expiring' | 'expired' | 'terminated' | 'draft';
-export type WorkOrderStatus = 'new' | 'assigned' | 'in_progress' | 'pending_approval' | 'closed' | 'cancelled';
+export type WorkOrderStatus =
+  'new' | 'assigned' | 'in_progress' | 'pending_approval' | 'closed' | 'cancelled';
 export type WorkOrderPriority = 'critical' | 'high' | 'medium' | 'low';
 export type TransactionType = 'levy' | 'payment' | 'expense' | 'credit' | 'penalty';
 

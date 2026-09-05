@@ -50,11 +50,11 @@ const GUEST_ONLY_ROUTES = ['/sign-up-login-screen'];
 const _PUBLIC_ROUTES = ['/', '/offline'];
 
 function isProtected(pathname: string): boolean {
-  return PROTECTED_ROUTES.some((route) => pathname.startsWith(route));
+  return PROTECTED_ROUTES.some(route => pathname.startsWith(route));
 }
 
 function isGuestOnly(pathname: string): boolean {
-  return GUEST_ONLY_ROUTES.some((route) => pathname.startsWith(route));
+  return GUEST_ONLY_ROUTES.some(route => pathname.startsWith(route));
 }
 
 export function middleware(request: NextRequest) {
@@ -107,7 +107,9 @@ export function middleware(request: NextRequest) {
     frame-ancestors 'none';
     connect-src 'self' ${apiOrigin} ${wsOrigin};
     upgrade-insecure-requests;
-  `.replace(/\s{2,}/g, ' ').trim();
+  `
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 
   response.headers.set('Content-Security-Policy', cspHeader);
   response.headers.set('X-Content-Type-Options', 'nosniff');

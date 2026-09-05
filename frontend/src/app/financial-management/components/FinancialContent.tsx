@@ -5,7 +5,16 @@
 'use client';
 import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download, Plus, Search, Filter, DollarSign, TrendingDown, AlertCircle, Receipt } from 'lucide-react';
+import {
+  Download,
+  Plus,
+  Search,
+  Filter,
+  DollarSign,
+  TrendingDown,
+  AlertCircle,
+  Receipt,
+} from 'lucide-react';
 import { financeApi } from '@/lib/api/finance';
 import type { TransactionType } from '@/types';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -59,7 +68,10 @@ const TYPE_LABELS: Record<TransactionType, string> = {
   penalty: 'Penalty',
 };
 
-const TYPE_BADGE_VARIANT: Record<TransactionType, 'info' | 'success' | 'destructive' | 'accent' | 'warning'> = {
+const TYPE_BADGE_VARIANT: Record<
+  TransactionType,
+  'info' | 'success' | 'destructive' | 'accent' | 'warning'
+> = {
   levy: 'info',
   payment: 'success',
   expense: 'destructive',
@@ -84,7 +96,12 @@ export default function FinancialContent() {
   const [typeFilter, setTypeFilter] = useState<'all' | TransactionType>('all');
   const [paymentModal, setPaymentModal] = useState(false);
 
-  const { data: metrics, isLoading, isError, refetch } = useQuery({
+  const {
+    data: metrics,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['finance-metrics'],
     queryFn: () => financeApi.getLevyMetrics(),
     staleTime: 60_000,
@@ -93,7 +110,7 @@ export default function FinancialContent() {
   const transactions = metrics?.transactions ?? [];
 
   const filtered = useMemo(() => {
-    return transactions.filter((t) => {
+    return transactions.filter(t => {
       const matchSearch =
         t.unitNumber.toLowerCase().includes(search.toLowerCase()) ||
         t.tenantName.toLowerCase().includes(search.toLowerCase()) ||
@@ -158,7 +175,11 @@ export default function FinancialContent() {
                     : 'Live levy data'}
               </Badge>
             )}
-            <Button variant="outline" size="sm" onClick={() => toast.success('Statement export started')}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => toast.success('Statement export started')}
+            >
               <Download size={15} /> Export Statement
             </Button>
             <Button size="sm" onClick={() => setPaymentModal(true)}>
@@ -170,7 +191,9 @@ export default function FinancialContent() {
         {isError && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive flex items-center justify-between">
             <span>Could not load financial data.</span>
-            <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>
+              Retry
+            </Button>
           </div>
         )}
 
@@ -190,7 +213,7 @@ export default function FinancialContent() {
                   </CardContent>
                 </Card>
               ))
-            : kpiCards.map((card) => {
+            : kpiCards.map(card => {
                 const Icon = card.icon;
                 return (
                   <motion.div key={card.id} variants={cardVariants} whileHover={{ y: -2 }}>
@@ -200,7 +223,9 @@ export default function FinancialContent() {
                           <Icon size={17} className="text-foreground" />
                         </div>
                         <p className="metric-label mb-1">{card.label}</p>
-                        <p className="text-2xl font-bold font-tabular text-foreground">{card.value}</p>
+                        <p className="text-2xl font-bold font-tabular text-foreground">
+                          {card.value}
+                        </p>
                         {metrics && card.id === 'fin-collected' && (
                           <p className="text-xs text-muted-foreground mt-1">
                             {metrics.collectionRate.toFixed(1)}% collection rate
@@ -224,12 +249,14 @@ export default function FinancialContent() {
             <FinancialCharts
               monthlyData={metrics.monthlyRevenueExpenses}
               expenseBreakdown={metrics.summary?.accounts
-                .filter((a) => a.account_type === 'expense' && a.closing_balance > 0)
+                .filter(a => a.account_type === 'expense' && a.closing_balance > 0)
                 .slice(0, 5)
                 .map((a, i) => ({
                   name: a.account_name,
                   value: a.closing_balance,
-                  color: ['var(--accent)', 'var(--primary)', '#16A34A', '#7C3AED', '#2563EB'][i % 5],
+                  color: ['var(--accent)', 'var(--primary)', '#16A34A', '#7C3AED', '#2563EB'][
+                    i % 5
+                  ],
                 }))}
             />
           </>
@@ -242,13 +269,13 @@ export default function FinancialContent() {
           <CardContent className="pt-0">
             {isLoading ? (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {[1, 2, 3].map((i) => (
+                {[1, 2, 3].map(i => (
                   <Skeleton key={i} className="h-24 w-full rounded-xl" />
                 ))}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {(metrics?.arrearsAging ?? []).map((bucket) => (
+                {(metrics?.arrearsAging ?? []).map(bucket => (
                   <div key={bucket.id} className="bg-muted rounded-xl p-4">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-semibold text-foreground">{bucket.label}</span>
@@ -269,24 +296,29 @@ export default function FinancialContent() {
         <Card className="overflow-hidden">
           <div className="flex flex-col sm:flex-row gap-3 p-4 border-b border-border">
             <div className="relative flex-1">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Search
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
               <Input
                 type="search"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={e => setSearch(e.target.value)}
                 placeholder="Search by unit, tenant or reference…"
                 className="pl-9"
               />
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <Filter size={15} className="text-muted-foreground" />
-              {TYPE_FILTERS.map((f) => (
+              {TYPE_FILTERS.map(f => (
                 <button
                   key={`tf-${f.key}`}
                   onClick={() => setTypeFilter(f.key)}
                   className={[
                     'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150',
-                    typeFilter === f.key ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:bg-border',
+                    typeFilter === f.key
+                      ? 'bg-primary text-white'
+                      : 'bg-muted text-muted-foreground hover:bg-border',
                   ].join(' ')}
                 >
                   {f.label}
@@ -299,8 +331,21 @@ export default function FinancialContent() {
             <table className="w-full text-sm min-w-[800px]">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  {['Date', 'Unit', 'Tenant', 'Type', 'Description', 'Amount', 'Balance', 'Status', 'Reference'].map((h) => (
-                    <th key={`fth-${h}`} className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                  {[
+                    'Date',
+                    'Unit',
+                    'Tenant',
+                    'Type',
+                    'Description',
+                    'Amount',
+                    'Balance',
+                    'Status',
+                    'Reference',
+                  ].map(h => (
+                    <th
+                      key={`fth-${h}`}
+                      className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap"
+                    >
                       {h}
                     </th>
                   ))}
@@ -326,23 +371,40 @@ export default function FinancialContent() {
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((txn) => (
+                  filtered.map(txn => (
                     <motion.tr
                       key={txn.id}
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       className="hover:bg-muted/40 transition-colors group"
                     >
-                      <td className="px-4 py-3 font-tabular text-muted-foreground whitespace-nowrap">{txn.date}</td>
-                      <td className="px-4 py-3 font-bold text-primary">{txn.unitNumber}</td>
-                      <td className="px-4 py-3 text-foreground whitespace-nowrap">{txn.tenantName}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant={TYPE_BADGE_VARIANT[txn.type]}>{TYPE_LABELS[txn.type]}</Badge>
+                      <td className="px-4 py-3 font-tabular text-muted-foreground whitespace-nowrap">
+                        {txn.date}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground max-w-[200px] truncate">{txn.description}</td>
+                      <td className="px-4 py-3 font-bold text-primary">{txn.unitNumber}</td>
+                      <td className="px-4 py-3 text-foreground whitespace-nowrap">
+                        {txn.tenantName}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge variant={TYPE_BADGE_VARIANT[txn.type]}>
+                          {TYPE_LABELS[txn.type]}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground max-w-[200px] truncate">
+                        {txn.description}
+                      </td>
                       <td className="px-4 py-3 font-tabular font-semibold">
-                        <span className={txn.type === 'payment' ? 'text-success' : txn.type === 'expense' ? 'text-danger' : 'text-foreground'}>
-                          {txn.type === 'expense' ? '-' : ''}{fmtKes(Math.abs(txn.amount))}
+                        <span
+                          className={
+                            txn.type === 'payment'
+                              ? 'text-success'
+                              : txn.type === 'expense'
+                                ? 'text-danger'
+                                : 'text-foreground'
+                          }
+                        >
+                          {txn.type === 'expense' ? '-' : ''}
+                          {fmtKes(Math.abs(txn.amount))}
                         </span>
                       </td>
                       <td className="px-4 py-3 font-tabular font-semibold">
@@ -353,7 +415,9 @@ export default function FinancialContent() {
                       <td className="px-4 py-3">
                         <StatusBadge type="payment" value={txn.status} />
                       </td>
-                      <td className="px-4 py-3 font-tabular text-xs text-muted-foreground whitespace-nowrap">{txn.reference}</td>
+                      <td className="px-4 py-3 font-tabular text-xs text-muted-foreground whitespace-nowrap">
+                        {txn.reference}
+                      </td>
                     </motion.tr>
                   ))
                 )}

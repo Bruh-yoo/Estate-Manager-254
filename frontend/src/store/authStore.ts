@@ -69,10 +69,14 @@ function flattenPermissions(role: SilverBirchRole): Permission[] {
  */
 function deriveRole(permissions: string[]): SilverBirchRole {
   if (permissions.includes('*:all') || permissions.includes('*')) return 'superadmin';
-  if (permissions.some((p) => p.startsWith('users:') || p.startsWith('settings:'))) return 'admin';
-  if (permissions.some((p) => p.startsWith('payments:manage') || p.startsWith('contributions:manage'))) return 'finance';
-  if (permissions.some((p) => p.startsWith('governance:'))) return 'board';
-  if (permissions.some((p) => p.startsWith('cameras:') || p.startsWith('incidents:'))) return 'security';
+  if (permissions.some(p => p.startsWith('users:') || p.startsWith('settings:'))) return 'admin';
+  if (
+    permissions.some(p => p.startsWith('payments:manage') || p.startsWith('contributions:manage'))
+  )
+    return 'finance';
+  if (permissions.some(p => p.startsWith('governance:'))) return 'board';
+  if (permissions.some(p => p.startsWith('cameras:') || p.startsWith('incidents:')))
+    return 'security';
   return 'member';
 }
 
@@ -80,7 +84,7 @@ function deriveRole(permissions: string[]): SilverBirchRole {
  * Parse JWT and build AuthUser.
  * If JWT lacks role/name claims (backend may not include them), use defaults.
  */
-function buildUserFromJWT(accessToken: string, refreshToken: string): AuthUser | null {
+function buildUserFromJWT(accessToken: string, _refreshToken: string): AuthUser | null {
   try {
     const claims = jwtDecode<JWTClaims>(accessToken);
     const permissions = claims.permissions ?? [];
@@ -129,7 +133,7 @@ export const useAuthStore = create<AuthState>()(
             set({
               mfaRequired: true,
               mfaToken: response.mfa_token,
-              isLoading: false
+              isLoading: false,
             });
             return;
           }
@@ -223,7 +227,7 @@ export const useAuthStore = create<AuthState>()(
     {
       name: 'silverbirch-auth',
       storage: createJSONStorage(() => sessionStorage),
-      partialize: (state) => ({
+      partialize: state => ({
         user: state.user,
         accessToken: state.accessToken,
         refreshToken: state.refreshToken,

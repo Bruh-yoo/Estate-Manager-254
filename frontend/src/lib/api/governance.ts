@@ -66,7 +66,10 @@ function mapResolutionStatus(status: string): ResolutionStatus {
 
 function toBoardMeeting(meeting: BackendMeeting): BoardMeeting {
   const agendaItems = meeting.agenda
-    ? meeting.agenda.split(/[\n,;]+/).map((item) => item.trim()).filter(Boolean)
+    ? meeting.agenda
+        .split(/[\n,;]+/)
+        .map(item => item.trim())
+        .filter(Boolean)
     : [];
 
   return {

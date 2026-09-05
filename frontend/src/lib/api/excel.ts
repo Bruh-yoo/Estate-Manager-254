@@ -120,7 +120,7 @@ export const excelApi = {
       method: 'POST',
       headers,
       body: formData,
-    }).then(async (response) => {
+    }).then(async response => {
       const payload = await response.json();
       if (!response.ok) {
         throw new Error(

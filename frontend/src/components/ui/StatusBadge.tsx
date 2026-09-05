@@ -1,5 +1,11 @@
 import React from 'react';
-import type { UnitStatus, LeaseStatus, PaymentStatus, WorkOrderStatus, WorkOrderPriority } from '@/types';
+import type {
+  UnitStatus,
+  LeaseStatus,
+  PaymentStatus,
+  WorkOrderStatus,
+  WorkOrderPriority,
+} from '@/types';
 
 type BadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'muted' | 'accent';
 

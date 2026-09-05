@@ -36,7 +36,11 @@ export default function RecordContributionModal({ onClose, onCreated }: Props) {
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       due_date: new Date().toISOString().slice(0, 10),
@@ -91,9 +95,14 @@ export default function RecordContributionModal({ onClose, onCreated }: Props) {
         <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="contrib-member">Member</Label>
-            <select id="contrib-member" className="input-field" disabled={loadingOptions} {...register('member_id')}>
+            <select
+              id="contrib-member"
+              className="input-field"
+              disabled={loadingOptions}
+              {...register('member_id')}
+            >
               <option value="">Select member…</option>
-              {members.map((m) => (
+              {members.map(m => (
                 <option key={m.id} value={m.id}>
                   {m.first_name} {m.last_name} ({m.member_number})
                 </option>
@@ -104,11 +113,17 @@ export default function RecordContributionModal({ onClose, onCreated }: Props) {
 
           <div className="space-y-1.5">
             <Label htmlFor="contrib-plot">Plot</Label>
-            <select id="contrib-plot" className="input-field" disabled={loadingOptions} {...register('plot_id')}>
+            <select
+              id="contrib-plot"
+              className="input-field"
+              disabled={loadingOptions}
+              {...register('plot_id')}
+            >
               <option value="">Select plot…</option>
-              {plots.map((p) => (
+              {plots.map(p => (
                 <option key={p.id} value={p.id}>
-                  {p.plot_number}{p.block ? ` — ${p.block}` : ''}
+                  {p.plot_number}
+                  {p.block ? ` — ${p.block}` : ''}
                 </option>
               ))}
             </select>
@@ -123,20 +138,39 @@ export default function RecordContributionModal({ onClose, onCreated }: Props) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="contrib-amount">Amount Due (KES)</Label>
-              <Input id="contrib-amount" type="number" step="0.01" {...register('amount_due', { valueAsNumber: true })} />
-              {errors.amount_due && <p className="text-xs text-danger">{errors.amount_due.message}</p>}
+              <Input
+                id="contrib-amount"
+                type="number"
+                step="0.01"
+                {...register('amount_due', { valueAsNumber: true })}
+              />
+              {errors.amount_due && (
+                <p className="text-xs text-danger">{errors.amount_due.message}</p>
+              )}
             </div>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="contrib-ref">Reference (optional)</Label>
-            <Input id="contrib-ref" placeholder="CONT-2026-07-A101" {...register('reference_number')} />
+            <Input
+              id="contrib-ref"
+              placeholder="CONT-2026-07-A101"
+              {...register('reference_number')}
+            />
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
             <Button type="submit" disabled={isSubmitting || loadingOptions}>
-              {isSubmitting ? <><Loader2 size={16} className="animate-spin mr-2" /> Saving…</> : 'Save Contribution'}
+              {isSubmitting ? (
+                <>
+                  <Loader2 size={16} className="animate-spin mr-2" /> Saving…
+                </>
+              ) : (
+                'Save Contribution'
+              )}
             </Button>
           </div>
         </form>
