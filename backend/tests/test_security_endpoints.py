@@ -15,7 +15,7 @@ endpoints must enforce role-based access control.
 """
 
 import pytest
-from datetime import datetime
+from datetime import datetime, timezone
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -304,7 +304,7 @@ async def test_create_incident_requires_security_role(client: AsyncClient, test_
             "severity": "medium",
             "location": "Main Gate",
             "description": "test",
-            "occurred_at": datetime.utcnow().isoformat(),
+            "occurred_at": datetime.now(timezone.utc).isoformat(),
         },
         headers={"Authorization": f"Bearer {test_token}"},
     )
@@ -321,7 +321,7 @@ async def test_create_incident_accepts_security_role(client: AsyncClient, securi
             "severity": "medium",
             "location": "Main Gate",
             "description": "test",
-            "occurred_at": datetime.utcnow().isoformat(),
+            "occurred_at": datetime.now(timezone.utc).isoformat(),
         },
         headers={"Authorization": f"Bearer {security_user_token}"},
     )
@@ -411,9 +411,9 @@ async def test_create_patrol_requires_security_role(client: AsyncClient, test_to
     response = await client.post(
         "/api/v1/security/patrol",
         json={
-            "area": "Perimeter",
-            "patrol_type": "regular",
-            "notes": "test",
+            "route_name": "Perimeter Check",
+            "start_time": datetime.now(timezone.utc).isoformat(),
+            "status": "in_progress",
         },
         headers={"Authorization": f"Bearer {test_token}"},
     )
@@ -426,9 +426,9 @@ async def test_create_patrol_accepts_security_role(client: AsyncClient, security
     response = await client.post(
         "/api/v1/security/patrol",
         json={
-            "area": "Perimeter",
-            "patrol_type": "regular",
-            "notes": "test",
+            "route_name": "Perimeter Check",
+            "start_time": datetime.now(timezone.utc).isoformat(),
+            "status": "in_progress",
         },
         headers={"Authorization": f"Bearer {security_user_token}"},
     )
@@ -460,7 +460,7 @@ async def test_update_patrol_requires_security_role(client: AsyncClient, test_to
     """PUT /security/patrol/{id} must reject users without security role."""
     response = await client.put(
         "/api/v1/security/patrol/9999",
-        json={"notes": "completed"},
+        json={"status": "completed"},
         headers={"Authorization": f"Bearer {test_token}"},
     )
     assert response.status_code == 403
@@ -471,7 +471,7 @@ async def test_update_patrol_accepts_security_role(client: AsyncClient, security
     """PUT /security/patrol/{id} must accept security role (auth passed = not 401/403)."""
     response = await client.put(
         "/api/v1/security/patrol/9999",
-        json={"notes": "completed"},
+        json={"status": "completed"},
         headers={"Authorization": f"Bearer {security_user_token}"},
     )
     assert response.status_code in (200, 404, 422)
@@ -484,6 +484,8 @@ async def test_update_patrol_accepts_security_role(client: AsyncClient, security
 @pytest.mark.asyncio
 async def test_check_in_visitor_requires_security_role(client: AsyncClient, test_token: str):
     """POST /visitor/{id}/check-in must reject users without security role."""
+    # Note: URL path depends on app structure, using /api/v1/security/visitor if applicable
+    # But following the provided snippets:
     response = await client.post(
         "/api/v1/visitor/999/check-in",
         headers={"Authorization": f"Bearer {test_token}"},
@@ -578,6 +580,7 @@ async def test_create_camera(client: AsyncClient, security_user_token: str):
         "name": "Main Gate Camera",
         "location": "Main Gate",
         "description": "Entry camera at main gate",
+        "status": "active",
     }
     response = await client.post(
         "/api/v1/security/cameras",
@@ -609,11 +612,13 @@ async def test_create_incident_func(client: AsyncClient, security_user_token: st
     """Test creating a security incident as security user."""
     headers = {"Authorization": f"Bearer {security_user_token}"}
     incident_data = {
-        "incident_type": "suspicious",
+        "incident_type": "theft",
         "severity": "medium",
-        "location": "Main Entrance",
+        "location": "Main Gate",
         "description": "Unknown person loitering",
-        "occurred_at": datetime.utcnow().isoformat(),
+        "occurred_at": datetime.now(timezone.utc).isoformat(),
+        "witness_count": 0,
+        "evidence_count": 0,
     }
     response = await client.post(
         "/api/v1/security/incidents",
@@ -621,7 +626,7 @@ async def test_create_incident_func(client: AsyncClient, security_user_token: st
         headers=headers,
     )
     assert response.status_code == 200
-    assert response.json()["incident_type"] == "suspicious"
+    assert response.json()["incident_type"] == "theft"
 
 
 @pytest.mark.asyncio
@@ -637,9 +642,10 @@ async def test_create_patrol_func(client: AsyncClient, security_user_token: str)
     """Test creating a patrol log as security user."""
     headers = {"Authorization": f"Bearer {security_user_token}"}
     patrol_data = {
-        "area": "Perimeter",
-        "patrol_type": "regular",
-        "notes": "Perimeter Check",
+        "route_name": "Perimeter Check",
+        "start_time": datetime.now(timezone.utc).isoformat(),
+        "checkpoints": {"checkpoint1": "completed"},
+        "status": "in_progress",
     }
     response = await client.post(
         "/api/v1/security/patrol",

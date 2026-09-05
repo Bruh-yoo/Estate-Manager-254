@@ -25,12 +25,12 @@ alembic downgrade <revision_id>       # specific revision
 ### Manual backup
 ```bash
 # Docker
-docker exec estate-postgres pg_dump -U estate_user estate_db | \
+docker exec estate-postgres pg_dump -U estate_admin estate_db | \
   gzip > backups/estate_$(date +%Y%m%d_%H%M%S).sql.gz
 
 # Restore
 gunzip -c backups/estate_<date>.sql.gz | \
-  docker exec -i estate-postgres psql -U estate_user estate_db
+  docker exec -i estate-postgres psql -U estate_admin estate_db
 ```
 
 Automated daily backups run at 02:00 UTC — see [Backup Strategy](docs/governance/BACKUP_STRATEGY.md).
@@ -71,15 +71,14 @@ kubectl logs -f deployment/frontend -n estate-manager
 ## Health Checks
 
 ```bash
-# Backend
+# Backend — Liveness
 curl http://localhost:8000/health
+
+# Backend — Readiness (checks Postgres + Redis)
+curl http://localhost:8000/ready
 
 # Frontend (dev)
 curl http://localhost:4028
-
-# Database connection (inside backend container)
-docker-compose exec backend python -c \
-  "from app.db.session import engine; print(engine.pool.status())"
 ```
 
 ## Scaling
@@ -158,7 +157,7 @@ alembic history --verbose
 |------|-----------|-------|
 | Review Dependabot PRs | Weekly | DevOps |
 | Database backup verification | Weekly | DevOps |
-| Security scan (bandit + pip-audit) | Weekly (CI) | CI/CD |
+| Security scan (gating in CI) | Weekly (CI) | CI/CD |
 | Full DR exercise | Semi-annual | DevOps + DBA |
 | Dependency major-version review | Quarterly | Tech Lead |
 | Access review (RBAC audit) | Quarterly | Security Lead |

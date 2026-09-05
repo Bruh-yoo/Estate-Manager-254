@@ -96,10 +96,17 @@ class Settings(BaseSettings):
     def assemble_db_connection(cls, v: Optional[str], info) -> str:
         """Assemble a database connection string, falling back to SQLite for local tests."""
         if isinstance(v, str) and v:
+            if info.data.get("ENVIRONMENT") in ["staging", "production"] and "ssl=" not in v:
+                separator = "&" if "?" in v else "?"
+                v = f"{v}{separator}ssl=require"
             return v
 
         if info.data.get("ENVIRONMENT") == "test" or info.data.get("PYTEST_ALLOW_SQLITE") == "1":
             return "sqlite+aiosqlite:///:memory:"
+
+        query = {}
+        if info.data.get("ENVIRONMENT") in ["staging", "production"]:
+            query["ssl"] = "require"
 
         return str(
             PostgresDsn.build(
@@ -109,6 +116,7 @@ class Settings(BaseSettings):
                 host=info.data.get("POSTGRES_HOST", "localhost"),
                 port=info.data.get("POSTGRES_PORT", 5432),
                 path=f"/{info.data.get('POSTGRES_DB') or 'estate_db'}",
+                query=query if query else None,
             )
         )
 
@@ -161,6 +169,22 @@ class Settings(BaseSettings):
 
     JWT_SECRET_KEY: str = ""
     """Secret key for JWT token signing (fallback for HS256)."""
+
+    @field_validator("SECRET_KEY", "JWT_SECRET_KEY", check_fields=False)
+    @classmethod
+    def validate_secrets(cls, v: str, info: ValidationInfo) -> str:
+        """Enforce secret strength and prevent placeholders in production."""
+        if info.data.get("ENVIRONMENT") not in ["staging", "production"]:
+            return v
+
+        min_length = 32
+        placeholders = {"change-in-production", "changeme", "secret", "password"}
+
+        if len(v) < min_length:
+            raise ValueError(f"{info.field_name} must be at least {min_length} characters")
+        if any(p in v.lower() for p in placeholders):
+            raise ValueError(f"{info.field_name} looks like a placeholder value")
+        return v
 
     JWT_PRIVATE_KEY: Optional[str] = None
     """RSA Private Key for RS256 signing."""

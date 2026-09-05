@@ -87,7 +87,7 @@ async def delete_gl_account(
             raise HTTPException(status_code=404, detail="GL account not found")
         await db.commit()
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=type(e).__name__)
 
 
 @router.get("/gl-accounts", response_model=dict)
@@ -174,7 +174,7 @@ async def create_transaction(
         await db.commit()
         return transaction
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=type(e).__name__)
 
 
 @router.get("/transactions", response_model=dict)

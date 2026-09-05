@@ -135,13 +135,8 @@ def setup_middleware(app):
     async def check_request_size(request, call_next):
         """
         Prevent oversized requests (DoS protection).
-
-        Streams the request body and counts actual bytes received,
-        which cannot be bypassed by omitting the Content-Length header
-        (e.g. chunked transfer encoding attacks).
         """
         if request.method in ["POST", "PUT", "PATCH"]:
-            # Fast-path: reject immediately if Content-Length is declared and too large
             content_length = request.headers.get("content-length")
             if content_length and int(content_length) > MAX_REQUEST_SIZE:
                 return JSONResponse(

@@ -10,6 +10,7 @@ This module provides the authentication API endpoints:
 All endpoints return responses in the standardized envelope format.
 """
 
+import structlog
 from slowapi.util import get_remote_address
 from slowapi import Limiter
 import structlog
@@ -59,6 +60,7 @@ limiter = Limiter(key_func=get_remote_address)
 
 # Create router for authentication endpoints
 router = APIRouter()
+logger = structlog.get_logger(__name__)
 
 
 @router.post("/login", response_model=LoginResponse)
@@ -723,7 +725,7 @@ async def webauthn_register_verify(
             challenge=challenge,
         )
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=type(e).__name__)
 
     # Save credential
     credential_id = verify_data.response["id"]
@@ -822,7 +824,7 @@ async def webauthn_login_verify(
             credential=credential,
         )
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=type(e).__name__)
 
     # Update sign count
     credential["sign_count"] = verification.new_sign_count

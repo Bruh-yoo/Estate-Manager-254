@@ -129,7 +129,10 @@ def create_access_token(
         to_encode["device_id"] = device_id
 
     # Use Private Key for RS256 signing
-    signing_key = settings.JWT_PRIVATE_KEY or settings.JWT_SECRET_KEY
+    signing_key = settings.JWT_PRIVATE_KEY
+    if not signing_key:
+        raise RuntimeError("JWT_PRIVATE_KEY must be set for RS256 signing")
+
     encoded_jwt = jwt.encode(
         to_encode,
         signing_key,
@@ -161,7 +164,10 @@ def create_refresh_token(
     if device_id:
         to_encode["device_id"] = device_id
 
-    signing_key = settings.JWT_PRIVATE_KEY or settings.JWT_SECRET_KEY
+    signing_key = settings.JWT_PRIVATE_KEY
+    if not signing_key:
+        raise RuntimeError("JWT_PRIVATE_KEY must be set for RS256 signing")
+
     encoded_jwt = jwt.encode(
         to_encode,
         signing_key,
@@ -185,7 +191,10 @@ def create_mfa_token(subject: str) -> str:
         "aud": "estatemanager-api",
     }
 
-    signing_key = settings.JWT_PRIVATE_KEY or settings.JWT_SECRET_KEY
+    signing_key = settings.JWT_PRIVATE_KEY
+    if not signing_key:
+        raise RuntimeError("JWT_PRIVATE_KEY must be set for RS256 signing")
+
     encoded_jwt = jwt.encode(
         to_encode,
         signing_key,
@@ -200,7 +209,10 @@ def decode_token(token: str) -> dict:
     """
     try:
         # Use Public Key for verification
-        verifying_key = settings.JWT_PUBLIC_KEY or settings.JWT_SECRET_KEY
+        verifying_key = settings.JWT_PUBLIC_KEY
+        if not verifying_key:
+            raise RuntimeError("JWT_PUBLIC_KEY must be set for RS256 verification")
+
         payload = jwt.decode(
             token,
             verifying_key,
