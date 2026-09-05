@@ -50,11 +50,15 @@ export const contributionsApi = {
   },
 
   create(data: ContributionCreatePayload): Promise<ContributionResponse> {
-    return apiClient.post<Record<string, unknown>>('/contributions', data).then(normalizeContribution);
+    return apiClient
+      .post<Record<string, unknown>>('/contributions', data)
+      .then(normalizeContribution);
   },
 
   update(id: number, data: ContributionUpdatePayload): Promise<ContributionResponse> {
-    return apiClient.put<Record<string, unknown>>(`/contributions/${id}`, data).then(normalizeContribution);
+    return apiClient
+      .put<Record<string, unknown>>(`/contributions/${id}`, data)
+      .then(normalizeContribution);
   },
 
   delete(id: number): Promise<void> {
@@ -63,7 +67,7 @@ export const contributionsApi = {
 
   async getByMember(memberId: string, skip = 0, limit = 100): Promise<ContributionResponse[]> {
     const rows = await this.list(skip, limit);
-    return rows.filter((row) => row.member_id === memberId);
+    return rows.filter(row => row.member_id === memberId);
   },
 
   listPlans(): Promise<ContributionPlan[]> {

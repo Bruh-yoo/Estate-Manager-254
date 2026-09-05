@@ -9,7 +9,15 @@ interface TooltipPayload {
   color: string;
 }
 
-const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: TooltipPayload[]; label?: string }) => {
+const CustomTooltip = ({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: TooltipPayload[];
+  label?: string;
+}) => {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-card border border-border rounded-xl shadow-elevated px-4 py-3">
@@ -17,7 +25,9 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
       {payload.map((p, i) => (
         <div key={`bar-tip-${i}`} className="flex items-center justify-between gap-4">
           <span className="text-xs text-muted-foreground">{p.name}</span>
-          <span className="text-sm font-bold font-tabular" style={{ color: p.color }}>KES {p.value.toLocaleString()}</span>
+          <span className="text-sm font-bold font-tabular" style={{ color: p.color }}>
+            KES {p.value.toLocaleString()}
+          </span>
         </div>
       ))}
       {payload.length >= 2 && (
@@ -43,11 +53,34 @@ export default function RevenueExpensesChart({ data }: RevenueExpensesChartProps
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={chartData} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barGap={2}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-        <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} width={32} />
+        <XAxis
+          dataKey="month"
+          tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+          axisLine={false}
+          tickLine={false}
+          tickFormatter={v => `${(v / 1000).toFixed(0)}k`}
+          width={32}
+        />
         <Tooltip content={<CustomTooltip />} />
-        <Bar dataKey="revenue" name="Revenue" fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={20} />
-        <Bar dataKey="expenses" name="Expenses" fill="var(--accent)" radius={[4, 4, 0, 0]} maxBarSize={20} />
+        <Bar
+          dataKey="revenue"
+          name="Revenue"
+          fill="var(--primary)"
+          radius={[4, 4, 0, 0]}
+          maxBarSize={20}
+        />
+        <Bar
+          dataKey="expenses"
+          name="Expenses"
+          fill="var(--accent)"
+          radius={[4, 4, 0, 0]}
+          maxBarSize={20}
+        />
       </BarChart>
     </ResponsiveContainer>
   );

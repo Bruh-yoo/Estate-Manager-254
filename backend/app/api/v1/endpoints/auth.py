@@ -10,6 +10,7 @@ This module provides the authentication API endpoints:
 All endpoints return responses in the standardized envelope format.
 """
 
+import structlog
 from slowapi.util import get_remote_address
 from slowapi import Limiter
 import structlog
@@ -59,6 +60,7 @@ limiter = Limiter(key_func=get_remote_address)
 
 # Create router for authentication endpoints
 router = APIRouter()
+logger = structlog.get_logger(__name__)
 
 
 @router.post("/login", response_model=LoginResponse)

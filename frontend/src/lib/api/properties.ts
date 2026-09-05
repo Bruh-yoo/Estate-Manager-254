@@ -49,13 +49,13 @@ export const propertiesApi = {
   },
 
   search(plotNumber: string): Promise<PlotResponse[]> {
-    return apiClient.get<PlotResponse[]>('/properties', {
-      params: { skip: 0, limit: 50 },
-    }).then((plots) =>
-      plots.filter((plot) =>
-        plot.plot_number.toLowerCase().includes(plotNumber.toLowerCase())
-      )
-    );
+    return apiClient
+      .get<PlotResponse[]>('/properties', {
+        params: { skip: 0, limit: 50 },
+      })
+      .then(plots =>
+        plots.filter(plot => plot.plot_number.toLowerCase().includes(plotNumber.toLowerCase()))
+      );
   },
 };
 

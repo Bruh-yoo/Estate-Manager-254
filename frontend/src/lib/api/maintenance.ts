@@ -106,7 +106,7 @@ function toWorkOrder(row: BackendWorkOrder): WorkOrder {
     targetDate,
     closedDate: row.completed_at?.slice(0, 10),
     estimatedCost: row.cost ?? 0,
-    actualCost: row.completed_at ? row.cost ?? undefined : undefined,
+    actualCost: row.completed_at ? (row.cost ?? undefined) : undefined,
     reportedBy: 'Estate Member',
   };
 }
@@ -123,8 +123,13 @@ export const maintenanceApi = {
     return apiClient.post<BackendWorkOrder>('/maintenance/work-orders', data).then(toWorkOrder);
   },
 
-  updateWorkOrder(id: number, data: Partial<WorkOrderCreatePayload & { status?: string }>): Promise<WorkOrder> {
-    return apiClient.put<BackendWorkOrder>(`/maintenance/work-orders/${id}`, data).then(toWorkOrder);
+  updateWorkOrder(
+    id: number,
+    data: Partial<WorkOrderCreatePayload & { status?: string }>
+  ): Promise<WorkOrder> {
+    return apiClient
+      .put<BackendWorkOrder>(`/maintenance/work-orders/${id}`, data)
+      .then(toWorkOrder);
   },
 
   async listRequests(skip = 0, limit = 100): Promise<BackendMaintenanceRequest[]> {

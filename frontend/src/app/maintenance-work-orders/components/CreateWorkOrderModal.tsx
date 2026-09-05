@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { MOCK_UNITS } from '@/constants/mockData';
 import { propertiesApi } from '@/lib/api/properties';
 import { maintenanceApi } from '@/lib/api/maintenance';
 import type { PlotResponse } from '@/types';
@@ -24,7 +23,17 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>;
 
-const CATEGORIES = ['Plumbing', 'Electrical', 'HVAC', 'Landscaping', 'Painting', 'General Maintenance', 'Security', 'Roofing', 'Pest Control'];
+const CATEGORIES = [
+  'Plumbing',
+  'Electrical',
+  'HVAC',
+  'Landscaping',
+  'Painting',
+  'General Maintenance',
+  'Security',
+  'Roofing',
+  'Pest Control',
+];
 const CONTRACTORS = [
   { name: 'Bongani Mthembu', company: 'AquaFix Plumbing' },
   { name: 'Siphamandla Dube', company: 'Volt Masters Electrical' },
@@ -42,20 +51,26 @@ export default function CreateWorkOrderModal({
 }) {
   const [isLoading, setIsLoading] = useState(false);
   const [plots, setPlots] = useState<PlotResponse[]>([]);
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { priority: 'medium', estimatedCost: 0 },
   });
 
   useEffect(() => {
-    propertiesApi.list({ limit: 200 })
+    propertiesApi
+      .list({ limit: 200 })
       .then(setPlots)
       .catch(() => setPlots([]));
   }, []);
 
-  const plotOptions = plots.length > 0
-    ? plots.map((p) => ({ id: String(p.id), label: `${p.plot_number}${p.block ? ` — ${p.block}` : ''}` }))
-    : MOCK_UNITS.map((u) => ({ id: u.id, label: `${u.unitNumber} — ${u.block}` }));
+  const plotOptions = plots.map(p => ({
+    id: String(p.id),
+    label: `${p.plot_number}${p.block ? ` — ${p.block}` : ''}`,
+  }));
 
   const onSubmit = async (data: FormData) => {
     setIsLoading(true);
@@ -70,7 +85,9 @@ export default function CreateWorkOrderModal({
           data.contractorCompany ? `Contractor: ${data.contractorCompany}` : null,
           data.targetDate ? `Target date: ${data.targetDate}` : null,
           data.estimatedCost ? `Estimated cost: KES ${data.estimatedCost}` : null,
-        ].filter(Boolean).join('\n'),
+        ]
+          .filter(Boolean)
+          .join('\n'),
         priority,
       });
       toast.success('Work order created successfully');
@@ -97,26 +114,40 @@ export default function CreateWorkOrderModal({
         <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-5" noValidate>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="wo-unit" className="block text-sm font-semibold text-foreground mb-1.5">
+              <label
+                htmlFor="wo-unit"
+                className="block text-sm font-semibold text-foreground mb-1.5"
+              >
                 Unit <span className="text-danger">*</span>
               </label>
               <select id="wo-unit" className="input-field" {...register('unitId')}>
                 <option value="">Select unit…</option>
-                {plotOptions.map((u) => (
-                  <option key={`wo-u-${u.id}`} value={u.id}>{u.label}</option>
+                {plotOptions.map(u => (
+                  <option key={`wo-u-${u.id}`} value={u.id}>
+                    {u.label}
+                  </option>
                 ))}
               </select>
               {errors.unitId && <p className="mt-1 text-xs text-danger">{errors.unitId.message}</p>}
             </div>
             <div>
-              <label htmlFor="wo-cat" className="block text-sm font-semibold text-foreground mb-1.5">
+              <label
+                htmlFor="wo-cat"
+                className="block text-sm font-semibold text-foreground mb-1.5"
+              >
                 Category <span className="text-danger">*</span>
               </label>
               <select id="wo-cat" className="input-field" {...register('category')}>
                 <option value="">Select category…</option>
-                {CATEGORIES.map((c) => <option key={`cat-${c}`} value={c}>{c}</option>)}
+                {CATEGORIES.map(c => (
+                  <option key={`cat-${c}`} value={c}>
+                    {c}
+                  </option>
+                ))}
               </select>
-              {errors.category && <p className="mt-1 text-xs text-danger">{errors.category.message}</p>}
+              {errors.category && (
+                <p className="mt-1 text-xs text-danger">{errors.category.message}</p>
+              )}
             </div>
           </div>
 
@@ -124,14 +155,29 @@ export default function CreateWorkOrderModal({
             <label htmlFor="wo-desc" className="block text-sm font-semibold text-foreground mb-1.5">
               Description <span className="text-danger">*</span>
             </label>
-            <p className="text-xs text-muted-foreground mb-1">Be specific — include symptoms, affected area, and any urgency factors</p>
-            <textarea id="wo-desc" rows={3} className="input-field resize-none" placeholder="e.g. Burst geyser in bathroom ceiling — water dripping into unit below…" {...register('description')} />
-            {errors.description && <p className="mt-1 text-xs text-danger">{errors.description.message}</p>}
+            <p className="text-xs text-muted-foreground mb-1">
+              Be specific — include symptoms, affected area, and any urgency factors
+            </p>
+            <textarea
+              id="wo-desc"
+              rows={3}
+              className="input-field resize-none"
+              placeholder="e.g. Burst geyser in bathroom ceiling — water dripping into unit below…"
+              {...register('description')}
+            />
+            {errors.description && (
+              <p className="mt-1 text-xs text-danger">{errors.description.message}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label htmlFor="wo-priority" className="block text-sm font-semibold text-foreground mb-1.5">Priority <span className="text-danger">*</span></label>
+              <label
+                htmlFor="wo-priority"
+                className="block text-sm font-semibold text-foreground mb-1.5"
+              >
+                Priority <span className="text-danger">*</span>
+              </label>
               <select id="wo-priority" className="input-field" {...register('priority')}>
                 <option value="critical">🔴 Critical</option>
                 <option value="high">🟠 High</option>
@@ -140,37 +186,88 @@ export default function CreateWorkOrderModal({
               </select>
             </div>
             <div>
-              <label htmlFor="wo-target" className="block text-sm font-semibold text-foreground mb-1.5">Target Date <span className="text-danger">*</span></label>
-              <input id="wo-target" type="date" className="input-field" {...register('targetDate')} />
-              {errors.targetDate && <p className="mt-1 text-xs text-danger">{errors.targetDate.message}</p>}
+              <label
+                htmlFor="wo-target"
+                className="block text-sm font-semibold text-foreground mb-1.5"
+              >
+                Target Date <span className="text-danger">*</span>
+              </label>
+              <input
+                id="wo-target"
+                type="date"
+                className="input-field"
+                {...register('targetDate')}
+              />
+              {errors.targetDate && (
+                <p className="mt-1 text-xs text-danger">{errors.targetDate.message}</p>
+              )}
             </div>
             <div>
-              <label htmlFor="wo-cost" className="block text-sm font-semibold text-foreground mb-1.5">Est. Cost (KES)</label>
-              <input id="wo-cost" type="number" className="input-field font-tabular" placeholder="0" {...register('estimatedCost', { valueAsNumber: true })} />
+              <label
+                htmlFor="wo-cost"
+                className="block text-sm font-semibold text-foreground mb-1.5"
+              >
+                Est. Cost (KES)
+              </label>
+              <input
+                id="wo-cost"
+                type="number"
+                className="input-field font-tabular"
+                placeholder="0"
+                {...register('estimatedCost', { valueAsNumber: true })}
+              />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="wo-contractor" className="block text-sm font-semibold text-foreground mb-1.5">Assign Contractor</label>
+              <label
+                htmlFor="wo-contractor"
+                className="block text-sm font-semibold text-foreground mb-1.5"
+              >
+                Assign Contractor
+              </label>
               <select id="wo-contractor" className="input-field" {...register('contractorCompany')}>
                 <option value="">Assign later…</option>
-                {CONTRACTORS.map((c) => (
-                  <option key={`cont-${c.company}`} value={c.company}>{c.name} — {c.company}</option>
+                {CONTRACTORS.map(c => (
+                  <option key={`cont-${c.company}`} value={c.company}>
+                    {c.name} — {c.company}
+                  </option>
                 ))}
               </select>
             </div>
             <div>
-              <label htmlFor="wo-reported" className="block text-sm font-semibold text-foreground mb-1.5">Reported By <span className="text-danger">*</span></label>
-              <input id="wo-reported" type="text" placeholder="e.g. Resident name or Estate Manager" className="input-field" {...register('reportedBy')} />
-              {errors.reportedBy && <p className="mt-1 text-xs text-danger">{errors.reportedBy.message}</p>}
+              <label
+                htmlFor="wo-reported"
+                className="block text-sm font-semibold text-foreground mb-1.5"
+              >
+                Reported By <span className="text-danger">*</span>
+              </label>
+              <input
+                id="wo-reported"
+                type="text"
+                placeholder="e.g. Resident name or Estate Manager"
+                className="input-field"
+                {...register('reportedBy')}
+              />
+              {errors.reportedBy && (
+                <p className="mt-1 text-xs text-danger">{errors.reportedBy.message}</p>
+              )}
             </div>
           </div>
 
           <div className="flex justify-end gap-3 pt-2 border-t border-border">
-            <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
+            <button type="button" onClick={onClose} className="btn-ghost">
+              Cancel
+            </button>
             <button type="submit" disabled={isLoading} className="btn-primary">
-              {isLoading ? <><Loader2 size={16} className="animate-spin" /> Creating…</> : 'Create Work Order'}
+              {isLoading ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" /> Creating…
+                </>
+              ) : (
+                'Create Work Order'
+              )}
             </button>
           </div>
         </form>

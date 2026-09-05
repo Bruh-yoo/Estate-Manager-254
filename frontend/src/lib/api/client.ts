@@ -112,10 +112,7 @@ export class ApiClient {
   /**
    * Make HTTP request with authentication
    */
-  private async request<T>(
-    endpoint: string,
-    options: RequestOptions = {}
-  ): Promise<T> {
+  private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
     const url = new URL(endpoint, this.baseUrl);
 
     // Add query params
@@ -172,12 +169,7 @@ export class ApiClient {
       }
 
       // Auth endpoints use { success, data, message }; CRUD endpoints return raw JSON
-      if (
-        payload &&
-        typeof payload === 'object' &&
-        'success' in payload &&
-        'data' in payload
-      ) {
+      if (payload && typeof payload === 'object' && 'success' in payload && 'data' in payload) {
         return (payload as ApiResponse<T>).data;
       }
 
@@ -198,11 +190,7 @@ export class ApiClient {
   /**
    * POST request
    */
-  async post<T>(
-    endpoint: string,
-    body?: any,
-    options?: RequestOptions
-  ): Promise<T> {
+  async post<T>(endpoint: string, body?: any, options?: RequestOptions): Promise<T> {
     return this.request<T>(endpoint, {
       ...options,
       method: 'POST',
@@ -213,11 +201,7 @@ export class ApiClient {
   /**
    * PUT request
    */
-  async put<T>(
-    endpoint: string,
-    body?: any,
-    options?: RequestOptions
-  ): Promise<T> {
+  async put<T>(endpoint: string, body?: any, options?: RequestOptions): Promise<T> {
     return this.request<T>(endpoint, {
       ...options,
       method: 'PUT',
@@ -235,11 +219,7 @@ export class ApiClient {
   /**
    * PATCH request
    */
-  async patch<T>(
-    endpoint: string,
-    body?: any,
-    options?: RequestOptions
-  ): Promise<T> {
+  async patch<T>(endpoint: string, body?: any, options?: RequestOptions): Promise<T> {
     return this.request<T>(endpoint, {
       ...options,
       method: 'PATCH',

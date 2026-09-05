@@ -1,8 +1,5 @@
 """
 Notification observers for event-driven notifications.
-
-This module provides the observer pattern for sending notifications
-on various events (payment recorded, etc.).
 """
 
 from abc import ABC, abstractmethod
@@ -10,6 +7,9 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 import structlog
+
+from app.core.config import settings
+from app.services.email import EmailService
 
 logger = structlog.get_logger()
 
@@ -50,32 +50,27 @@ class EmailNotification(NotificationObserver):
     Sends email notifications via SMTP.
     """
 
-    def __init__(self, smtp_host: str = "localhost", smtp_port: int = 587):
+    def __init__(self, smtp_host: str | None = None, smtp_port: int | None = None):
         """Initialize email notification with SMTP settings."""
-        self.smtp_host = smtp_host
-        self.smtp_port = smtp_port
+        self.email_service = EmailService()
+        if smtp_host:
+            self.email_service.smtp_host = smtp_host
+        if smtp_port:
+            self.email_service.smtp_port = smtp_port
 
     async def notify(self, event: Event) -> bool:
-        """
-        Send email notification.
-
-        In production, this would send an actual email via SMTP.
-        For now, it logs the notification.
-        """
+        """Send email notification."""
         if not event.recipient:
             logger.warning("No recipient for email notification", event_type=event.event_type)
             return False
 
-        # In production, send email via SMTP
-        # For now, just log
-        logger.info(
-            "email_notification_sent",
-            event_type=event.event_type,
-            recipient=event.recipient,
-            data=event.data,
+        subject = event.data.get("subject", f"Estate Manager — {event.event_type}")
+        body = event.data.get("content") or event.data.get("body") or str(event.data)
+        return await self.email_service.send_email(
+            email=event.recipient,
+            subject=subject,
+            body=body,
         )
-
-        return True
 
 
 class SMSNotification(NotificationObserver):
@@ -87,30 +82,40 @@ class SMSNotification(NotificationObserver):
 
     def __init__(self, twilio_sid: Optional[str] = None, twilio_token: Optional[str] = None):
         """Initialize SMS notification with Twilio settings."""
-        self.twilio_sid = twilio_sid
-        self.twilio_token = twilio_token
+        self.twilio_sid = twilio_sid or settings.TWILIO_ACCOUNT_SID
+        self.twilio_token = twilio_token or settings.TWILIO_AUTH_TOKEN
+        self.from_number = settings.TWILIO_PHONE_NUMBER
 
     async def notify(self, event: Event) -> bool:
-        """
-        Send SMS notification.
-
-        In production, this would send an actual SMS via Twilio.
-        For now, it logs the notification.
-        """
+        """Send SMS notification."""
         if not event.recipient:
             logger.warning("No recipient for SMS notification", event_type=event.event_type)
             return False
 
-        # In production, send SMS via Twilio
-        # For now, just log
-        logger.info(
-            "sms_notification_sent",
-            event_type=event.event_type,
-            recipient=event.recipient,
-            data=event.data,
-        )
+        body = event.data.get("content") or event.data.get("body") or str(event.data)
 
-        return True
+        if not (self.twilio_sid and self.twilio_token and self.from_number):
+            logger.warning(
+                "sms_skipped_twilio_not_configured",
+                recipient=event.recipient,
+                event_type=event.event_type,
+            )
+            return False
+
+        try:
+            from twilio.rest import Client
+
+            client = Client(self.twilio_sid, self.twilio_token)
+            client.messages.create(
+                body=body,
+                from_=self.from_number,
+                to=event.recipient,
+            )
+            logger.info("sms_notification_sent", event_type=event.event_type, recipient=event.recipient)
+            return True
+        except Exception as exc:
+            logger.error("sms_notification_failed", error=str(exc), recipient=event.recipient)
+            return False
 
 
 class PushNotification(NotificationObserver):

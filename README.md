@@ -56,7 +56,7 @@ Estate-Manager-254/
 
 | Area | Status | Notes |
 |------|--------|-------|
-| Backend API | ✅ Runnable | Auth suite: 5 passed. Core CRUD endpoints implemented. |
+| Backend API | ⚠️ Remediation | [NOT READY FOR STAGING] See Audit Remediation Plan (2026-08-23). |
 | Frontend | ✅ Runnable | `next dev -p 4028` verified. |
 | Mobile | ⚠️ Prototype | Expo scaffold only — not production-ready. |
 | AI agents | ⚠️ Skeleton | Agents and RAG service exist; vector DB (Weaviate) not wired end-to-end. |

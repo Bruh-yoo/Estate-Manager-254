@@ -41,13 +41,15 @@ export const membersApi = {
   },
 
   search(memberNumber: string): Promise<MemberResponse[]> {
-    return apiClient.get<MemberResponse[]>('/members', {
-      params: { skip: 0, limit: 20 },
-    }).then((members) =>
-      members.filter((member) =>
-        member.member_number.toLowerCase().includes(memberNumber.toLowerCase())
-      )
-    );
+    return apiClient
+      .get<MemberResponse[]>('/members', {
+        params: { skip: 0, limit: 20 },
+      })
+      .then(members =>
+        members.filter(member =>
+          member.member_number.toLowerCase().includes(memberNumber.toLowerCase())
+        )
+      );
   },
 };
 

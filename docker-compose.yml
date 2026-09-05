@@ -4,9 +4,17 @@ services:
     image: postgres:15-alpine
     container_name: estate-postgres
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-estate_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-estate_password}
+      POSTGRES_USER: ${POSTGRES_USER:-estate_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       POSTGRES_DB: ${POSTGRES_DB:-estate_db}
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./database/init:/docker-entrypoint-initdb.d
@@ -26,6 +34,11 @@ services:
       POSTGRES_USER: test_user
       POSTGRES_PASSWORD: test_password
       POSTGRES_DB: test_estate_db
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
     volumes:
       - postgres_test_data:/var/lib/postgresql/data
     ports:
@@ -45,6 +58,11 @@ services:
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -58,10 +76,15 @@ services:
       dockerfile: Dockerfile
     container_name: estate-backend
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}?ssl=require
       - REDIS_URL=redis://redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
     ports:
       - "8000:8000"
     depends_on:
@@ -81,6 +104,11 @@ services:
     container_name: estate-frontend
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:8000
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
     ports:
       - "4028:4028"
     depends_on:
@@ -96,7 +124,12 @@ services:
     container_name: estate-minio
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -128,10 +161,15 @@ services:
       dockerfile: Dockerfile
     container_name: estate-worker
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}?ssl=require
       - REDIS_URL=redis://redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
     depends_on:
       postgres:
         condition: service_healthy
@@ -148,10 +186,15 @@ services:
       dockerfile: Dockerfile
     container_name: estate-beat
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-estate_user}:${POSTGRES_PASSWORD:-estate_password}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}?ssl=require
       - REDIS_URL=redis://redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
     depends_on:
       postgres:
         condition: service_healthy

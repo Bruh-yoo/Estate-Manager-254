@@ -6,14 +6,23 @@
 import React, { useEffect, useState } from 'react';
 import AppLayout from '@/components/AppLayout';
 import {
-  Home, CreditCard, Wrench, Users, FileText, Bell,
-  CheckCircle, Clock, AlertCircle, ArrowRight, Phone,
+  Home,
+  CreditCard,
+  Wrench,
+  Users,
+  FileText,
+  Bell,
+  CheckCircle,
+  Clock,
+  AlertCircle,
+  ArrowRight,
+  Phone,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { contributionsApi } from '@/lib/api/contributions';
 import { paymentsApi } from '@/lib/api/payments';
+import { communicationsApi } from '@/lib/api/communications';
 import type { ContributionResponse, PaymentResponse } from '@/types';
-import { MOCK_NOTICES } from '@/constants/mockData';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -28,8 +37,20 @@ import Link from 'next/link';
 const QUICK_ACTIONS = [
   { id: 'pay', label: 'Pay Contribution', icon: CreditCard, color: '#4ADE00' },
   { id: 'maintenance', label: 'Log Maintenance', icon: Wrench, color: '#F59E0B' },
-  { id: 'visitor', label: 'Register Visitor', icon: Users, color: '#0A1F0A', href: '/visitor-registration' },
-  { id: 'statement', label: 'View Statement', icon: FileText, color: '#3B82F6', href: '/contributions' },
+  {
+    id: 'visitor',
+    label: 'Register Visitor',
+    icon: Users,
+    color: '#0A1F0A',
+    href: '/visitor-registration',
+  },
+  {
+    id: 'statement',
+    label: 'View Statement',
+    icon: FileText,
+    color: '#3B82F6',
+    href: '/contributions',
+  },
 ] as const;
 
 const containerVariants = {
@@ -49,15 +70,38 @@ export default function MemberPortalPage() {
   const [apiError, setApiError] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+  const [notices, setNotices] = useState<
+    Array<{
+      id: string;
+      title: string;
+      body: string;
+      publishedDate: string;
+      publishedBy: string;
+      priority: string;
+    }>
+  >([]);
 
   useEffect(() => {
     Promise.all([
       contributionsApi.list({ skip: 0, limit: 10 }),
       paymentsApi.list({ skip: 0, limit: 10 }),
+      user?.id
+        ? communicationsApi.listMessages({ channel: 'in_app', limit: 10 })
+        : Promise.resolve({ items: [], total: 0 }),
     ])
-      .then(([c, p]) => {
+      .then(([c, p, messages]) => {
         setContributions(c);
         setPayments(p);
+        setNotices(
+          messages.items.map(m => ({
+            id: String(m.id),
+            title: m.subject ?? 'Estate Notice',
+            body: m.content,
+            publishedDate: new Date(m.created_at).toLocaleDateString('en-KE'),
+            publishedBy: 'Estate Office',
+            priority: m.status === 'failed' ? 'urgent' : 'normal',
+          }))
+        );
         setApiError(false);
         setLoading(false);
       })
@@ -65,17 +109,51 @@ export default function MemberPortalPage() {
         setApiError(true);
         setLoading(false);
       });
-  }, []);
+  }, [user?.id]);
 
   const displayName = user ? `${user.first_name} ${user.last_name}`.trim() : 'Member';
-  const totalDue = contributions.filter((c) => c.status !== 'paid').reduce((s, c) => s + c.amount_due, 0);
+  const totalDue = contributions
+    .filter(c => c.status !== 'paid')
+    .reduce((s, c) => s + c.amount_due, 0);
   const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
 
   const kpiCards = [
-    { id: 'kpi-due', label: 'Amount Due', value: loading ? '…' : apiError ? 'N/A' : `KES ${totalDue.toLocaleString()}`, sub: 'Current balance', icon: AlertCircle, bg: '#FFEBEE', color: 'var(--danger)' },
-    { id: 'kpi-paid', label: 'Total Paid', value: loading ? '…' : apiError ? 'N/A' : `KES ${totalPaid.toLocaleString()}`, sub: 'This year', icon: CheckCircle, bg: '#F1F8F1', color: 'var(--success)' },
-    { id: 'kpi-pending', label: 'Pending', value: loading ? '…' : String(contributions.filter((c) => c.status === 'pending').length), sub: 'Contributions', icon: Clock, bg: '#FFFDE7', color: 'var(--warning)' },
-    { id: 'kpi-plot', label: 'Plot Status', value: 'Active', sub: 'Membership current', icon: Home, bg: '#E3F2FD', color: '#1565C0' },
+    {
+      id: 'kpi-due',
+      label: 'Amount Due',
+      value: loading ? '…' : apiError ? 'N/A' : `KES ${totalDue.toLocaleString()}`,
+      sub: 'Current balance',
+      icon: AlertCircle,
+      bg: '#FFEBEE',
+      color: 'var(--danger)',
+    },
+    {
+      id: 'kpi-paid',
+      label: 'Total Paid',
+      value: loading ? '…' : apiError ? 'N/A' : `KES ${totalPaid.toLocaleString()}`,
+      sub: 'This year',
+      icon: CheckCircle,
+      bg: '#F1F8F1',
+      color: 'var(--success)',
+    },
+    {
+      id: 'kpi-pending',
+      label: 'Pending',
+      value: loading ? '…' : String(contributions.filter(c => c.status === 'pending').length),
+      sub: 'Contributions',
+      icon: Clock,
+      bg: '#FFFDE7',
+      color: 'var(--warning)',
+    },
+    {
+      id: 'kpi-plot',
+      label: 'Plot Status',
+      value: 'Active',
+      sub: 'Membership current',
+      icon: Home,
+      bg: '#E3F2FD',
+      color: '#1565C0',
+    },
   ];
 
   return (
@@ -93,7 +171,9 @@ export default function MemberPortalPage() {
             <div className="relative z-10">
               <p className="text-white/70 text-sm mb-1">Welcome back</p>
               <h1 className="text-2xl font-bold">{displayName}</h1>
-              <p className="text-white/60 text-sm mt-1">SilverBirch Estate Manager — Member Portal</p>
+              <p className="text-white/60 text-sm mt-1">
+                SilverBirch Estate Manager — Member Portal
+              </p>
             </div>
           </motion.div>
 
@@ -104,18 +184,22 @@ export default function MemberPortalPage() {
             initial="hidden"
             animate="visible"
           >
-            {kpiCards.map((card) => {
+            {kpiCards.map(card => {
               const Icon = card.icon;
               return (
                 <motion.div key={card.id} variants={cardVariants} whileHover={{ y: -2 }}>
                   <Card>
                     <CardContent className="p-5">
-                      <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-3"
-                        style={{ backgroundColor: card.bg }}>
+                      <div
+                        className="w-9 h-9 rounded-lg flex items-center justify-center mb-3"
+                        style={{ backgroundColor: card.bg }}
+                      >
                         <Icon size={18} style={{ color: card.color }} />
                       </div>
                       <p className="metric-label mb-1">{card.label}</p>
-                      <p className="text-2xl font-bold font-tabular text-foreground">{card.value}</p>
+                      <p className="text-2xl font-bold font-tabular text-foreground">
+                        {card.value}
+                      </p>
                       <p className="text-xs text-muted-foreground mt-1">{card.sub}</p>
                     </CardContent>
                   </Card>
@@ -126,18 +210,24 @@ export default function MemberPortalPage() {
 
           {/* Quick Actions */}
           <Card>
-            <CardHeader><CardTitle className="text-base">Quick Actions</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-base">Quick Actions</CardTitle>
+            </CardHeader>
             <CardContent className="pt-0">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {QUICK_ACTIONS.map((action) => {
+                {QUICK_ACTIONS.map(action => {
                   const Icon = action.icon;
                   const content = (
                     <>
-                      <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-                        style={{ backgroundColor: `${action.color}20` }}>
+                      <div
+                        className="w-10 h-10 rounded-xl flex items-center justify-center"
+                        style={{ backgroundColor: `${action.color}20` }}
+                      >
                         <Icon size={20} style={{ color: action.color }} />
                       </div>
-                      <span className="text-xs font-semibold text-foreground text-center">{action.label}</span>
+                      <span className="text-xs font-semibold text-foreground text-center">
+                        {action.label}
+                      </span>
                     </>
                   );
 
@@ -172,7 +262,11 @@ export default function MemberPortalPage() {
                   }
 
                   return (
-                    <motion.div key={action.label} whileHover={{ scale: 1.03, y: -2 }} whileTap={{ scale: 0.97 }}>
+                    <motion.div
+                      key={action.label}
+                      whileHover={{ scale: 1.03, y: -2 }}
+                      whileTap={{ scale: 0.97 }}
+                    >
                       <Link
                         href={'href' in action ? action.href : '#'}
                         className="flex flex-col items-center gap-2 p-4 rounded-xl border border-border hover:border-accent transition-all duration-150 no-underline"
@@ -198,7 +292,9 @@ export default function MemberPortalPage() {
               <CardContent className="pt-0">
                 {loading ? (
                   <div className="space-y-3">
-                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
+                    {[1, 2, 3].map(i => (
+                      <Skeleton key={i} className="h-14 w-full" />
+                    ))}
                   </div>
                 ) : apiError || contributions.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">
@@ -208,14 +304,25 @@ export default function MemberPortalPage() {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {contributions.slice(0, 5).map((c) => (
-                      <div key={c.id} className="flex items-center justify-between p-3 rounded-lg border border-border">
+                    {contributions.slice(0, 5).map(c => (
+                      <div
+                        key={c.id}
+                        className="flex items-center justify-between p-3 rounded-lg border border-border"
+                      >
                         <div>
-                          <p className="text-sm font-semibold text-foreground">KES {c.amount_due.toLocaleString()}</p>
+                          <p className="text-sm font-semibold text-foreground">
+                            KES {c.amount_due.toLocaleString()}
+                          </p>
                           <p className="text-xs text-muted-foreground">Due: {c.due_date}</p>
                         </div>
                         <Badge
-                          variant={c.status === 'paid' ? 'success' : c.status === 'overdue' ? 'destructive' : 'warning'}
+                          variant={
+                            c.status === 'paid'
+                              ? 'success'
+                              : c.status === 'overdue'
+                                ? 'destructive'
+                                : 'warning'
+                          }
                           className="capitalize"
                         >
                           {c.status}
@@ -237,7 +344,9 @@ export default function MemberPortalPage() {
               <CardContent className="pt-0">
                 {loading ? (
                   <div className="space-y-3">
-                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
+                    {[1, 2, 3].map(i => (
+                      <Skeleton key={i} className="h-14 w-full" />
+                    ))}
                   </div>
                 ) : apiError || payments.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">
@@ -247,11 +356,18 @@ export default function MemberPortalPage() {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {payments.slice(0, 5).map((p) => (
-                      <div key={p.id} className="flex items-center justify-between p-3 rounded-lg border border-border">
+                    {payments.slice(0, 5).map(p => (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between p-3 rounded-lg border border-border"
+                      >
                         <div>
-                          <p className="text-sm font-semibold text-foreground">KES {p.amount.toLocaleString()}</p>
-                          <p className="text-xs text-muted-foreground capitalize">{p.payment_method} — {p.payment_date}</p>
+                          <p className="text-sm font-semibold text-foreground">
+                            KES {p.amount.toLocaleString()}
+                          </p>
+                          <p className="text-xs text-muted-foreground capitalize">
+                            {p.payment_method} — {p.payment_date}
+                          </p>
                         </div>
                         <Badge variant="success">{p.status}</Badge>
                       </div>
@@ -271,20 +387,32 @@ export default function MemberPortalPage() {
             </CardHeader>
             <CardContent className="pt-0">
               <div className="space-y-3">
-                {MOCK_NOTICES.map((notice) => (
-                  <div key={notice.id} className="p-3 rounded-lg border border-border">
-                    <div className="flex items-start gap-3">
-                      <span className="text-lg flex-shrink-0">
-                        {notice.priority === 'urgent' ? '🔴' : notice.priority === 'normal' ? '🟡' : 'ℹ️'}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-foreground">{notice.title}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{notice.body}</p>
-                        <p className="text-xs text-muted-foreground mt-1">{notice.publishedDate} · {notice.publishedBy}</p>
+                {notices.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No estate notices at this time.</p>
+                ) : (
+                  notices.map(notice => (
+                    <div key={notice.id} className="p-3 rounded-lg border border-border">
+                      <div className="flex items-start gap-3">
+                        <span className="text-lg flex-shrink-0">
+                          {notice.priority === 'urgent'
+                            ? '🔴'
+                            : notice.priority === 'normal'
+                              ? '🟡'
+                              : 'ℹ️'}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-foreground">{notice.title}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                            {notice.body}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {notice.publishedDate} · {notice.publishedBy}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </CardContent>
           </Card>
@@ -292,7 +420,10 @@ export default function MemberPortalPage() {
           {/* Emergency Contact */}
           <Card style={{ borderLeft: '4px solid var(--danger)' }}>
             <CardContent className="p-4 flex items-center gap-4">
-              <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: '#FFEBEE' }}>
+              <div
+                className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+                style={{ backgroundColor: '#FFEBEE' }}
+              >
                 <Phone size={18} style={{ color: 'var(--danger)' }} />
               </div>
               <div>

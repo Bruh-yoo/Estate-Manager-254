@@ -50,11 +50,11 @@ const GUEST_ONLY_ROUTES = ['/sign-up-login-screen'];
 const _PUBLIC_ROUTES = ['/', '/offline'];
 
 function isProtected(pathname: string): boolean {
-  return PROTECTED_ROUTES.some((route) => pathname.startsWith(route));
+  return PROTECTED_ROUTES.some(route => pathname.startsWith(route));
 }
 
 function isGuestOnly(pathname: string): boolean {
-  return GUEST_ONLY_ROUTES.some((route) => pathname.startsWith(route));
+  return GUEST_ONLY_ROUTES.some(route => pathname.startsWith(route));
 }
 
 export function middleware(request: NextRequest) {
@@ -92,8 +92,9 @@ export function middleware(request: NextRequest) {
 
   const response = NextResponse.next();
 
-  // Content Security Policy
-  // Note: Adjust connect-src for production API URL
+  const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
+  const wsOrigin = apiOrigin.replace(/^http/, 'ws');
+
   const cspHeader = `
     default-src 'self';
     script-src 'self' 'unsafe-inline' 'unsafe-eval';
@@ -104,9 +105,11 @@ export function middleware(request: NextRequest) {
     base-uri 'self';
     form-action 'self';
     frame-ancestors 'none';
-    connect-src 'self' http://localhost:8000 ws://localhost:8000;
+    connect-src 'self' ${apiOrigin} ${wsOrigin};
     upgrade-insecure-requests;
-  `.replace(/\s{2,}/g, ' ').trim();
+  `
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 
   response.headers.set('Content-Security-Policy', cspHeader);
   response.headers.set('X-Content-Type-Options', 'nosniff');

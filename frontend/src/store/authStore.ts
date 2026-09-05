@@ -69,10 +69,14 @@ function flattenPermissions(role: SilverBirchRole): Permission[] {
  */
 function deriveRole(permissions: string[]): SilverBirchRole {
   if (permissions.includes('*:all') || permissions.includes('*')) return 'superadmin';
-  if (permissions.some((p) => p.startsWith('users:') || p.startsWith('settings:'))) return 'admin';
-  if (permissions.some((p) => p.startsWith('payments:manage') || p.startsWith('contributions:manage'))) return 'finance';
-  if (permissions.some((p) => p.startsWith('governance:'))) return 'board';
-  if (permissions.some((p) => p.startsWith('cameras:') || p.startsWith('incidents:'))) return 'security';
+  if (permissions.some(p => p.startsWith('users:') || p.startsWith('settings:'))) return 'admin';
+  if (
+    permissions.some(p => p.startsWith('payments:manage') || p.startsWith('contributions:manage'))
+  )
+    return 'finance';
+  if (permissions.some(p => p.startsWith('governance:'))) return 'board';
+  if (permissions.some(p => p.startsWith('cameras:') || p.startsWith('incidents:')))
+    return 'security';
   return 'member';
 }
 
@@ -80,7 +84,7 @@ function deriveRole(permissions: string[]): SilverBirchRole {
  * Parse JWT and build AuthUser.
  * If JWT lacks role/name claims (backend may not include them), use defaults.
  */
-function buildUserFromJWT(accessToken: string, refreshToken: string): AuthUser | null {
+function buildUserFromJWT(accessToken: string, _refreshToken: string): AuthUser | null {
   try {
     const claims = jwtDecode<JWTClaims>(accessToken);
     const permissions = claims.permissions ?? [];
@@ -102,40 +106,6 @@ function buildUserFromJWT(accessToken: string, refreshToken: string): AuthUser |
     console.warn(`[authStore] Failed to decode JWT: ${message}`);
     return null;
   }
-}
-
-// ─── Mock Demo Users (fallback when backend is unavailable) ──────────────────
-
-/**
- * Mock credentials for demo mode.
- * Used as fallback when the real backend is unreachable.
- * ⚠️ ONLY enabled in development — removed in production builds.
- */
-const MOCK_DEMO_USERS: Record<string, { password: string; role: SilverBirchRole; first_name: string; last_name: string }> =
-  process.env.NODE_ENV !== 'production'
-    ? {
-        'admin@silverbirch.co.ke':    { password: 'Admin@2026',    role: 'admin',      first_name: 'Admin',    last_name: 'User' },
-        'finance@silverbirch.co.ke':  { password: 'Finance@2026',  role: 'finance',    first_name: 'Finance',  last_name: 'Officer' },
-        'board@silverbirch.co.ke':    { password: 'Board@2026',    role: 'board',      first_name: 'Board',    last_name: 'Member' },
-        'security@silverbirch.co.ke': { password: 'Security@2026', role: 'security',   first_name: 'Security', last_name: 'Guard' },
-        'member@silverbirch.co.ke':   { password: 'Member@2026',   role: 'member',     first_name: 'John',     last_name: 'Kamau' },
-        'superadmin@silverbirch.co.ke': { password: 'Super@2026',  role: 'superadmin', first_name: 'Super',    last_name: 'Admin' },
-      }
-    : {};
-
-/**
- * Build a mock AuthUser for demo mode (no real JWT).
- */
-function buildMockUser(email: string, role: SilverBirchRole, firstName: string, lastName: string): AuthUser {
-  return {
-    id: `mock-${role}-001`,
-    email,
-    first_name: firstName,
-    last_name: lastName,
-    role,
-    permissions: flattenPermissions(role),
-    avatarInitials: `${firstName[0] ?? 'U'}${lastName[0] ?? ''}`.toUpperCase(),
-  };
 }
 
 // ─── Zustand Store ────────────────────────────────────────────────────────────
@@ -163,7 +133,7 @@ export const useAuthStore = create<AuthState>()(
             set({
               mfaRequired: true,
               mfaToken: response.mfa_token,
-              isLoading: false
+              isLoading: false,
             });
             return;
           }
@@ -181,26 +151,6 @@ export const useAuthStore = create<AuthState>()(
             isLoading: false,
           });
         } catch (error) {
-          // MOCK: Fallback to demo credentials when backend is unavailable
-          const mockUser = MOCK_DEMO_USERS[email.toLowerCase()];
-          if (mockUser && mockUser.password === password) {
-            const user = buildMockUser(email, mockUser.role, mockUser.first_name, mockUser.last_name);
-            const mockToken = `mock-token-${mockUser.role}`;
-
-            // ✅ Set cookie for mock token too
-            if (typeof window !== 'undefined') {
-              document.cookie = `auth_token=${mockToken}; path=/; SameSite=Strict`;
-            }
-
-            set({
-              user,
-              accessToken: mockToken,
-              refreshToken: mockToken,
-              isAuthenticated: true,
-              isLoading: false,
-            });
-            return;
-          }
           set({ isLoading: false });
           throw error;
         }
@@ -277,7 +227,7 @@ export const useAuthStore = create<AuthState>()(
     {
       name: 'silverbirch-auth',
       storage: createJSONStorage(() => sessionStorage),
-      partialize: (state) => ({
+      partialize: state => ({
         user: state.user,
         accessToken: state.accessToken,
         refreshToken: state.refreshToken,

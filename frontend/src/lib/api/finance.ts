@@ -141,7 +141,7 @@ function mapPaymentToTransaction(p: PaymentResponse): Transaction {
 }
 
 function buildArrearsAging(contributions: ContributionResponse[]): ArrearsBucket[] {
-  const overdue = contributions.filter((c) => c.status === 'overdue' || outstanding(c) > 0);
+  const overdue = contributions.filter(c => c.status === 'overdue' || outstanding(c) > 0);
   const buckets = {
     current: { amount: 0, plots: new Set<number>() },
     mid: { amount: 0, plots: new Set<number>() },
@@ -224,10 +224,19 @@ function buildMonthlyRevenueExpenses(
 
   return months.length
     ? months
-    : [{ month: 'Current', revenue: num(summary?.revenue_total), expenses: num(summary?.expense_total) }];
+    : [
+        {
+          month: 'Current',
+          revenue: num(summary?.revenue_total),
+          expenses: num(summary?.expense_total),
+        },
+      ];
 }
 
-function buildLevyTrend(contributions: ContributionResponse[], payments: PaymentResponse[]): LevyTrendPoint[] {
+function buildLevyTrend(
+  contributions: ContributionResponse[],
+  payments: PaymentResponse[]
+): LevyTrendPoint[] {
   const byMonth = new Map<string, { billed: number; collected: number }>();
 
   for (const c of contributions) {
@@ -303,7 +312,10 @@ export const financeApi = {
     }
 
     const totalBilled = contributions.reduce((sum, c) => sum + num(c.amount_due), 0);
-    const totalCollectedFromContributions = contributions.reduce((sum, c) => sum + num(c.amount_paid), 0);
+    const totalCollectedFromContributions = contributions.reduce(
+      (sum, c) => sum + num(c.amount_paid),
+      0
+    );
     const totalCollectedFromPayments = payments.reduce((sum, p) => sum + num(p.amount), 0);
     const totalCollected = Math.max(totalCollectedFromContributions, totalCollectedFromPayments);
     const totalArrears = contributions.reduce(
@@ -312,14 +324,13 @@ export const financeApi = {
     );
     const collectionRate = totalBilled > 0 ? (totalCollected / totalBilled) * 100 : 0;
     const overduePlotCount = new Set(
-      contributions.filter((c) => c.status === 'overdue' || outstanding(c) > 0).map((c) => c.plot_id)
+      contributions.filter(c => c.status === 'overdue' || outstanding(c) > 0).map(c => c.plot_id)
     ).size;
 
     const revenueMtd = summary ? num(summary.revenue_total) : totalCollected;
-    const expensesMtd = summary ? num(summary.expense_total) : contributions.reduce(
-      (sum, c) => sum + num(c.penalty_applied),
-      0
-    );
+    const expensesMtd = summary
+      ? num(summary.expense_total)
+      : contributions.reduce((sum, c) => sum + num(c.penalty_applied), 0);
     const netIncome = summary ? num(summary.net_income) : revenueMtd - expensesMtd;
 
     const transactions = [

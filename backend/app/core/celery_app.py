@@ -26,5 +26,5 @@ celery_app.conf.update(
     task_time_limit=3600,  # 1 hour limit
 )
 
-# Auto-discover tasks from all modules
-celery_app.autodiscover_tasks(["app.services"])
+# Auto-discover tasks from services package
+celery_app.autodiscover_tasks(["app.services.tasks"])

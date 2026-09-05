@@ -23,21 +23,17 @@ export default function NotFound() {
         </p>
 
         {/* Heading */}
-        <h1 className="text-2xl font-bold text-foreground mb-3">
-          Page not found
-        </h1>
+        <h1 className="text-2xl font-bold text-foreground mb-3">Page not found</h1>
 
         {/* Description */}
         <p className="text-muted-foreground mb-8 leading-relaxed">
-          The page you're looking for doesn't exist or has been moved. Check the URL or navigate back to the dashboard.
+          The page you're looking for doesn't exist or has been moved. Check the URL or navigate
+          back to the dashboard.
         </p>
 
         {/* Actions */}
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <button
-            onClick={() => router?.back()}
-            className="btn-primary"
-          >
+          <button onClick={() => router?.back()} className="btn-primary">
             <Icon name="ArrowLeftIcon" size={16} />
             Go Back
           </button>

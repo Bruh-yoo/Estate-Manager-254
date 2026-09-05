@@ -13,7 +13,15 @@
 'use client';
 
 import React, { useState, useMemo, useCallback } from 'react';
-import { ChevronUp, ChevronDown, ChevronsUpDown, Download, Search, Calendar, X } from 'lucide-react';
+import {
+  ChevronUp,
+  ChevronDown,
+  ChevronsUpDown,
+  Download,
+  Search,
+  Calendar,
+  X,
+} from 'lucide-react';
 import { format, isWithinInterval, parseISO, isValid } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -97,18 +105,14 @@ interface SortState {
 
 // ─── CSV Export Helper ────────────────────────────────────────────────────────
 
-function exportToCSV<T>(
-  rows: T[],
-  columns: ColumnDef<T>[],
-  filename: string
-) {
+function exportToCSV<T>(rows: T[], columns: ColumnDef<T>[], filename: string) {
   // Only export columns that don't have a custom render (or use key as fallback)
-  const exportCols = columns.filter((c) => c.key !== '__select__');
-  const header = exportCols.map((c) => `"${c.label}"`).join(',');
+  const exportCols = columns.filter(c => c.key !== '__select__');
+  const header = exportCols.map(c => `"${c.label}"`).join(',');
   const body = rows
-    .map((row) =>
+    .map(row =>
       exportCols
-        .map((col) => {
+        .map(col => {
           const val = row[col.key as keyof T];
           const str = val === null || val === undefined ? '' : String(val);
           return `"${str.replace(/"/g, '""')}"`;
@@ -166,7 +170,7 @@ export function DataTable<T extends object>({
     // Auto-detect string fields from first row
     if (data.length === 0) return [];
     const firstRow = data[0] as unknown as Record<string, unknown>;
-    return Object.keys(firstRow).filter((k) => typeof firstRow[k] === 'string') as (keyof T)[];
+    return Object.keys(firstRow).filter(k => typeof firstRow[k] === 'string') as (keyof T)[];
   }, [searchFields, data]);
 
   // ── Filtered + sorted data ───────────────────────────────────────────────
@@ -176,14 +180,18 @@ export function DataTable<T extends object>({
     // 1. Text search
     if (search.trim()) {
       const q = search.toLowerCase();
-      rows = rows.filter((row) =>
-        fieldsToSearch.some((f) => String(row[f] ?? '').toLowerCase().includes(q))
+      rows = rows.filter(row =>
+        fieldsToSearch.some(f =>
+          String(row[f] ?? '')
+            .toLowerCase()
+            .includes(q)
+        )
       );
     }
 
     // 2. Date-range filter
     if (dateField && (dateFrom || dateTo)) {
-      rows = rows.filter((row) => {
+      rows = rows.filter(row => {
         const rawDate = row[dateField];
         if (!rawDate) return false;
         const d = parseISO(String(rawDate));
@@ -214,21 +222,18 @@ export function DataTable<T extends object>({
   }, [data, search, fieldsToSearch, dateField, dateFrom, dateTo, sort]);
 
   // ── Sort toggle ──────────────────────────────────────────────────────────
-  const toggleSort = useCallback(
-    (key: string) => {
-      setSort((prev) => {
-        if (prev.key !== key) return { key, dir: 'asc' };
-        if (prev.dir === 'asc') return { key, dir: 'desc' };
-        return { key: '', dir: null };
-      });
-    },
-    []
-  );
+  const toggleSort = useCallback((key: string) => {
+    setSort(prev => {
+      if (prev.key !== key) return { key, dir: 'asc' };
+      if (prev.dir === 'asc') return { key, dir: 'desc' };
+      return { key: '', dir: null };
+    });
+  }, []);
 
   // ── Selection helpers ────────────────────────────────────────────────────
   const toggleRow = useCallback(
     (id: string | number) => {
-      setSelected((prev) => {
+      setSelected(prev => {
         const next = new Set(prev);
         if (next.has(id)) next.delete(id);
         else next.add(id);
@@ -240,8 +245,8 @@ export function DataTable<T extends object>({
   );
 
   const toggleAll = useCallback(() => {
-    setSelected((prev) => {
-      const allIds = processed.map((r) => r[rowKey] as string | number);
+    setSelected(prev => {
+      const allIds = processed.map(r => r[rowKey] as string | number);
       const next =
         prev.size === processed.length
           ? new Set<string | number>()
@@ -261,7 +266,7 @@ export function DataTable<T extends object>({
     if (typeof window === 'undefined') return;
     const rows =
       selected.size > 0
-        ? processed.filter((r) => selected.has(r[rowKey] as string | number))
+        ? processed.filter(r => selected.has(r[rowKey] as string | number))
         : processed;
     exportToCSV(rows, columns, exportFilename);
   };
@@ -278,11 +283,14 @@ export function DataTable<T extends object>({
         <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
           {/* Search */}
           <div className="relative flex-1 min-w-0">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Search
+              size={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            />
             <Input
               type="search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={e => setSearch(e.target.value)}
               placeholder={searchPlaceholder}
               className="pl-9 h-9 text-sm"
             />
@@ -295,7 +303,7 @@ export function DataTable<T extends object>({
               <Input
                 type="date"
                 value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
+                onChange={e => setDateFrom(e.target.value)}
                 className="h-9 text-sm w-36"
                 aria-label="Date from"
               />
@@ -303,7 +311,7 @@ export function DataTable<T extends object>({
               <Input
                 type="date"
                 value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
+                onChange={e => setDateTo(e.target.value)}
                 className="h-9 text-sm w-36"
                 aria-label="Date to"
               />
@@ -312,7 +320,10 @@ export function DataTable<T extends object>({
                   variant="ghost"
                   size="icon"
                   className="h-9 w-9"
-                  onClick={() => { setDateFrom(''); setDateTo(''); }}
+                  onClick={() => {
+                    setDateFrom('');
+                    setDateTo('');
+                  }}
                   aria-label="Clear date filter"
                 >
                   <X size={14} />
@@ -322,12 +333,7 @@ export function DataTable<T extends object>({
           )}
 
           {/* Export button */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExport}
-            className="h-9 flex-shrink-0"
-          >
+          <Button variant="outline" size="sm" onClick={handleExport} className="h-9 flex-shrink-0">
             <Download size={14} className="mr-1.5" />
             {selected.size > 0 ? `Export ${selected.size} rows` : 'Export CSV'}
           </Button>
@@ -362,14 +368,16 @@ export function DataTable<T extends object>({
                 <input
                   type="checkbox"
                   checked={allSelected}
-                  ref={(el) => { if (el) el.indeterminate = someSelected; }}
+                  ref={el => {
+                    if (el) el.indeterminate = someSelected;
+                  }}
                   onChange={toggleAll}
                   className="w-4 h-4 rounded accent-primary cursor-pointer"
                   aria-label="Select all rows"
                 />
               </TableHead>
 
-              {columns.map((col) => (
+              {columns.map(col => (
                 <TableHead
                   key={col.key}
                   className={cn(
@@ -379,7 +387,9 @@ export function DataTable<T extends object>({
                   onClick={col.sortable ? () => toggleSort(col.key) : undefined}
                   aria-sort={
                     sort.key === col.key
-                      ? sort.dir === 'asc' ?'ascending' :'descending'
+                      ? sort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
                       : undefined
                   }
                 >
@@ -398,7 +408,7 @@ export function DataTable<T extends object>({
                   <TableCell>
                     <Skeleton className="h-4 w-4 rounded" />
                   </TableCell>
-                  {columns.map((col) => (
+                  {columns.map(col => (
                     <TableCell key={col.key}>
                       <Skeleton className="h-4 w-full rounded" />
                     </TableCell>
@@ -429,7 +439,7 @@ export function DataTable<T extends object>({
             {/* Data rows */}
             {!isLoading &&
               !error &&
-              processed.map((row) => {
+              processed.map(row => {
                 const id = row[rowKey] as string | number;
                 const isSelected = selected.has(id);
                 return (
@@ -447,11 +457,9 @@ export function DataTable<T extends object>({
                         aria-label={`Select row ${String(id)}`}
                       />
                     </TableCell>
-                    {columns.map((col) => (
+                    {columns.map(col => (
                       <TableCell key={col.key} className={col.cellClass}>
-                        {col.render
-                          ? col.render(row)
-                          : String(row[col.key as keyof T] ?? '—')}
+                        {col.render ? col.render(row) : String(row[col.key as keyof T] ?? '—')}
                       </TableCell>
                     ))}
                   </TableRow>

@@ -28,8 +28,17 @@ from app.main import app
 # Test password loaded from environment — matches TEST_USER_PASSWORD in test_auth.py
 TEST_USER_PASSWORD = os.getenv("TEST_USER_PASSWORD", "testpassword123")
 
+<<<<<<< HEAD
 # Detect CI environments
 IS_CI_ENVIRONMENT = bool(os.getenv("CI") or os.getenv("GITHUB_ACTIONS") or os.getenv("GITLAB_CI"))
+=======
+if os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1":
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        raise RuntimeError(
+            "SQLite fallback disabled in CI — set DATABASE_URL to a real Postgres instance."
+        )
+    settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+>>>>>>> 1c23e10e362e4cbd921ef2215e49130302e95d24
 
 # Check for dangerous SQLite fallback attempt in CI
 if IS_CI_ENVIRONMENT and os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1":

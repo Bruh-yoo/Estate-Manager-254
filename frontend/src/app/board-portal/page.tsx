@@ -7,10 +7,18 @@ import React, { useEffect, useState } from 'react';
 import AppLayout from '@/components/AppLayout';
 import { Gavel, Calendar, CheckCircle, XCircle, Users, FileText, TrendingUp } from 'lucide-react';
 import { governanceApi, type BoardMeeting, type Resolution } from '@/lib/api/governance';
-import { MONTHLY_REVENUE_EXPENSES, LEVY_COLLECTION_TREND } from '@/constants/mockData';
+import { financeApi } from '@/lib/api/finance';
 import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Legend,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
 } from 'recharts';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,10 +28,21 @@ import { Skeleton } from '@/components/ui/skeleton';
 import PageTransition from '@/components/ui/PageTransition';
 import Icon from '@/components/ui/AppIcon';
 
-
 const KPI_CARDS = [
-  { label: 'Collection Rate', value: '72.6%', sub: 'July 2026', icon: TrendingUp, color: '#FFC107' },
-  { label: 'Total Arrears', value: 'KES 323K', sub: '4 plots overdue', icon: FileText, color: '#E53935' },
+  {
+    label: 'Collection Rate',
+    value: '72.6%',
+    sub: 'July 2026',
+    icon: TrendingUp,
+    color: '#FFC107',
+  },
+  {
+    label: 'Total Arrears',
+    value: 'KES 323K',
+    sub: '4 plots overdue',
+    icon: FileText,
+    color: '#E53935',
+  },
   { label: 'Open Resolutions', value: '2', sub: 'Pending vote', icon: Gavel, color: '#013220' },
   { label: 'Next Meeting', value: '5 Aug', sub: 'AGM 18:30', icon: Calendar, color: '#35A839' },
 ];
@@ -38,7 +57,10 @@ const cardVariants = {
 };
 
 function MeetingStatusBadge({ status }: { status: BoardMeeting['status'] }) {
-  const variantMap: Record<BoardMeeting['status'], 'default' | 'secondary' | 'destructive' | 'outline'> = {
+  const variantMap: Record<
+    BoardMeeting['status'],
+    'default' | 'secondary' | 'destructive' | 'outline'
+  > = {
     scheduled: 'secondary',
     in_progress: 'default',
     completed: 'outline',
@@ -54,7 +76,10 @@ function MeetingStatusBadge({ status }: { status: BoardMeeting['status'] }) {
 }
 
 function ResolutionStatusBadge({ status }: { status: Resolution['status'] }) {
-  const variantMap: Record<Resolution['status'], 'default' | 'secondary' | 'destructive' | 'outline'> = {
+  const variantMap: Record<
+    Resolution['status'],
+    'default' | 'secondary' | 'destructive' | 'outline'
+  > = {
     draft: 'secondary',
     voting: 'default',
     approved: 'outline',
@@ -71,34 +96,37 @@ function ResolutionStatusBadge({ status }: { status: Resolution['status'] }) {
   return <Badge variant={variantMap[status]}>{labelMap[status]}</Badge>;
 }
 
-const MOCK_MEETINGS: BoardMeeting[] = [
-  { id: 1, title: 'Annual General Meeting', date: '2026-08-05T18:30:00Z', status: 'scheduled', meeting_type: 'agm', location: 'Clubhouse', agenda: ['Financial review', 'Board elections'] },
-  { id: 2, title: 'Board Meeting — July', date: '2026-07-10T17:00:00Z', status: 'completed', meeting_type: 'board', location: 'Admin Block', agenda: ['Arrears review', 'Security update'] },
-];
-
-const MOCK_RESOLUTIONS: Resolution[] = [
-  { id: 1, title: 'Approve 2026 maintenance budget', description: 'Ratify the proposed KES 2.4M maintenance budget for FY2026.', status: 'voting', votesFor: 6, votesAgainst: 2, votesAbstain: 1 },
-  { id: 2, title: 'Gate access policy update', description: 'Mandate visitor pre-registration for all weekend entries.', status: 'approved', votesFor: 8, votesAgainst: 1, votesAbstain: 0 },
-];
-
 export default function BoardPortalPage() {
   const [meetings, setMeetings] = useState<BoardMeeting[]>([]);
   const [resolutions, setResolutions] = useState<Resolution[]>([]);
+  const [financeCharts, setFinanceCharts] = useState<{
+    monthly: { month: string; revenue: number; expenses: number }[];
+    levy: { week: string; billed: number; collected: number; rate: number }[];
+  }>({ monthly: [], levy: [] });
   const [loading, setLoading] = useState(true);
-  const [usingMock, setUsingMock] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([governanceApi.listMeetings(), governanceApi.listResolutions()])
-      .then(([m, r]) => {
-        setMeetings(m.length ? m : MOCK_MEETINGS);
-        setResolutions(r.length ? r : MOCK_RESOLUTIONS);
-        setUsingMock(!m.length && !r.length);
+    Promise.all([
+      governanceApi.listMeetings(),
+      governanceApi.listResolutions(),
+      financeApi.getLevyMetrics(),
+    ])
+      .then(([m, r, metrics]) => {
+        setMeetings(m);
+        setResolutions(r);
+        setFinanceCharts({
+          monthly: metrics.monthlyRevenueExpenses,
+          levy: metrics.levyTrend,
+        });
+        setLoadError(null);
         setLoading(false);
       })
       .catch(() => {
-        setMeetings(MOCK_MEETINGS);
-        setResolutions(MOCK_RESOLUTIONS);
-        setUsingMock(true);
+        setMeetings([]);
+        setResolutions([]);
+        setFinanceCharts({ monthly: [], levy: [] });
+        setLoadError('Unable to load board portal data from the backend.');
         setLoading(false);
       });
   }, []);
@@ -111,10 +139,12 @@ export default function BoardPortalPage() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold text-foreground">Board Portal</h1>
-              <p className="text-sm text-muted-foreground mt-0.5">Governance, meetings, resolutions &amp; collection performance</p>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                Governance, meetings, resolutions &amp; collection performance
+              </p>
             </div>
-            <Badge variant={usingMock ? 'secondary' : 'outline'} className="text-xs">
-              {usingMock ? 'Demo data — backend empty or unavailable' : 'Live governance data'}
+            <Badge variant={loadError ? 'destructive' : 'outline'} className="text-xs">
+              {loadError ? 'Backend unavailable' : 'Live governance data'}
             </Badge>
           </div>
 
@@ -125,18 +155,22 @@ export default function BoardPortalPage() {
             initial="hidden"
             animate="visible"
           >
-            {KPI_CARDS.map((card) => {
+            {KPI_CARDS.map(card => {
               const Icon = card.icon;
               return (
                 <motion.div key={card.label} variants={cardVariants} whileHover={{ y: -2 }}>
                   <Card>
                     <CardContent className="p-5">
-                      <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-3"
-                        style={{ backgroundColor: `${card.color}20` }}>
+                      <div
+                        className="w-9 h-9 rounded-lg flex items-center justify-center mb-3"
+                        style={{ backgroundColor: `${card.color}20` }}
+                      >
                         <Icon size={18} style={{ color: card.color }} />
                       </div>
                       <p className="metric-label mb-1">{card.label}</p>
-                      <p className="text-2xl font-bold font-tabular text-foreground">{card.value}</p>
+                      <p className="text-2xl font-bold font-tabular text-foreground">
+                        {card.value}
+                      </p>
                       <p className="text-xs text-muted-foreground mt-1">{card.sub}</p>
                     </CardContent>
                   </Card>
@@ -148,29 +182,51 @@ export default function BoardPortalPage() {
           {/* Charts */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
-              <CardHeader><CardTitle className="text-base">Collection Performance</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle className="text-base">Collection Performance</CardTitle>
+              </CardHeader>
               <CardContent className="pt-0">
                 <ResponsiveContainer width="100%" height={220}>
-                  <AreaChart data={LEVY_COLLECTION_TREND.slice(-6)}>
+                  <AreaChart data={financeCharts.levy.slice(-6)}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="week" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}K`} />
+                    <YAxis
+                      tick={{ fontSize: 11 }}
+                      tickFormatter={v => `${(v / 1000).toFixed(0)}K`}
+                    />
                     <Tooltip formatter={(v: number) => `KES ${v.toLocaleString()}`} />
-                    <Area type="monotone" dataKey="collected" stroke="#35A839" fill="#35A83920" name="Collected" />
-                    <Area type="monotone" dataKey="billed" stroke="#013220" fill="#01322010" name="Billed" />
+                    <Area
+                      type="monotone"
+                      dataKey="collected"
+                      stroke="#35A839"
+                      fill="#35A83920"
+                      name="Collected"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="billed"
+                      stroke="#013220"
+                      fill="#01322010"
+                      name="Billed"
+                    />
                   </AreaChart>
                 </ResponsiveContainer>
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader><CardTitle className="text-base">Revenue vs Expenses</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle className="text-base">Revenue vs Expenses</CardTitle>
+              </CardHeader>
               <CardContent className="pt-0">
                 <ResponsiveContainer width="100%" height={220}>
-                  <BarChart data={MONTHLY_REVENUE_EXPENSES}>
+                  <BarChart data={financeCharts.monthly}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}K`} />
+                    <YAxis
+                      tick={{ fontSize: 11 }}
+                      tickFormatter={v => `${(v / 1000).toFixed(0)}K`}
+                    />
                     <Tooltip formatter={(v: number) => `KES ${v.toLocaleString()}`} />
                     <Legend />
                     <Bar dataKey="revenue" fill="#35A839" name="Revenue" radius={[3, 3, 0, 0]} />
@@ -193,11 +249,13 @@ export default function BoardPortalPage() {
               <CardContent className="pt-0">
                 {loading ? (
                   <div className="space-y-3">
-                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+                    {[1, 2, 3].map(i => (
+                      <Skeleton key={i} className="h-16 w-full" />
+                    ))}
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {meetings.map((m) => (
+                    {meetings.map(m => (
                       <motion.div
                         key={m.id}
                         initial={{ opacity: 0, x: -10 }}
@@ -206,20 +264,33 @@ export default function BoardPortalPage() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-foreground truncate">{m.title}</p>
+                            <p className="text-sm font-semibold text-foreground truncate">
+                              {m.title}
+                            </p>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                              {new Date(m.date).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}
+                              {new Date(m.date).toLocaleDateString('en-KE', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
                             </p>
                           </div>
                           <MeetingStatusBadge status={m.status} />
                         </div>
                         {m.agenda.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1">
-                            {m.agenda.slice(0, 2).map((a) => (
-                              <span key={a} className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{a}</span>
+                            {m.agenda.slice(0, 2).map(a => (
+                              <span
+                                key={a}
+                                className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground"
+                              >
+                                {a}
+                              </span>
                             ))}
                             {m.agenda.length > 2 && (
-                              <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">+{m.agenda.length - 2} more</span>
+                              <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                                +{m.agenda.length - 2} more
+                              </span>
                             )}
                           </div>
                         )}
@@ -240,11 +311,13 @@ export default function BoardPortalPage() {
               <CardContent className="pt-0">
                 {loading ? (
                   <div className="space-y-3">
-                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
+                    {[1, 2, 3].map(i => (
+                      <Skeleton key={i} className="h-20 w-full" />
+                    ))}
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {resolutions.map((r) => (
+                    {resolutions.map(r => (
                       <motion.div
                         key={r.id}
                         initial={{ opacity: 0, x: -10 }}
@@ -252,24 +325,36 @@ export default function BoardPortalPage() {
                         className="p-3 rounded-lg border border-border hover:bg-muted/30 transition-colors"
                       >
                         <div className="flex items-start justify-between gap-2 mb-2">
-                          <p className="text-sm font-semibold text-foreground leading-snug">{r.title}</p>
+                          <p className="text-sm font-semibold text-foreground leading-snug">
+                            {r.title}
+                          </p>
                           <ResolutionStatusBadge status={r.status} />
                         </div>
-                        <p className="text-xs text-muted-foreground line-clamp-2">{r.description}</p>
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          {r.description}
+                        </p>
                         {r.status === 'voting' && (
                           <div className="flex gap-2 mt-2">
                             <Button variant="accent" size="sm" className="text-xs py-1 px-3 h-7">
                               <CheckCircle size={11} /> Vote For
                             </Button>
-                            <Button variant="destructive" size="sm" className="text-xs py-1 px-3 h-7">
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              className="text-xs py-1 px-3 h-7"
+                            >
                               <XCircle size={11} /> Vote Against
                             </Button>
                           </div>
                         )}
                         {(r.status === 'approved' || r.status === 'rejected') && (
                           <div className="flex items-center gap-3 mt-2">
-                            <span className="text-xs text-success flex items-center gap-1"><CheckCircle size={11} /> {r.votesFor} For</span>
-                            <span className="text-xs text-danger flex items-center gap-1"><XCircle size={11} /> {r.votesAgainst} Against</span>
+                            <span className="text-xs text-success flex items-center gap-1">
+                              <CheckCircle size={11} /> {r.votesFor} For
+                            </span>
+                            <span className="text-xs text-danger flex items-center gap-1">
+                              <XCircle size={11} /> {r.votesAgainst} Against
+                            </span>
                           </div>
                         )}
                       </motion.div>
@@ -291,8 +376,12 @@ export default function BoardPortalPage() {
               <div className="flex items-center gap-3 p-4 rounded-lg bg-warning/10 border border-warning/20">
                 <span className="text-2xl">⚠️</span>
                 <div>
-                  <p className="text-sm font-semibold text-foreground">3 overdue contributions flagged for review</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Units A102, B204, C301 — pending board approval for penalty waiver</p>
+                  <p className="text-sm font-semibold text-foreground">
+                    3 overdue contributions flagged for review
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Units A102, B204, C301 — pending board approval for penalty waiver
+                  </p>
                 </div>
               </div>
             </CardContent>

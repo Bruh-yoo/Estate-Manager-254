@@ -4,12 +4,7 @@
  */
 
 import { apiClient } from './client';
-import {
-  LoginRequest,
-  RegisterRequest,
-  AuthTokens,
-  RegisterResponse,
-} from '@/types';
+import { LoginRequest, RegisterRequest, AuthTokens, RegisterResponse } from '@/types';
 
 export const authApi = {
   /**

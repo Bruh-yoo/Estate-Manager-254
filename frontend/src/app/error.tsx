@@ -33,13 +33,12 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
         </p>
 
         {/* Heading */}
-        <h1 className="text-2xl font-bold text-foreground mb-3">
-          Something went wrong
-        </h1>
+        <h1 className="text-2xl font-bold text-foreground mb-3">Something went wrong</h1>
 
         {/* Description */}
         <p className="text-muted-foreground mb-2 leading-relaxed">
-          An unexpected error occurred on our end. Our team has been notified and is working to fix it.
+          An unexpected error occurred on our end. Our team has been notified and is working to fix
+          it.
         </p>
 
         {/* Error digest for support reference */}
@@ -53,10 +52,7 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
 
         {/* Actions */}
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <button
-            onClick={reset}
-            className="btn-primary"
-          >
+          <button onClick={reset} className="btn-primary">
             <Icon name="ArrowPathIcon" size={16} />
             Try Again
           </button>

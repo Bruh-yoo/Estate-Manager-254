@@ -18,7 +18,18 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, User, Phone, Upload, FileText, AlertCircle, ChevronRight, ChevronLeft, CheckCircle2, Loader2,  } from 'lucide-react';
+import {
+  X,
+  User,
+  Phone,
+  Upload,
+  FileText,
+  AlertCircle,
+  ChevronRight,
+  ChevronLeft,
+  CheckCircle2,
+  Loader2,
+} from 'lucide-react';
 import { membersApi } from '@/lib/api/members';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -165,16 +176,13 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
 
   const goNext = async () => {
     const valid = await trigger(STEP_FIELDS[step]);
-    if (valid) setStep((s) => Math.min(s + 1, 3));
+    if (valid) setStep(s => Math.min(s + 1, 3));
   };
 
-  const goBack = () => setStep((s) => Math.max(s - 1, 1));
+  const goBack = () => setStep(s => Math.max(s - 1, 1));
 
   // ── File upload handler ────────────────────────────────────────────────────
-  const handleFileChange = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    type: 'id' | 'kra'
-  ) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, type: 'id' | 'kra') => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
@@ -192,7 +200,12 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
 
   const getErrorMessage = (error: unknown) => {
     if (typeof error === 'string') return error;
-    if (error && typeof error === 'object' && 'message' in error && typeof (error as { message?: unknown }).message === 'string') {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'message' in error &&
+      typeof (error as { message?: unknown }).message === 'string'
+    ) {
       return (error as { message: string }).message;
     }
     return 'Invalid value';
@@ -215,7 +228,12 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) handleClose(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={o => {
+        if (!o) handleClose();
+      }}
+    >
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -236,18 +254,30 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                   <div
                     className={[
                       'w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-200',
-                      isDone ? 'text-white' : isActive ? 'text-white' : 'bg-muted text-muted-foreground',
+                      isDone
+                        ? 'text-white'
+                        : isActive
+                          ? 'text-white'
+                          : 'bg-muted text-muted-foreground',
                     ].join(' ')}
-                    style={isDone || isActive ? { backgroundColor: isDone ? 'var(--success)' : 'var(--primary)' } : undefined}
+                    style={
+                      isDone || isActive
+                        ? { backgroundColor: isDone ? 'var(--success)' : 'var(--primary)' }
+                        : undefined
+                    }
                   >
                     {isDone ? <CheckCircle2 size={14} /> : <StepIcon size={14} />}
                   </div>
-                  <span className={`text-xs font-medium ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
+                  <span
+                    className={`text-xs font-medium ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}
+                  >
                     {s.label}
                   </span>
                 </div>
                 {idx < STEPS.length - 1 && (
-                  <div className={`flex-1 h-0.5 mx-2 mb-4 transition-colors ${step > s.id ? 'bg-success' : 'bg-border'}`} />
+                  <div
+                    className={`flex-1 h-0.5 mx-2 mb-4 transition-colors ${step > s.id ? 'bg-success' : 'bg-border'}`}
+                  />
                 )}
               </React.Fragment>
             );
@@ -270,29 +300,50 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                   <div className="space-y-1.5">
                     <Label htmlFor="cm-fname">First Name *</Label>
                     <Input id="cm-fname" placeholder="John" {...register('first_name')} />
-                    {errors.first_name && <p className="text-xs text-danger">{getErrorMessage(errors.first_name.message)}</p>}
+                    {errors.first_name && (
+                      <p className="text-xs text-danger">
+                        {getErrorMessage(errors.first_name.message)}
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="cm-lname">Last Name *</Label>
                     <Input id="cm-lname" placeholder="Kamau" {...register('last_name')} />
-                    {errors.last_name && <p className="text-xs text-danger">{getErrorMessage(errors.last_name.message)}</p>}
+                    {errors.last_name && (
+                      <p className="text-xs text-danger">
+                        {getErrorMessage(errors.last_name.message)}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="cm-email">Email Address *</Label>
-                  <Input id="cm-email" type="email" placeholder="john.kamau@gmail.com" {...register('email')} />
-                  {errors.email && <p className="text-xs text-danger">{getErrorMessage(errors.email.message)}</p>}
+                  <Input
+                    id="cm-email"
+                    type="email"
+                    placeholder="john.kamau@gmail.com"
+                    {...register('email')}
+                  />
+                  {errors.email && (
+                    <p className="text-xs text-danger">{getErrorMessage(errors.email.message)}</p>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="cm-phone">Phone *</Label>
                     <Input id="cm-phone" placeholder="+254 712 345 678" {...register('phone')} />
-                    {errors.phone && <p className="text-xs text-danger">{getErrorMessage(errors.phone.message)}</p>}
+                    {errors.phone && (
+                      <p className="text-xs text-danger">{getErrorMessage(errors.phone.message)}</p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="cm-memno">Member Number *</Label>
                     <Input id="cm-memno" placeholder="SB-011" {...register('member_number')} />
-                    {errors.member_number && <p className="text-xs text-danger">{getErrorMessage(errors.member_number.message)}</p>}
+                    {errors.member_number && (
+                      <p className="text-xs text-danger">
+                        {getErrorMessage(errors.member_number.message)}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
@@ -307,7 +358,11 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="cm-addr">Address</Label>
-                  <Input id="cm-addr" placeholder="Block A, Unit 101, SilverBirch Estate" {...register('address')} />
+                  <Input
+                    id="cm-addr"
+                    placeholder="Block A, Unit 101, SilverBirch Estate"
+                    {...register('address')}
+                  />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
@@ -342,7 +397,8 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                 className="space-y-5"
               >
                 <p className="text-sm text-muted-foreground">
-                  Upload ID documents for verification. Accepted formats: PDF, JPG, PNG (max 5 MB each).
+                  Upload ID documents for verification. Accepted formats: PDF, JPG, PNG (max 5 MB
+                  each).
                 </p>
                 {/* National ID document */}
                 <div className="space-y-2">
@@ -351,7 +407,9 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                     onClick={() => idInputRef.current?.click()}
                     className={[
                       'border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors',
-                      idDocFile ? 'border-success bg-success/5' : 'border-border hover:border-primary/50 hover:bg-muted/30',
+                      idDocFile
+                        ? 'border-success bg-success/5'
+                        : 'border-border hover:border-primary/50 hover:bg-muted/30',
                     ].join(' ')}
                   >
                     <input
@@ -359,7 +417,7 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                       type="file"
                       accept=".pdf,.jpg,.jpeg,.png"
                       className="hidden"
-                      onChange={(e) => handleFileChange(e, 'id')}
+                      onChange={e => handleFileChange(e, 'id')}
                     />
                     {idDocFile ? (
                       <div className="flex items-center justify-center gap-2 text-success">
@@ -367,7 +425,11 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                         <span className="text-sm font-medium">{idDocFile.name}</span>
                         <button
                           type="button"
-                          onClick={(e) => { e.stopPropagation(); setIdDocFile(null); setValue('id_document_name', ''); }}
+                          onClick={e => {
+                            e.stopPropagation();
+                            setIdDocFile(null);
+                            setValue('id_document_name', '');
+                          }}
                           className="ml-1 text-muted-foreground hover:text-danger"
                         >
                           <X size={14} />
@@ -377,7 +439,9 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                       <>
                         <Upload size={24} className="mx-auto mb-2 text-muted-foreground" />
                         <p className="text-sm text-muted-foreground">Click to upload National ID</p>
-                        <p className="text-xs text-muted-foreground mt-1">PDF, JPG, PNG — max 5 MB</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          PDF, JPG, PNG — max 5 MB
+                        </p>
                       </>
                     )}
                   </div>
@@ -389,7 +453,9 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                     onClick={() => kraInputRef.current?.click()}
                     className={[
                       'border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors',
-                      kraDocFile ? 'border-success bg-success/5' : 'border-border hover:border-primary/50 hover:bg-muted/30',
+                      kraDocFile
+                        ? 'border-success bg-success/5'
+                        : 'border-border hover:border-primary/50 hover:bg-muted/30',
                     ].join(' ')}
                   >
                     <input
@@ -397,7 +463,7 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                       type="file"
                       accept=".pdf,.jpg,.jpeg,.png"
                       className="hidden"
-                      onChange={(e) => handleFileChange(e, 'kra')}
+                      onChange={e => handleFileChange(e, 'kra')}
                     />
                     {kraDocFile ? (
                       <div className="flex items-center justify-center gap-2 text-success">
@@ -405,7 +471,11 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                         <span className="text-sm font-medium">{kraDocFile.name}</span>
                         <button
                           type="button"
-                          onClick={(e) => { e.stopPropagation(); setKraDocFile(null); setValue('kra_document_name', ''); }}
+                          onClick={e => {
+                            e.stopPropagation();
+                            setKraDocFile(null);
+                            setValue('kra_document_name', '');
+                          }}
                           className="ml-1 text-muted-foreground hover:text-danger"
                         >
                           <X size={14} />
@@ -414,8 +484,12 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                     ) : (
                       <>
                         <Upload size={24} className="mx-auto mb-2 text-muted-foreground" />
-                        <p className="text-sm text-muted-foreground">Click to upload KRA PIN Certificate</p>
-                        <p className="text-xs text-muted-foreground mt-1">PDF, JPG, PNG — max 5 MB</p>
+                        <p className="text-sm text-muted-foreground">
+                          Click to upload KRA PIN Certificate
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          PDF, JPG, PNG — max 5 MB
+                        </p>
                       </>
                     )}
                   </div>
@@ -423,7 +497,8 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/20">
                   <AlertCircle size={15} className="text-warning flex-shrink-0 mt-0.5" />
                   <p className="text-xs text-muted-foreground">
-                    Documents are stored securely. File upload is optional — you can add documents later from the member detail view.
+                    Documents are stored securely. File upload is optional — you can add documents
+                    later from the member detail view.
                   </p>
                 </div>
               </motion.div>
@@ -446,32 +521,57 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="ec-name">Full Name</Label>
-                      <Input id="ec-name" placeholder="Jane Kamau" {...register('emergency_contact.name')} />
+                      <Input
+                        id="ec-name"
+                        placeholder="Jane Kamau"
+                        {...register('emergency_contact.name')}
+                      />
                       {emergencyContactErrors?.name && (
-                        <p className="text-xs text-danger">{getErrorMessage(emergencyContactErrors.name.message)}</p>
+                        <p className="text-xs text-danger">
+                          {getErrorMessage(emergencyContactErrors.name.message)}
+                        </p>
                       )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="ec-rel">Relationship</Label>
-                      <Input id="ec-rel" placeholder="Spouse, Parent, Sibling…" {...register('emergency_contact.relationship')} />
+                      <Input
+                        id="ec-rel"
+                        placeholder="Spouse, Parent, Sibling…"
+                        {...register('emergency_contact.relationship')}
+                      />
                       {emergencyContactErrors?.relationship && (
-                        <p className="text-xs text-danger">{getErrorMessage(emergencyContactErrors.relationship.message)}</p>
+                        <p className="text-xs text-danger">
+                          {getErrorMessage(emergencyContactErrors.relationship.message)}
+                        </p>
                       )}
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="ec-phone">Phone Number</Label>
-                      <Input id="ec-phone" placeholder="+254 722 000 000" {...register('emergency_contact.phone')} />
+                      <Input
+                        id="ec-phone"
+                        placeholder="+254 722 000 000"
+                        {...register('emergency_contact.phone')}
+                      />
                       {emergencyContactErrors?.phone && (
-                        <p className="text-xs text-danger">{getErrorMessage(emergencyContactErrors.phone.message)}</p>
+                        <p className="text-xs text-danger">
+                          {getErrorMessage(emergencyContactErrors.phone.message)}
+                        </p>
                       )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="ec-email">Email (optional)</Label>
-                      <Input id="ec-email" type="email" placeholder="jane@gmail.com" {...register('emergency_contact.email')} />
+                      <Input
+                        id="ec-email"
+                        type="email"
+                        placeholder="jane@gmail.com"
+                        {...register('emergency_contact.email')}
+                      />
                       {emergencyContactErrors?.email && (
-                        <p className="text-xs text-danger">{getErrorMessage(emergencyContactErrors.email?.message)}</p>
+                        <p className="text-xs text-danger">
+                          {getErrorMessage(emergencyContactErrors.email?.message)}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -489,9 +589,13 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
               onClick={step === 1 ? handleClose : goBack}
             >
               {step === 1 ? (
-                <><X size={14} className="mr-1.5" /> Cancel</>
+                <>
+                  <X size={14} className="mr-1.5" /> Cancel
+                </>
               ) : (
-                <><ChevronLeft size={14} className="mr-1.5" /> Back</>
+                <>
+                  <ChevronLeft size={14} className="mr-1.5" /> Back
+                </>
               )}
             </Button>
             {step < 3 ? (
@@ -501,9 +605,13 @@ export default function CreateMemberModal({ open, onClose }: CreateMemberModalPr
             ) : (
               <Button type="submit" size="sm" disabled={createMutation.isPending}>
                 {createMutation.isPending ? (
-                  <><Loader2 size={14} className="mr-1.5 animate-spin" /> Creating…</>
+                  <>
+                    <Loader2 size={14} className="mr-1.5 animate-spin" /> Creating…
+                  </>
                 ) : (
-                  <><CheckCircle2 size={14} className="mr-1.5" /> Create Member</>
+                  <>
+                    <CheckCircle2 size={14} className="mr-1.5" /> Create Member
+                  </>
                 )}
               </Button>
             )}

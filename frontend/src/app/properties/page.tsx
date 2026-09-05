@@ -2,7 +2,6 @@
  * SilverBirch Estate Manager — Properties Screen
  *
  * Uses React Query to fetch plots from GET /api/v1/properties.
- * Falls back to mock data when the backend is unavailable.
  * Features: shadcn/ui DataTable, column sorting, date-range filter,
  * bulk selection, CSV export, and category/status filters.
  *
@@ -27,26 +26,6 @@ import Icon from '@/components/ui/AppIcon';
 import CreatePropertyModal from './components/CreatePropertyModal';
 import EditPropertyModal from './components/EditPropertyModal';
 
-
-// ─── Mock fallback data ───────────────────────────────────────────────────────
-// MOCK: swap for real endpoint when backend exists
-const MOCK_PROPERTIES: PlotResponse[] = [
-  { id: 1, plot_number: 'A101', block: 'Block A', size_sq_m: 72, size_sq_f: 775, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 2, plot_number: 'A102', block: 'Block A', size_sq_m: 68, size_sq_f: 732, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 3, plot_number: 'A201', block: 'Block A', size_sq_m: 85, size_sq_f: 915, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 4, plot_number: 'B101', block: 'Block B', size_sq_m: 120, size_sq_f: 1292, category: 'residential', type: 'detached', status: 'occupied' },
-  { id: 5, plot_number: 'B102', block: 'Block B', size_sq_m: 118, size_sq_f: 1270, category: 'residential', type: 'detached', status: 'available' },
-  { id: 6, plot_number: 'B201', block: 'Block B', size_sq_m: 78, size_sq_f: 840, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 7, plot_number: 'C101', block: 'Block C', size_sq_m: 210, size_sq_f: 2260, category: 'residential', type: 'detached', status: 'occupied' },
-  { id: 8, plot_number: 'C102', block: 'Block C', size_sq_m: 42, size_sq_f: 452, category: 'residential', type: 'apartment', status: 'reserved' },
-  { id: 9, plot_number: 'C201', block: 'Block C', size_sq_m: 76, size_sq_f: 818, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 10, plot_number: 'D101', block: 'Block D', size_sq_m: 135, size_sq_f: 1453, category: 'residential', type: 'semi-detached', status: 'occupied' },
-  { id: 11, plot_number: 'D102', block: 'Block D', size_sq_m: 65, size_sq_f: 700, category: 'residential', type: 'apartment', status: 'maintenance' },
-  { id: 12, plot_number: 'D201', block: 'Block D', size_sq_m: 80, size_sq_f: 861, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 13, plot_number: 'COM-01', block: 'Commercial', size_sq_m: 95, size_sq_f: 1023, category: 'commercial', type: undefined, status: 'occupied' },
-  { id: 14, plot_number: 'COM-02', block: 'Commercial', size_sq_m: 110, size_sq_f: 1184, category: 'commercial', type: undefined, status: 'available' },
-];
-
 // ─── Badge helpers ────────────────────────────────────────────────────────────
 
 const STATUS_VARIANT: Record<PlotStatus, 'success' | 'secondary' | 'warning' | 'destructive'> = {
@@ -68,7 +47,7 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
     key: 'plot_number',
     label: 'Plot #',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <span className="font-bold text-primary font-mono text-xs">{row.plot_number}</span>
     ),
   },
@@ -76,15 +55,13 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
     key: 'block',
     label: 'Block',
     sortable: true,
-    render: (row) => (
-      <span className="text-sm text-muted-foreground">{row.block ?? '—'}</span>
-    ),
+    render: row => <span className="text-sm text-muted-foreground">{row.block ?? '—'}</span>,
   },
   {
     key: 'category',
     label: 'Category',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <Badge variant={CATEGORY_VARIANT[row.category]} className="capitalize">
         {row.category}
       </Badge>
@@ -94,15 +71,13 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
     key: 'type',
     label: 'Type',
     sortable: true,
-    render: (row) => (
-      <span className="text-sm text-foreground capitalize">{row.type ?? '—'}</span>
-    ),
+    render: row => <span className="text-sm text-foreground capitalize">{row.type ?? '—'}</span>,
   },
   {
     key: 'size_sq_m',
     label: 'Size (m²)',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <span className="font-tabular text-sm text-foreground">
         {row.size_sq_m != null ? `${row.size_sq_m} m²` : '—'}
       </span>
@@ -112,7 +87,7 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
     key: 'size_sq_f',
     label: 'Size (ft²)',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <span className="font-tabular text-sm text-muted-foreground">
         {row.size_sq_f != null ? `${row.size_sq_f} ft²` : '—'}
       </span>
@@ -122,7 +97,7 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
     key: 'status',
     label: 'Status',
     sortable: true,
-    render: (row) => (
+    render: row => (
       <Badge variant={STATUS_VARIANT[row.status]} className="capitalize">
         {row.status}
       </Badge>
@@ -131,7 +106,9 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
 ];
 
 // ─── Typed DataTable wrapper to avoid generic JSX parsing issues ──────────────
-const PropertiesDataTable = DataTable as React.ComponentType<Parameters<typeof DataTable<PlotResponse>>[0]>;
+const PropertiesDataTable = DataTable as React.ComponentType<
+  Parameters<typeof DataTable<PlotResponse>>[0]
+>;
 
 // ─── KPI card animation ───────────────────────────────────────────────────────
 
@@ -152,22 +129,18 @@ export default function PropertiesPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editProperty, setEditProperty] = useState<PlotResponse | null>(null);
 
-  // React Query: fetch properties from real API, fallback to mock on error
-  const { data: rawProperties = [], isLoading, error } = useQuery<PlotResponse[]>({
+  const {
+    data: rawProperties = [],
+    isLoading,
+    error,
+  } = useQuery<PlotResponse[]>({
     queryKey: ['properties'],
-    queryFn: async () => {
-      try {
-        return await propertiesApi.list({ skip: 0, limit: 200 });
-      } catch {
-        // MOCK: backend unavailable — using seed data
-        return MOCK_PROPERTIES;
-      }
-    },
+    queryFn: () => propertiesApi.list({ skip: 0, limit: 200 }),
     staleTime: 30_000,
   });
 
   // Apply category + status filters
-  const properties = rawProperties.filter((p) => {
+  const properties = rawProperties.filter(p => {
     const matchCat = categoryFilter === 'all' || p.category === categoryFilter;
     const matchStatus = statusFilter === 'all' || p.status === statusFilter;
     return matchCat && matchStatus;
@@ -175,16 +148,40 @@ export default function PropertiesPage() {
 
   // KPI counts
   const total = rawProperties.length;
-  const available = rawProperties.filter((p) => p.status === 'available').length;
-  const occupied = rawProperties.filter((p) => p.status === 'occupied').length;
-  const commercial = rawProperties.filter((p) => p.category === 'commercial').length;
-  const residential = rawProperties.filter((p) => p.category === 'residential').length;
+  const available = rawProperties.filter(p => p.status === 'available').length;
+  const occupied = rawProperties.filter(p => p.status === 'occupied').length;
+  const commercial = rawProperties.filter(p => p.category === 'commercial').length;
+  const residential = rawProperties.filter(p => p.category === 'residential').length;
 
   const kpiCards = [
-    { id: 'kpi-total', label: 'Total Plots', value: total, icon: Building2, color: 'var(--primary)' },
-    { id: 'kpi-available', label: 'Available', value: available, icon: Home, color: 'var(--success)' },
-    { id: 'kpi-occupied', label: 'Occupied', value: occupied, icon: Building2, color: 'var(--accent)' },
-    { id: 'kpi-commercial', label: 'Commercial', value: commercial, icon: Briefcase, color: 'var(--warning)' },
+    {
+      id: 'kpi-total',
+      label: 'Total Plots',
+      value: total,
+      icon: Building2,
+      color: 'var(--primary)',
+    },
+    {
+      id: 'kpi-available',
+      label: 'Available',
+      value: available,
+      icon: Home,
+      color: 'var(--success)',
+    },
+    {
+      id: 'kpi-occupied',
+      label: 'Occupied',
+      value: occupied,
+      icon: Building2,
+      color: 'var(--accent)',
+    },
+    {
+      id: 'kpi-commercial',
+      label: 'Commercial',
+      value: commercial,
+      icon: Briefcase,
+      color: 'var(--warning)',
+    },
   ];
 
   const categoryFilters: { key: 'all' | PlotCategory; label: string }[] = [
@@ -208,7 +205,7 @@ export default function PropertiesPage() {
       key: 'id',
       label: 'Actions',
       sortable: false,
-      render: (row) => (
+      render: row => (
         <Button
           variant="ghost"
           size="sm"
@@ -244,7 +241,14 @@ export default function PropertiesPage() {
           {kpiCards.map((card, i) => {
             const Icon = card.icon;
             return (
-              <motion.div key={card.id} custom={i} variants={cardVariants} initial="hidden" animate="visible" whileHover={{ y: -2 }}>
+              <motion.div
+                key={card.id}
+                custom={i}
+                variants={cardVariants}
+                initial="hidden"
+                animate="visible"
+                whileHover={{ y: -2 }}
+              >
                 <Card style={{ borderLeft: `4px solid ${card.color}` }}>
                   <CardContent className="p-4 flex items-center gap-3">
                     <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
@@ -277,28 +281,30 @@ export default function PropertiesPage() {
               emptyDescription="No plots match your current filters."
               toolbar={
                 <div className="flex items-center gap-2 flex-wrap">
-                  {categoryFilters.map((f) => (
+                  {categoryFilters.map(f => (
                     <button
                       key={f.key}
                       onClick={() => setCategoryFilter(f.key)}
                       className={[
                         'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150',
                         categoryFilter === f.key
-                          ? 'bg-primary text-white' :'bg-muted text-muted-foreground hover:bg-border',
+                          ? 'bg-primary text-white'
+                          : 'bg-muted text-muted-foreground hover:bg-border',
                       ].join(' ')}
                     >
                       {f.label}
                     </button>
                   ))}
                   <span className="text-muted-foreground text-xs mx-1">|</span>
-                  {statusFilters.map((f) => (
+                  {statusFilters.map(f => (
                     <button
                       key={f.key}
                       onClick={() => setStatusFilter(f.key)}
                       className={[
                         'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150',
                         statusFilter === f.key
-                          ? 'bg-primary text-white' :'bg-muted text-muted-foreground hover:bg-border',
+                          ? 'bg-primary text-white'
+                          : 'bg-muted text-muted-foreground hover:bg-border',
                       ].join(' ')}
                     >
                       {f.label}
@@ -306,7 +312,7 @@ export default function PropertiesPage() {
                   ))}
                 </div>
               }
-              bulkActions={(ids) => (
+              bulkActions={ids => (
                 <Button
                   variant="outline"
                   size="sm"
@@ -320,10 +326,7 @@ export default function PropertiesPage() {
         </Card>
 
         {/* ── Modals ── */}
-        <CreatePropertyModal
-          open={createOpen}
-          onClose={() => setCreateOpen(false)}
-        />
+        <CreatePropertyModal open={createOpen} onClose={() => setCreateOpen(false)} />
         <EditPropertyModal
           open={!!editProperty}
           property={editProperty}

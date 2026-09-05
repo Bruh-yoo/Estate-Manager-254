@@ -169,7 +169,7 @@ export const aiApi = {
   searchKnowledge(query: string, categories?: string[]) {
     const params = new URLSearchParams({ query });
     if (categories?.length) {
-      categories.forEach((category) => params.append('categories', category));
+      categories.forEach(category => params.append('categories', category));
     }
     return aiRequest<{
       status: string;

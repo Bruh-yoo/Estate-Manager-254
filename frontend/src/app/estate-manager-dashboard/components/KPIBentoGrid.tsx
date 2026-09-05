@@ -6,7 +6,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, TrendingUp, AlertCircle, Wrench, FileText, Users, ShieldCheck } from 'lucide-react';
+import {
+  Building2,
+  TrendingUp,
+  AlertCircle,
+  Wrench,
+  FileText,
+  Users,
+  ShieldCheck,
+} from 'lucide-react';
 import { motion, useInView, useMotionValue, useSpring } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -19,7 +27,7 @@ function useAnimatedCounter(target: number, duration = 1.5) {
   const [display, setDisplay] = useState(0);
 
   useEffect(() => {
-    spring.on('change', (v) => setDisplay(Math.round(v)));
+    spring.on('change', v => setDisplay(Math.round(v)));
     motionValue.set(target);
     return () => spring.destroy();
   }, [target, motionValue, spring]);
@@ -34,14 +42,22 @@ function AnimatedStatValue({ value, isHero }: { value: string; isHero: boolean }
   const numMatch = value.match(/[\d.]+/);
   const numericPart = numMatch ? parseFloat(numMatch[0]) : null;
   const prefix = numericPart !== null ? value.slice(0, value.indexOf(numMatch![0])) : '';
-  const suffix = numericPart !== null ? value.slice(value.indexOf(numMatch![0]) + numMatch![0].length) : '';
+  const suffix =
+    numericPart !== null ? value.slice(value.indexOf(numMatch![0]) + numMatch![0].length) : '';
 
   const animated = useAnimatedCounter(inView && numericPart !== null ? numericPart : 0);
 
   return (
-    <div ref={ref} className={`font-bold font-tabular text-foreground ${isHero ? 'text-4xl' : 'text-2xl'}`}>
+    <div
+      ref={ref}
+      className={`font-bold font-tabular text-foreground ${isHero ? 'text-4xl' : 'text-2xl'}`}
+    >
       {numericPart !== null ? (
-        <>{prefix}{animated}{suffix}</>
+        <>
+          {prefix}
+          {animated}
+          {suffix}
+        </>
       ) : (
         value
       )}
@@ -186,7 +202,7 @@ export default function KPIBentoGrid() {
       initial="hidden"
       animate="visible"
     >
-      {KPI_CARDS.map((card) => {
+      {KPI_CARDS.map(card => {
         const Icon = card.icon;
         const colors = COLOR_CLASSES[card.color] ?? COLOR_CLASSES.primary;
         const isHero = card.variant === 'hero';
@@ -202,7 +218,13 @@ export default function KPIBentoGrid() {
             <Link href={card.href} className="block h-full">
               <Card
                 className="p-5 h-full cursor-pointer transition-colors hover:border-accent/30"
-                style={isHero ? { borderLeft: '4px solid var(--primary)' } : card.color === 'danger' ? { borderLeft: '4px solid var(--danger)' } : {}}
+                style={
+                  isHero
+                    ? { borderLeft: '4px solid var(--primary)' }
+                    : card.color === 'danger'
+                      ? { borderLeft: '4px solid var(--danger)' }
+                      : {}
+                }
               >
                 <div className="flex items-start justify-between mb-3">
                   <div

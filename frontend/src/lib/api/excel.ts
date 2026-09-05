@@ -39,7 +39,8 @@ export interface ExcelPreviewResult {
 export interface ExcelImportResult {
   status: string;
   imported_rows: number;
-  errors: string[];
+  skipped_rows?: number;
+  errors?: Array<{ sheet?: string; row?: number; message: string }>;
   message: string;
 }
 
@@ -119,7 +120,7 @@ export const excelApi = {
       method: 'POST',
       headers,
       body: formData,
-    }).then(async (response) => {
+    }).then(async response => {
       const payload = await response.json();
       if (!response.ok) {
         throw new Error(

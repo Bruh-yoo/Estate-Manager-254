@@ -24,7 +24,14 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>;
 
-const CATEGORIES = ['Plumbing', 'Electrical', 'HVAC', 'Landscaping', 'Security', 'General Maintenance'];
+const CATEGORIES = [
+  'Plumbing',
+  'Electrical',
+  'HVAC',
+  'Landscaping',
+  'Security',
+  'General Maintenance',
+];
 
 interface Props {
   onClose: () => void;
@@ -36,13 +43,18 @@ export default function LogMaintenanceModal({ onClose }: Props) {
   const [loadingPlots, setLoadingPlots] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { priority: 'medium', category: 'General Maintenance' },
   });
 
   useEffect(() => {
-    propertiesApi.list({ limit: 200 })
+    propertiesApi
+      .list({ limit: 200 })
       .then(setPlots)
       .catch(() => toast.error('Could not load plots'))
       .finally(() => setLoadingPlots(false));
@@ -82,11 +94,17 @@ export default function LogMaintenanceModal({ onClose }: Props) {
         <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="maint-plot">Plot</Label>
-            <select id="maint-plot" className="input-field" disabled={loadingPlots} {...register('plot_id')}>
+            <select
+              id="maint-plot"
+              className="input-field"
+              disabled={loadingPlots}
+              {...register('plot_id')}
+            >
               <option value="">Select plot…</option>
-              {plots.map((p) => (
+              {plots.map(p => (
                 <option key={p.id} value={p.id}>
-                  {p.plot_number}{p.block ? ` — ${p.block}` : ''}
+                  {p.plot_number}
+                  {p.block ? ` — ${p.block}` : ''}
                 </option>
               ))}
             </select>
@@ -97,7 +115,11 @@ export default function LogMaintenanceModal({ onClose }: Props) {
             <div className="space-y-1.5">
               <Label htmlFor="maint-cat">Category</Label>
               <select id="maint-cat" className="input-field" {...register('category')}>
-                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                {CATEGORIES.map(c => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="space-y-1.5">
@@ -119,14 +141,29 @@ export default function LogMaintenanceModal({ onClose }: Props) {
 
           <div className="space-y-1.5">
             <Label htmlFor="maint-desc">Description</Label>
-            <textarea id="maint-desc" rows={4} className="input-field resize-none" {...register('description')} />
-            {errors.description && <p className="text-xs text-danger">{errors.description.message}</p>}
+            <textarea
+              id="maint-desc"
+              rows={4}
+              className="input-field resize-none"
+              {...register('description')}
+            />
+            {errors.description && (
+              <p className="text-xs text-danger">{errors.description.message}</p>
+            )}
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
             <Button type="submit" disabled={isSubmitting || loadingPlots}>
-              {isSubmitting ? <><Loader2 size={16} className="animate-spin mr-2" /> Submitting…</> : 'Submit Request'}
+              {isSubmitting ? (
+                <>
+                  <Loader2 size={16} className="animate-spin mr-2" /> Submitting…
+                </>
+              ) : (
+                'Submit Request'
+              )}
             </Button>
           </div>
         </form>

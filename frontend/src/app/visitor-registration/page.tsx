@@ -16,8 +16,17 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Users, Car, Calendar, FileText, Phone, CheckCircle2,
-  Copy, Check, ArrowLeft, Loader2, ClipboardList,
+  Users,
+  Car,
+  Calendar,
+  FileText,
+  Phone,
+  CheckCircle2,
+  Copy,
+  Check,
+  ArrowLeft,
+  Loader2,
+  ClipboardList,
 } from 'lucide-react';
 import AppLayout from '@/components/AppLayout';
 import PageTransition from '@/components/ui/PageTransition';
@@ -35,7 +44,10 @@ const visitorSchema = z.object({
   visitor_name: z.string().min(2, 'Visitor name is required (min 2 characters)'),
   id_number: z.string().min(5, 'ID/Passport number is required'),
   vehicle_registration: z.string().optional(),
-  purpose: z.enum(['visit', 'delivery', 'contractor', 'maintenance', 'other'], 'Please select a purpose'),
+  purpose: z.enum(
+    ['visit', 'delivery', 'contractor', 'maintenance', 'other'],
+    'Please select a purpose'
+  ),
   expected_date: z.string().min(1, 'Expected date is required'),
   expected_time: z.string().min(1, 'Expected time is required'),
   contact_resident: z.string().min(2, 'Resident name or unit number is required'),
@@ -64,7 +76,13 @@ interface ConfirmationCardProps {
   onRegisterAnother: () => void;
 }
 
-function ConfirmationCard({ referenceCode, visitorName, expectedDate, expectedTime, onRegisterAnother }: ConfirmationCardProps) {
+function ConfirmationCard({
+  referenceCode,
+  visitorName,
+  expectedDate,
+  expectedTime,
+  onRegisterAnother,
+}: ConfirmationCardProps) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -94,9 +112,9 @@ function ConfirmationCard({ referenceCode, visitorName, expectedDate, expectedTi
 
           <h2 className="text-2xl font-bold text-foreground mb-2">Visitor Registered!</h2>
           <p className="text-muted-foreground text-sm mb-6">
-            <strong>{visitorName}</strong> has been registered for{' '}
-            <strong>{expectedDate}</strong> at <strong>{expectedTime}</strong>.
-            Share the reference code with your visitor for gate access.
+            <strong>{visitorName}</strong> has been registered for <strong>{expectedDate}</strong>{' '}
+            at <strong>{expectedTime}</strong>. Share the reference code with your visitor for gate
+            access.
           </p>
 
           {/* Reference code display */}
@@ -270,7 +288,10 @@ export default function VisitorRegistrationPage() {
                           Visitor Name <span className="text-danger">*</span>
                         </Label>
                         <div className="relative">
-                          <Users size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                          <Users
+                            size={15}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                          />
                           <Input
                             id="visitor_name"
                             placeholder="Full name of visitor"
@@ -280,7 +301,9 @@ export default function VisitorRegistrationPage() {
                           />
                         </div>
                         {errors.visitor_name && (
-                          <p className="text-xs text-danger" role="alert">{errors.visitor_name.message}</p>
+                          <p className="text-xs text-danger" role="alert">
+                            {errors.visitor_name.message}
+                          </p>
                         )}
                       </div>
 
@@ -290,7 +313,10 @@ export default function VisitorRegistrationPage() {
                           ID / Passport Number <span className="text-danger">*</span>
                         </Label>
                         <div className="relative">
-                          <FileText size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                          <FileText
+                            size={15}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                          />
                           <Input
                             id="id_number"
                             placeholder="National ID or Passport number"
@@ -300,17 +326,23 @@ export default function VisitorRegistrationPage() {
                           />
                         </div>
                         {errors.id_number && (
-                          <p className="text-xs text-danger" role="alert">{errors.id_number.message}</p>
+                          <p className="text-xs text-danger" role="alert">
+                            {errors.id_number.message}
+                          </p>
                         )}
                       </div>
 
                       {/* Vehicle Registration */}
                       <div className="space-y-1.5">
                         <Label htmlFor="vehicle_registration">
-                          Vehicle Registration <span className="text-muted-foreground text-xs">(optional)</span>
+                          Vehicle Registration{' '}
+                          <span className="text-muted-foreground text-xs">(optional)</span>
                         </Label>
                         <div className="relative">
-                          <Car size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                          <Car
+                            size={15}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                          />
                           <Input
                             id="vehicle_registration"
                             placeholder="e.g. KCA 123A"
@@ -326,7 +358,7 @@ export default function VisitorRegistrationPage() {
                           Purpose of Visit <span className="text-danger">*</span>
                         </Label>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                          {PURPOSE_OPTIONS.map((opt) => (
+                          {PURPOSE_OPTIONS.map(opt => (
                             <label
                               key={opt.value}
                               className="flex items-center gap-2 p-3 rounded-lg border border-border cursor-pointer transition-all duration-150 hover:border-accent has-[:checked]:border-accent has-[:checked]:bg-accent/10"
@@ -338,12 +370,16 @@ export default function VisitorRegistrationPage() {
                                 {...register('purpose')}
                               />
                               <span className="text-base">{opt.icon}</span>
-                              <span className="text-xs font-medium text-foreground">{opt.label}</span>
+                              <span className="text-xs font-medium text-foreground">
+                                {opt.label}
+                              </span>
                             </label>
                           ))}
                         </div>
                         {errors.purpose && (
-                          <p className="text-xs text-danger" role="alert">{errors.purpose.message}</p>
+                          <p className="text-xs text-danger" role="alert">
+                            {errors.purpose.message}
+                          </p>
                         )}
                       </div>
 
@@ -354,7 +390,10 @@ export default function VisitorRegistrationPage() {
                             Expected Date <span className="text-danger">*</span>
                           </Label>
                           <div className="relative">
-                            <Calendar size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                            <Calendar
+                              size={15}
+                              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                            />
                             <Input
                               id="expected_date"
                               type="date"
@@ -365,7 +404,9 @@ export default function VisitorRegistrationPage() {
                             />
                           </div>
                           {errors.expected_date && (
-                            <p className="text-xs text-danger" role="alert">{errors.expected_date.message}</p>
+                            <p className="text-xs text-danger" role="alert">
+                              {errors.expected_date.message}
+                            </p>
                           )}
                         </div>
                         <div className="space-y-1.5">
@@ -379,7 +420,9 @@ export default function VisitorRegistrationPage() {
                             {...register('expected_time')}
                           />
                           {errors.expected_time && (
-                            <p className="text-xs text-danger" role="alert">{errors.expected_time.message}</p>
+                            <p className="text-xs text-danger" role="alert">
+                              {errors.expected_time.message}
+                            </p>
                           )}
                         </div>
                       </div>
@@ -390,7 +433,10 @@ export default function VisitorRegistrationPage() {
                           Contact Resident / Unit <span className="text-danger">*</span>
                         </Label>
                         <div className="relative">
-                          <Phone size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                          <Phone
+                            size={15}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                          />
                           <Input
                             id="contact_resident"
                             placeholder="Resident name or unit number (e.g. A101 — Jane Kamau)"
@@ -400,14 +446,17 @@ export default function VisitorRegistrationPage() {
                           />
                         </div>
                         {errors.contact_resident && (
-                          <p className="text-xs text-danger" role="alert">{errors.contact_resident.message}</p>
+                          <p className="text-xs text-danger" role="alert">
+                            {errors.contact_resident.message}
+                          </p>
                         )}
                       </div>
 
                       {/* Notes */}
                       <div className="space-y-1.5">
                         <Label htmlFor="notes">
-                          Additional Notes <span className="text-muted-foreground text-xs">(optional)</span>
+                          Additional Notes{' '}
+                          <span className="text-muted-foreground text-xs">(optional)</span>
                         </Label>
                         <textarea
                           id="notes"
@@ -419,12 +468,21 @@ export default function VisitorRegistrationPage() {
                       </div>
 
                       {/* Info banner */}
-                      <div className="flex items-start gap-3 p-4 rounded-xl border"
-                        style={{ backgroundColor: 'rgba(74, 222, 0, 0.08)', borderColor: 'rgba(74, 222, 0, 0.3)' }}>
-                        <CheckCircle2 size={16} className="flex-shrink-0 mt-0.5" style={{ color: 'var(--accent)' }} />
+                      <div
+                        className="flex items-start gap-3 p-4 rounded-xl border"
+                        style={{
+                          backgroundColor: 'rgba(74, 222, 0, 0.08)',
+                          borderColor: 'rgba(74, 222, 0, 0.3)',
+                        }}
+                      >
+                        <CheckCircle2
+                          size={16}
+                          className="flex-shrink-0 mt-0.5"
+                          style={{ color: 'var(--accent)' }}
+                        />
                         <p className="text-xs text-foreground leading-relaxed">
-                          A unique visitor reference code will be generated upon submission.
-                          Share this code with your visitor for quick gate clearance.
+                          A unique visitor reference code will be generated upon submission. Share
+                          this code with your visitor for quick gate clearance.
                         </p>
                       </div>
 
@@ -435,9 +493,13 @@ export default function VisitorRegistrationPage() {
                         </Button>
                         <Button type="submit" disabled={isSubmitting} className="flex-1 gap-2">
                           {isSubmitting ? (
-                            <><Loader2 size={16} className="animate-spin" /> Registering…</>
+                            <>
+                              <Loader2 size={16} className="animate-spin" /> Registering…
+                            </>
                           ) : (
-                            <><Users size={16} /> Register Visitor</>
+                            <>
+                              <Users size={16} /> Register Visitor
+                            </>
                           )}
                         </Button>
                       </div>

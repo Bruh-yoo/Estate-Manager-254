@@ -6,7 +6,6 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { toast } from 'sonner';
 import Icon from '@/components/ui/AppIcon';
 
-
 interface Props {
   wo: WorkOrder;
   onClose: () => void;
@@ -37,9 +36,14 @@ export default function WorkOrderDetailModal({ wo, onClose }: Props) {
               <StatusBadge type="priority" value={wo.priority} />
               <StatusBadge type="workorder" value={wo.status} />
             </div>
-            <p className="text-sm text-muted-foreground">{wo.category} · Unit {wo.unitNumber}</p>
+            <p className="text-sm text-muted-foreground">
+              {wo.category} · Unit {wo.unitNumber}
+            </p>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-muted transition-colors flex-shrink-0">
+          <button
+            onClick={onClose}
+            className="p-2 rounded-lg hover:bg-muted transition-colors flex-shrink-0"
+          >
             <X size={18} className="text-muted-foreground" />
           </button>
         </div>
@@ -50,7 +54,9 @@ export default function WorkOrderDetailModal({ wo, onClose }: Props) {
             <p className="text-sm font-semibold text-foreground mb-1">Description</p>
             <p className="text-sm text-muted-foreground leading-relaxed">{wo.description}</p>
             {wo.notes && (
-              <p className="text-xs text-muted-foreground mt-2 italic border-t border-border pt-2">{wo.notes}</p>
+              <p className="text-xs text-muted-foreground mt-2 italic border-t border-border pt-2">
+                {wo.notes}
+              </p>
             )}
           </div>
 
@@ -63,8 +69,16 @@ export default function WorkOrderDetailModal({ wo, onClose }: Props) {
               { icon: Calendar, label: 'Created', value: wo.createdDate },
               { icon: Clock, label: 'Target Date', value: wo.targetDate },
               { icon: Calendar, label: 'Closed Date', value: wo.closedDate ?? '—' },
-              { icon: DollarSign, label: 'Est. Cost', value: `R${wo.estimatedCost.toLocaleString()}` },
-              { icon: DollarSign, label: 'Actual Cost', value: wo.actualCost ? `R${wo.actualCost.toLocaleString()}` : 'Pending' },
+              {
+                icon: DollarSign,
+                label: 'Est. Cost',
+                value: `R${wo.estimatedCost.toLocaleString()}`,
+              },
+              {
+                icon: DollarSign,
+                label: 'Actual Cost',
+                value: wo.actualCost ? `R${wo.actualCost.toLocaleString()}` : 'Pending',
+              },
             ].map((d, i) => {
               const Icon = d.icon;
               return (
@@ -89,17 +103,26 @@ export default function WorkOrderDetailModal({ wo, onClose }: Props) {
                   const isDone = i <= currentStep;
                   const isCurrent = i === currentStep;
                   return (
-                    <div key={`tl-${step.status}`} className="flex items-center gap-3 relative pl-10">
-                      <div className={[
-                        'absolute left-2.5 w-3 h-3 rounded-full border-2 -translate-x-1/2',
-                        isDone ? 'bg-primary border-primary' : 'bg-card border-border',
-                        isCurrent ? 'ring-2 ring-primary/30' : '',
-                      ].join(' ')} />
-                      <span className={`text-sm ${isDone ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
+                    <div
+                      key={`tl-${step.status}`}
+                      className="flex items-center gap-3 relative pl-10"
+                    >
+                      <div
+                        className={[
+                          'absolute left-2.5 w-3 h-3 rounded-full border-2 -translate-x-1/2',
+                          isDone ? 'bg-primary border-primary' : 'bg-card border-border',
+                          isCurrent ? 'ring-2 ring-primary/30' : '',
+                        ].join(' ')}
+                      />
+                      <span
+                        className={`text-sm ${isDone ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}
+                      >
                         {step.label}
                       </span>
                       {isCurrent && (
-                        <span className="text-xs text-primary font-semibold bg-primary/10 px-2 py-0.5 rounded-full">Current</span>
+                        <span className="text-xs text-primary font-semibold bg-primary/10 px-2 py-0.5 rounded-full">
+                          Current
+                        </span>
                       )}
                     </div>
                   );
@@ -113,7 +136,10 @@ export default function WorkOrderDetailModal({ wo, onClose }: Props) {
             <div className="flex gap-3 pt-2 border-t border-border">
               {wo.status === 'pending_approval' && (
                 <button
-                  onClick={() => { toast.success(`WO ${wo.woNumber} approved and marked closed`); onClose(); }}
+                  onClick={() => {
+                    toast.success(`WO ${wo.woNumber} approved and marked closed`);
+                    onClose();
+                  }}
                   className="btn-primary flex-1"
                 >
                   Approve &amp; Close
@@ -121,13 +147,22 @@ export default function WorkOrderDetailModal({ wo, onClose }: Props) {
               )}
               {wo.status === 'new' && (
                 <button
-                  onClick={() => { toast.success(`Work order assigned`); onClose(); }}
+                  onClick={() => {
+                    toast.success(`Work order assigned`);
+                    onClose();
+                  }}
                   className="btn-primary flex-1"
                 >
                   Assign Contractor
                 </button>
               )}
-              <button onClick={() => { toast.error(`WO ${wo.woNumber} cancelled`); onClose(); }} className="btn-ghost border border-border">
+              <button
+                onClick={() => {
+                  toast.error(`WO ${wo.woNumber} cancelled`);
+                  onClose();
+                }}
+                className="btn-ghost border border-border"
+              >
                 Cancel WO
               </button>
             </div>
