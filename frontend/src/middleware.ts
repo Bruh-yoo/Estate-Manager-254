@@ -92,8 +92,9 @@ export function middleware(request: NextRequest) {
 
   const response = NextResponse.next();
 
-  // Content Security Policy
-  // Note: Adjust connect-src for production API URL
+  const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
+  const wsOrigin = apiOrigin.replace(/^http/, 'ws');
+
   const cspHeader = `
     default-src 'self';
     script-src 'self' 'unsafe-inline' 'unsafe-eval';
@@ -104,7 +105,7 @@ export function middleware(request: NextRequest) {
     base-uri 'self';
     form-action 'self';
     frame-ancestors 'none';
-    connect-src 'self' http://localhost:8000 ws://localhost:8000;
+    connect-src 'self' ${apiOrigin} ${wsOrigin};
     upgrade-insecure-requests;
   `.replace(/\s{2,}/g, ' ').trim();
 

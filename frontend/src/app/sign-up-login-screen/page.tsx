@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, Copy, Check, ArrowRight, Loader2, Leaf } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Loader2, Leaf } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
@@ -58,38 +58,17 @@ const ROLE_ROUTES: Record<SilverBirchRole, string> = {
   member: '/member-portal',
 };
 
-// ─── Demo Credentials ─────────────────────────────────────────────────────────
-
-const DEMO_CREDENTIALS = [
-  { role: 'Admin', email: 'admin@silverbirch.co.ke', password: 'Admin@2026', silverbirchRole: 'admin' as SilverBirchRole },
-  { role: 'Finance', email: 'finance@silverbirch.co.ke', password: 'Finance@2026', silverbirchRole: 'finance' as SilverBirchRole },
-  { role: 'Board Member', email: 'board@silverbirch.co.ke', password: 'Board@2026', silverbirchRole: 'board' as SilverBirchRole },
-  { role: 'Security', email: 'security@silverbirch.co.ke', password: 'Security@2026', silverbirchRole: 'security' as SilverBirchRole },
-  { role: 'Member', email: 'member@silverbirch.co.ke', password: 'Member@2026', silverbirchRole: 'member' as SilverBirchRole },
-];
 
 // ─── Login Form ───────────────────────────────────────────────────────────────
 
 function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
   const router = useRouter();
   const { login, isLoading, user, mfaRequired, mfaToken, resetMfaState } = useAuthStore();
 
-  const { register, handleSubmit, setValue, formState: { errors } } = useForm<LoginFormData>({
+  const { register, handleSubmit, formState: { errors } } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
   });
-
-  const handleCopy = async (text: string, fieldId: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopiedField(fieldId);
-    setTimeout(() => setCopiedField(null), 1500);
-  };
-
-  const handleAutofill = (email: string, password: string) => {
-    setValue('email', email, { shouldValidate: true });
-    setValue('password', password, { shouldValidate: true });
-  };
 
   const onSubmit = async (data: LoginFormData) => {
     try {
@@ -195,46 +174,6 @@ function LoginForm() {
           <><span>Sign In</span><ArrowRight size={18} /></>
         )}
       </Button>
-
-      {/* Demo credentials */}
-      <div className="mt-4 border border-border rounded-xl overflow-hidden">
-        <div className="bg-muted px-4 py-2.5 flex items-center justify-between">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Demo Accounts</span>
-          <span className="text-xs text-muted-foreground">Click to autofill</span>
-        </div>
-        <div className="divide-y divide-border">
-          {DEMO_CREDENTIALS.map((cred) => (
-            <div
-              key={cred.silverbirchRole}
-              onClick={() => handleAutofill(cred.email, cred.password)}
-              className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50 transition-colors cursor-pointer group"
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => e.key === 'Enter' && handleAutofill(cred.email, cred.password)}
-            >
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-foreground">{cred.role}</p>
-                <p className="text-xs text-muted-foreground truncate">{cred.email}</p>
-              </div>
-              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); handleCopy(cred.email, `email-${cred.silverbirchRole}`); }}
-                  className="p-1 rounded hover:bg-border transition-colors"
-                  title="Copy email"
-                  aria-label={`Copy ${cred.role} email`}
-                >
-                  {copiedField === `email-${cred.silverbirchRole}` ? (
-                    <Check size={12} className="text-success" />
-                  ) : (
-                    <Copy size={12} className="text-muted-foreground" />
-                  )}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
     </form>
   );
 }

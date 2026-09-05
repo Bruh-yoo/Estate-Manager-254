@@ -89,34 +89,12 @@ const IMPORT_FIELDS: Record<ImportType, { field: string; label: string; required
   ],
 };
 
-const MOCK_SHEET_PREVIEW: SheetPreview = {
-  name: 'Members_July2026',
-  headers: ['Member No', 'First Name', 'Last Name', 'Email', 'Phone', 'ID Number', 'KRA PIN', 'Status', 'Start Date'],
-  rowCount: 47,
-  rows: [
-    ['MBR-001', 'John', 'Kamau', 'john.kamau@gmail.com', '+254712345678', '12345678', 'A001234567B', 'active', '2024-01-15'],
-    ['MBR-002', 'Grace', 'Wanjiku', 'grace.wanjiku@outlook.com', '+254722456789', '23456789', 'B002345678C', 'active', '2023-08-01'],
-    ['MBR-003', 'Peter', 'Mwangi', 'peter.mwangi@icloud.com', '+254733567890', '34567890', 'C003456789D', 'active', '2025-01-01'],
-    ['MBR-004', 'Amina', 'Hassan', 'amina.hassan@gmail.com', '+254744678901', '45678901', 'D004567890E', 'inactive', '2024-06-01'],
-    ['MBR-005', 'David', 'Ochieng', 'david.ochieng@gmail.com', '+254755789012', '56789012', '', 'active', '2025-03-01'],
-  ],
+const EMPTY_SHEET_PREVIEW: SheetPreview = {
+  name: 'Sheet1',
+  headers: [],
+  rowCount: 0,
+  rows: [],
 };
-
-const MOCK_VALIDATION_ERRORS: ValidationError[] = [
-  { row: 4, column: 'Email', value: 'amina.hassan@', message: 'Invalid email format', severity: 'error' },
-  { row: 5, column: 'KRA PIN', value: '', message: 'KRA PIN is missing — will be imported without it', severity: 'warning' },
-  { row: 7, column: 'Status', value: 'ACTIVE', message: 'Value should be lowercase "active"', severity: 'warning' },
-  { row: 12, column: 'Phone', value: '0712345678', message: 'Phone should include country code (+254)', severity: 'warning' },
-  { row: 19, column: 'Member No', value: 'MBR-001', message: 'Duplicate member number — will be skipped', severity: 'error' },
-];
-
-const MOCK_RECONCILE_LOG: ReconcileEntry[] = [
-  { id: 'imp-001', timestamp: '2026-07-18 14:32', importType: 'members', fileName: 'Members_Q2_2026.xlsx', totalRows: 52, imported: 49, skipped: 2, errors: 1, status: 'partial' },
-  { id: 'imp-002', timestamp: '2026-07-15 09:14', importType: 'contributions', fileName: 'Contributions_June2026.xlsx', totalRows: 120, imported: 120, skipped: 0, errors: 0, status: 'success' },
-  { id: 'imp-003', timestamp: '2026-07-10 16:45', importType: 'properties', fileName: 'Properties_Master.xlsx', totalRows: 24, imported: 22, skipped: 1, errors: 1, status: 'partial' },
-  { id: 'imp-004', timestamp: '2026-07-05 11:20', importType: 'members', fileName: 'NewMembers_July.xlsx', totalRows: 8, imported: 0, skipped: 0, errors: 8, status: 'failed' },
-  { id: 'imp-005', timestamp: '2026-06-30 08:55', importType: 'contributions', fileName: 'Contributions_May2026.xlsx', totalRows: 118, imported: 118, skipped: 0, errors: 0, status: 'success' },
-];
 
 const STEPS: { id: WizardStep; label: string }[] = [
   { id: 'upload', label: 'Upload' },
@@ -142,7 +120,9 @@ export default function ExcelImportPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadedFile, setUploadedFile] = useState<{ name: string; size: number } | null>(null);
   const [sheetNames, setSheetNames] = useState<string[]>([]);
-  const [sheetPreviews, setSheetPreviews] = useState<SheetPreview[]>([MOCK_SHEET_PREVIEW]);
+  const [sheetPreviews, setSheetPreviews] = useState<SheetPreview[]>([]);
+  const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
+  const [reconcileLog, setReconcileLog] = useState<ReconcileEntry[]>([]);
   const [fileType, setFileType] = useState<'xlsx' | 'xls' | 'csv' | null>(null);
   const [validating, setValidating] = useState(false);
   const [activeSheet, setActiveSheet] = useState(0);
@@ -154,8 +134,7 @@ export default function ExcelImportPage() {
   const [showReconcile, setShowReconcile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const preview = sheetPreviews[activeSheet] ?? sheetPreviews[0] ?? MOCK_SHEET_PREVIEW;
-  const validationErrors = MOCK_VALIDATION_ERRORS;
+  const preview = sheetPreviews[activeSheet] ?? sheetPreviews[0] ?? EMPTY_SHEET_PREVIEW;
   const errorCount = validationErrors.filter((e) => e.severity === 'error').length;
   const warningCount = validationErrors.filter((e) => e.severity === 'warning').length;
 
@@ -167,6 +146,15 @@ export default function ExcelImportPage() {
       const result = await excelApi.validate(file);
       setSheetNames(result.sheet_names);
       setFileType(result.file_type ?? null);
+      setValidationErrors(
+        (result.issues ?? []).map((issue) => ({
+          row: issue.row ?? 0,
+          column: issue.column ?? '—',
+          value: '',
+          message: issue.message,
+          severity: issue.severity === 'error' ? 'error' : 'warning',
+        }))
+      );
       const issueCount = result.issues?.filter((issue) => issue.severity === 'error').length ?? 0;
       if (issueCount > 0) {
         toast.warning(`Validated with ${issueCount} issue(s) — review before importing`);
@@ -192,12 +180,12 @@ export default function ExcelImportPage() {
         rowCount: sheet.row_count,
         rows: sheet.sample_rows,
       }));
-      setSheetPreviews(previews.length > 0 ? previews : [MOCK_SHEET_PREVIEW]);
+      setSheetPreviews(previews);
       setSheetNames(previews.map((sheet) => sheet.name));
       setFileType(result.file_type);
       setActiveSheet(0);
     } catch {
-      setSheetPreviews([{ ...MOCK_SHEET_PREVIEW, name: sheetNames[0] ?? MOCK_SHEET_PREVIEW.name }]);
+      setSheetPreviews([]);
     }
   }, [selectedFile, sheetNames]);
 
@@ -249,6 +237,17 @@ export default function ExcelImportPage() {
       setImportMessage(result.message);
       setImportProgress(100);
       setImportDone(true);
+      setReconcileLog((prev) => [{
+        id: `imp-${Date.now()}`,
+        timestamp: new Date().toLocaleString(),
+        importType,
+        fileName: selectedFile.name,
+        totalRows: preview.rowCount,
+        imported: result.imported_rows ?? 0,
+        skipped: result.skipped_rows ?? 0,
+        errors: result.errors?.length ?? 0,
+        status: result.status === 'success' ? 'success' : result.errors?.length ? 'partial' : 'failed',
+      }, ...prev]);
       toast.success(result.message);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Import failed');
@@ -303,7 +302,13 @@ export default function ExcelImportPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {MOCK_RECONCILE_LOG.map((entry) => {
+                    {reconcileLog.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                          No imports yet — completed imports appear here.
+                        </td>
+                      </tr>
+                    ) : reconcileLog.map((entry) => {
                       const meta = IMPORT_TYPE_META[entry.importType];
                       return (
                         <tr key={entry.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
@@ -808,7 +813,7 @@ export default function ExcelImportPage() {
 
               <div className="flex items-center justify-between">
                 <button
-                  onClick={() => { setStep('upload'); setUploadedFile(null); setSelectedFile(null); setImportDone(false); setMappings([]); setImportMessage(''); setSheetPreviews([MOCK_SHEET_PREVIEW]); setSheetNames([]); setFileType(null); }}
+                  onClick={() => { setStep('upload'); setUploadedFile(null); setSelectedFile(null); setImportDone(false); setMappings([]); setImportMessage(''); setSheetPreviews([]); setValidationErrors([]); setSheetNames([]); setFileType(null); }}
                   className="btn-secondary flex items-center gap-2"
                 >
                   <RefreshCw size={14} /> New Import

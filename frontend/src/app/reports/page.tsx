@@ -1,11 +1,13 @@
 'use client';
 import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import AppLayout from '@/components/AppLayout';
 import PageTransition from '@/components/ui/PageTransition';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { BarChart3, Download, FileText, Calendar } from 'lucide-react';
+import { financeApi } from '@/lib/api/finance';
 import {
   AreaChart, Area, BarChart, Bar, PieChart as RePieChart, Pie, Cell,
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -69,14 +71,31 @@ const REPORT_TEMPLATES = [
 const tooltipStyle = { backgroundColor: '#10291D', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff' };
 
 function FinancialTab() {
+  const { data: metrics } = useQuery({
+    queryKey: ['reports-finance'],
+    queryFn: () => financeApi.getLevyMetrics(),
+  });
+
+  const monthlyData = (metrics?.monthlyRevenueExpenses ?? MONTHLY_DATA).map((row) => ({
+    month: row.month,
+    collected: 'collected' in row ? row.collected : row.revenue,
+    billed: 'billed' in row ? row.billed : row.revenue,
+    expenses: row.expenses,
+  }));
+
+  const totalBilled = metrics?.totalBilled ?? 0;
+  const totalCollected = metrics?.totalCollected ?? 0;
+  const collectionRate = metrics?.collectionRate ?? 0;
+  const outstanding = metrics?.totalArrears ?? 0;
+
   return (
     <motion.div className="space-y-6" initial="hidden" animate="visible" variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.08 } } }}>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'Total Billed (Jul)', value: 'KES 9.7M', color: '#2DB7FF' },
-          { label: 'Collected (Jul)', value: 'KES 8.2M', color: '#45D15A' },
-          { label: 'Collection Rate', value: '84.3%', color: '#6CFF74' },
-          { label: 'Outstanding', value: 'KES 1.5M', color: '#FF5252' },
+          { label: 'Total Billed', value: `KES ${(totalBilled / 1_000_000).toFixed(1)}M`, color: '#2DB7FF' },
+          { label: 'Collected', value: `KES ${(totalCollected / 1_000_000).toFixed(1)}M`, color: '#45D15A' },
+          { label: 'Collection Rate', value: `${collectionRate.toFixed(1)}%`, color: '#6CFF74' },
+          { label: 'Outstanding', value: `KES ${(outstanding / 1_000_000).toFixed(1)}M`, color: '#FF5252' },
         ].map((kpi) => (
           <motion.div key={kpi.label} variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}>
             <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D' }}>
@@ -97,7 +116,7 @@ function FinancialTab() {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={220}>
-                <AreaChart data={MONTHLY_DATA}>
+                <AreaChart data={monthlyData}>
                   <defs>
                     <linearGradient id="colGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#45D15A" stopOpacity={0.3} />

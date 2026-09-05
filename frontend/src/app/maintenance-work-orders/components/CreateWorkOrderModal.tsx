@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { MOCK_UNITS } from '@/constants/mockData';
 import { propertiesApi } from '@/lib/api/properties';
 import { maintenanceApi } from '@/lib/api/maintenance';
 import type { PlotResponse } from '@/types';
@@ -53,9 +52,10 @@ export default function CreateWorkOrderModal({
       .catch(() => setPlots([]));
   }, []);
 
-  const plotOptions = plots.length > 0
-    ? plots.map((p) => ({ id: String(p.id), label: `${p.plot_number}${p.block ? ` — ${p.block}` : ''}` }))
-    : MOCK_UNITS.map((u) => ({ id: u.id, label: `${u.unitNumber} — ${u.block}` }));
+  const plotOptions = plots.map((p) => ({
+    id: String(p.id),
+    label: `${p.plot_number}${p.block ? ` — ${p.block}` : ''}`,
+  }));
 
   const onSubmit = async (data: FormData) => {
     setIsLoading(true);

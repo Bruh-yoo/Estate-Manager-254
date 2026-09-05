@@ -1,34 +1,18 @@
 'use client';
 import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AppLayout from '@/components/AppLayout';
 import PageTransition from '@/components/ui/PageTransition';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Mail, MessageSquare, Send, Plus, Search, CheckCheck, Sparkles, Eye, Inbox, Bot } from 'lucide-react';
+import { communicationsApi, type CommunicationsMessage } from '@/lib/api/communications';
+import { membersApi } from '@/lib/api/members';
+import { toast } from 'sonner';
 
 const TABS = ['AI Email', 'SMS', 'WhatsApp', 'Notifications'] as const;
 type Tab = typeof TABS[number];
-
-const EMAILS = [
-  { id: 1, to: 'All Members', subject: 'July 2026 Service Charge Statement', status: 'sent', date: '2026-07-01', opens: 187, type: 'bulk', ai: true },
-  { id: 2, to: 'Amina Hassan', subject: 'Arrears Notice — 3 Months Outstanding', status: 'sent', date: '2026-07-05', opens: 1, type: 'individual', ai: true },
-  { id: 3, to: 'Block B Residents', subject: 'Water Interruption — July 20 (6AM–2PM)', status: 'sent', date: '2026-07-18', opens: 34, type: 'group', ai: false },
-  { id: 4, to: 'All Members', subject: 'AGM Notice — August 15, 2026', status: 'draft', date: '2026-07-19', opens: 0, type: 'bulk', ai: true },
-  { id: 5, to: 'Board Members', subject: 'Board Meeting Agenda — July 22', status: 'scheduled', date: '2026-07-20', opens: 0, type: 'group', ai: false },
-];
-
-const SMS_MESSAGES = [
-  { id: 1, to: 'All Members (247)', message: 'Reminder: July service charge of KES 28,500 due by July 31. Pay via M-Pesa Paybill 123456.', status: 'sent', date: '2026-07-01', delivered: 241 },
-  { id: 2, to: 'Arrears Members (38)', message: 'URGENT: Your account has outstanding arrears. Please contact the office immediately.', status: 'sent', date: '2026-07-10', delivered: 36 },
-  { id: 3, to: 'Block A (62)', message: 'Maintenance scheduled for Block A lifts on July 21, 9AM–5PM. Use stairs.', status: 'sent', date: '2026-07-18', delivered: 60 },
-];
-
-const WHATSAPP_MSGS = [
-  { id: 1, group: 'Estate Manager Official', message: 'Good morning residents! 🌅 July statements have been sent to your emails.', time: '08:00', date: 'Today', sender: 'Admin', read: 187 },
-  { id: 2, group: 'Block A Residents', message: 'Reminder: Lift maintenance tomorrow 9AM–5PM. Please use stairs.', time: '17:30', date: 'Yesterday', sender: 'Admin', read: 62 },
-  { id: 3, group: 'Board Members', message: 'Board meeting agenda attached. Please review before Tuesday.', time: '14:00', date: '2026-07-18', sender: 'Secretary', read: 6 },
-];
 
 const containerVariants = { hidden: {}, visible: { transition: { staggerChildren: 0.07 } } };
 const itemVariants = { hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0, transition: { duration: 0.3 } } };
@@ -47,16 +31,53 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function ComposeModal({ onClose, type }: { onClose: () => void; type: string }) {
+function ComposeModal({
+  onClose,
+  type,
+  members,
+  onSent,
+}: {
+  onClose: () => void;
+  type: string;
+  members: Array<{ id: string; label: string }>;
+  onSent: () => void;
+}) {
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiContent, setAiContent] = useState('');
+  const [recipientId, setRecipientId] = useState('');
+  const [subject, setSubject] = useState('');
+  const [sending, setSending] = useState(false);
 
   const generateAI = () => {
     setAiGenerating(true);
     setTimeout(() => {
-      setAiContent('Dear Resident,\n\nThis is a reminder that your July 2026 service charge of KES 28,500 is due by July 31, 2026.\n\nPayment Options:\n• M-Pesa Paybill: 123456, Account: Your Unit Number\n• Bank Transfer: Equity Bank, A/C 0123456789\n\nFor queries, contact us at admin@estatemanager.co.ke\n\nBest regards,\nEstate Manager Administration');
+      setAiContent('Dear Resident,\n\nThis is a reminder that your service charge is due. Please pay via M-Pesa or bank transfer.\n\nBest regards,\nEstate Manager Administration');
       setAiGenerating(false);
     }, 1500);
+  };
+
+  const handleSend = async () => {
+    if (!recipientId || !aiContent.trim()) {
+      toast.error('Select a recipient and enter a message');
+      return;
+    }
+    setSending(true);
+    try {
+      await communicationsApi.send({
+        recipient_id: recipientId,
+        message_type: 'notification',
+        channel: type === 'Email' ? 'email' : type === 'SMS' ? 'sms' : 'whatsapp',
+        subject: type === 'Email' ? subject : undefined,
+        content: aiContent,
+      });
+      toast.success(`${type} queued for delivery`);
+      onSent();
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to send message');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -72,19 +93,28 @@ function ComposeModal({ onClose, type }: { onClose: () => void; type: string }) 
           <div className="space-y-3">
             <div>
               <label className="text-xs text-white/50 mb-1 block">To</label>
-              <select className="w-full px-3 py-2.5 rounded-lg text-sm text-white outline-none" style={{ backgroundColor: '#10291D', border: '1px solid rgba(255,255,255,0.1)' }}>
-                <option>All Members (247)</option>
-                <option>Block A Residents (62)</option>
-                <option>Block B Residents (58)</option>
-                <option>Arrears Members (38)</option>
-                <option>Board Members (6)</option>
+              <select
+                value={recipientId}
+                onChange={(e) => setRecipientId(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-lg text-sm text-white outline-none"
+                style={{ backgroundColor: '#10291D', border: '1px solid rgba(255,255,255,0.1)' }}
+              >
+                <option value="">Select recipient…</option>
+                {members.map((member) => (
+                  <option key={member.id} value={member.id}>{member.label}</option>
+                ))}
               </select>
             </div>
             {type === 'Email' && (
               <div>
                 <label className="text-xs text-white/50 mb-1 block">Subject</label>
-                <input className="w-full px-3 py-2.5 rounded-lg text-sm text-white outline-none" placeholder="Email subject..."
-                  style={{ backgroundColor: '#10291D', border: '1px solid rgba(255,255,255,0.1)' }} />
+                <input
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-lg text-sm text-white outline-none"
+                  placeholder="Email subject..."
+                  style={{ backgroundColor: '#10291D', border: '1px solid rgba(255,255,255,0.1)' }}
+                />
               </div>
             )}
             <div>
@@ -105,8 +135,8 @@ function ComposeModal({ onClose, type }: { onClose: () => void; type: string }) 
           </div>
           <div className="flex gap-3 justify-end">
             <Button variant="ghost" onClick={onClose} className="text-white/60 hover:text-white">Cancel</Button>
-            <Button className="gap-2" style={{ backgroundColor: '#45D15A', color: '#07140D' }}>
-              <Send size={14} /> Send Now
+            <Button className="gap-2" disabled={sending} onClick={handleSend} style={{ backgroundColor: '#45D15A', color: '#07140D' }}>
+              <Send size={14} /> {sending ? 'Sending…' : 'Send Now'}
             </Button>
           </div>
         </div>
@@ -115,17 +145,18 @@ function ComposeModal({ onClose, type }: { onClose: () => void; type: string }) 
   );
 }
 
-function EmailTab() {
+function EmailTab({ messages, members, onSent }: { messages: CommunicationsMessage[]; members: Array<{ id: string; label: string }>; onSent: () => void }) {
   const [showCompose, setShowCompose] = useState(false);
+  const sentCount = messages.filter((m) => m.status === 'sent').length;
   return (
     <>
       <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[
-            { label: 'Sent This Month', value: '12', icon: Send, color: '#45D15A' },
-            { label: 'Total Opens', value: '1,847', icon: Eye, color: '#2DB7FF' },
-            { label: 'Drafts', value: '3', icon: Inbox, color: '#F9B233' },
-            { label: 'AI Generated', value: '8', icon: Bot, color: '#6CFF74' },
+            { label: 'Sent This Month', value: String(sentCount), icon: Send, color: '#45D15A' },
+            { label: 'Total Messages', value: String(messages.length), icon: Eye, color: '#2DB7FF' },
+            { label: 'Queued', value: String(messages.filter((m) => m.status === 'queued').length), icon: Inbox, color: '#F9B233' },
+            { label: 'Failed', value: String(messages.filter((m) => m.status === 'failed').length), icon: Bot, color: '#6CFF74' },
           ].map((kpi) => (
             <motion.div key={kpi.label} variants={itemVariants}>
               <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D' }}>
@@ -162,22 +193,25 @@ function EmailTab() {
                 </tr>
               </thead>
               <tbody>
-                {EMAILS.map((email, i) => (
+                {messages.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-8 text-center text-white/40 text-sm">No email messages yet</td>
+                  </tr>
+                ) : messages.map((email, i) => (
                   <motion.tr key={email.id} variants={itemVariants}
                     className="transition-colors hover:bg-white/5"
-                    style={{ borderBottom: i < EMAILS.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
-                    <td className="px-4 py-3 text-white/80 text-xs">{email.to}</td>
+                    style={{ borderBottom: i < messages.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
+                    <td className="px-4 py-3 text-white/80 text-xs">{email.recipient_id.slice(0, 8)}…</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        {email.ai && <span className="text-xs px-1.5 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(69,209,90,0.15)', color: '#45D15A' }}>AI</span>}
-                        <span className="text-white/80 text-xs truncate max-w-[200px]">{email.subject}</span>
+                        <span className="text-white/80 text-xs truncate max-w-[200px]">{email.subject ?? '(no subject)'}</span>
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="text-xs px-2 py-0.5 rounded-full capitalize" style={{ backgroundColor: 'rgba(45,183,255,0.1)', color: '#2DB7FF' }}>{email.type}</span>
+                      <span className="text-xs px-2 py-0.5 rounded-full capitalize" style={{ backgroundColor: 'rgba(45,183,255,0.1)', color: '#2DB7FF' }}>{email.message_type}</span>
                     </td>
-                    <td className="px-4 py-3 text-white/40 text-xs">{email.date}</td>
-                    <td className="px-4 py-3 text-white/60 text-xs font-mono">{email.opens}</td>
+                    <td className="px-4 py-3 text-white/40 text-xs">{new Date(email.created_at).toLocaleDateString()}</td>
+                    <td className="px-4 py-3 text-white/60 text-xs font-mono">—</td>
                     <td className="px-4 py-3"><StatusBadge status={email.status} /></td>
                     <td className="px-4 py-3">
                       <button className="text-white/30 hover:text-white transition-colors"><Eye size={14} /></button>
@@ -190,60 +224,67 @@ function EmailTab() {
         </Card>
       </motion.div>
       <AnimatePresence>
-        {showCompose && <ComposeModal onClose={() => setShowCompose(false)} type="Email" />}
+        {showCompose && <ComposeModal onClose={() => setShowCompose(false)} type="Email" members={members} onSent={onSent} />}
       </AnimatePresence>
     </>
   );
 }
 
-function SMSTab() {
+function SMSTab({ messages, members, onSent }: { messages: CommunicationsMessage[]; members: Array<{ id: string; label: string }>; onSent: () => void }) {
   const [showCompose, setShowCompose] = useState(false);
   return (
     <>
       <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
         <div className="flex items-center justify-between">
-          <p className="text-sm text-white/50">{SMS_MESSAGES.length} campaigns sent this month</p>
+          <p className="text-sm text-white/50">{messages.length} SMS message(s)</p>
           <Button size="sm" className="gap-2" onClick={() => setShowCompose(true)} style={{ backgroundColor: '#45D15A', color: '#07140D' }}>
             <Plus size={14} /> New SMS
           </Button>
         </div>
-        {SMS_MESSAGES.map((sms) => (
+        {messages.length === 0 ? (
+          <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D' }}>
+            <CardContent className="p-5 text-sm text-white/50">No SMS messages yet</CardContent>
+          </Card>
+        ) : messages.map((sms) => (
           <motion.div key={sms.id} variants={itemVariants}>
             <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D' }}>
               <CardContent className="p-5">
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div>
-                    <p className="font-semibold text-white text-sm">{sms.to}</p>
-                    <p className="text-xs text-white/40 mt-0.5">{sms.date}</p>
+                    <p className="font-semibold text-white text-sm">{sms.recipient_id.slice(0, 8)}…</p>
+                    <p className="text-xs text-white/40 mt-0.5">{new Date(sms.created_at).toLocaleDateString()}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs text-white/40">Delivered</p>
-                    <p className="text-sm font-bold" style={{ color: '#45D15A' }}>{sms.delivered}</p>
+                    <StatusBadge status={sms.status} />
                   </div>
                 </div>
-                <p className="text-sm text-white/70 bg-white/5 rounded-lg p-3">{sms.message}</p>
+                <p className="text-sm text-white/70 bg-white/5 rounded-lg p-3">{sms.content}</p>
               </CardContent>
             </Card>
           </motion.div>
         ))}
       </motion.div>
       <AnimatePresence>
-        {showCompose && <ComposeModal onClose={() => setShowCompose(false)} type="SMS" />}
+        {showCompose && <ComposeModal onClose={() => setShowCompose(false)} type="SMS" members={members} onSent={onSent} />}
       </AnimatePresence>
     </>
   );
 }
 
-function WhatsAppTab() {
+function WhatsAppTab({ messages }: { messages: CommunicationsMessage[] }) {
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-white/50">{WHATSAPP_MSGS.length} groups managed</p>
+        <p className="text-sm text-white/50">{messages.length} WhatsApp message(s)</p>
         <Button size="sm" className="gap-2" style={{ backgroundColor: '#25D366', color: '#fff' }}>
           <MessageSquare size={14} /> New Message
         </Button>
       </div>
-      {WHATSAPP_MSGS.map((msg) => (
+      {messages.length === 0 ? (
+        <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D' }}>
+          <CardContent className="p-5 text-sm text-white/50">No WhatsApp messages yet</CardContent>
+        </Card>
+      ) : messages.map((msg) => (
         <motion.div key={msg.id} variants={itemVariants}>
           <Card className="border-0 shadow-sm card-hover cursor-pointer" style={{ backgroundColor: '#10291D' }}>
             <CardContent className="p-5">
@@ -254,14 +295,13 @@ function WhatsAppTab() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
-                    <p className="font-semibold text-white text-sm">{msg.group}</p>
-                    <span className="text-xs text-white/30">{msg.date} {msg.time}</span>
+                    <p className="font-semibold text-white text-sm">{msg.recipient_id.slice(0, 8)}…</p>
+                    <span className="text-xs text-white/30">{new Date(msg.created_at).toLocaleString()}</span>
                   </div>
-                  <p className="text-xs text-white/50 mt-0.5">Sent by: {msg.sender}</p>
-                  <p className="text-sm text-white/70 mt-2 truncate">{msg.message}</p>
+                  <p className="text-sm text-white/70 mt-2 truncate">{msg.content}</p>
                   <div className="flex items-center gap-1 mt-2">
                     <CheckCheck size={14} style={{ color: '#25D366' }} />
-                    <span className="text-xs text-white/40">{msg.read} read</span>
+                    <span className="text-xs text-white/40 capitalize">{msg.status}</span>
                   </div>
                 </div>
               </div>
@@ -273,32 +313,28 @@ function WhatsAppTab() {
   );
 }
 
-function NotificationsTab() {
-  const notifs = [
-    { id: 1, title: 'Payment Received', desc: 'John Kamau paid KES 28,500 for July levy', time: '2 min ago', type: 'success', read: false },
-    { id: 2, title: 'Maintenance Request', desc: 'New work order raised for Unit A201 — Plumbing', time: '15 min ago', type: 'info', read: false },
-    { id: 3, title: 'Security Alert', desc: 'Unregistered vehicle at Gate A', time: '32 min ago', type: 'warning', read: false },
-    { id: 4, title: 'AGM Reminder', desc: 'Annual General Meeting in 27 days', time: '1 hr ago', type: 'info', read: true },
-    { id: 5, title: 'Arrears Escalation', desc: 'Unit B101 — 3 months outstanding. Auto-notice sent.', time: '3 hrs ago', type: 'danger', read: true },
-  ];
-  const typeColor: Record<string, string> = { success: '#45D15A', info: '#2DB7FF', warning: '#F9B233', danger: '#FF5252' };
+function NotificationsTab({ messages }: { messages: CommunicationsMessage[] }) {
+  const typeColor: Record<string, string> = { sent: '#45D15A', queued: '#2DB7FF', failed: '#FF5252' };
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-white/50">{notifs.filter(n => !n.read).length} unread notifications</p>
+        <p className="text-sm text-white/50">{messages.length} in-app notification(s)</p>
         <Button size="sm" variant="ghost" className="text-xs text-white/50 hover:text-white">Mark all read</Button>
       </div>
-      {notifs.map((n) => (
+      {messages.length === 0 ? (
+        <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D' }}>
+          <CardContent className="p-4 text-sm text-white/50">No in-app notifications yet</CardContent>
+        </Card>
+      ) : messages.map((n) => (
         <motion.div key={n.id} variants={itemVariants}>
-          <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D', opacity: n.read ? 0.7 : 1 }}>
+          <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D' }}>
             <CardContent className="p-4 flex items-start gap-3">
-              <div className="w-2 h-2 rounded-full mt-2 flex-shrink-0" style={{ backgroundColor: n.read ? 'transparent' : typeColor[n.type] }} />
+              <div className="w-2 h-2 rounded-full mt-2 flex-shrink-0" style={{ backgroundColor: typeColor[n.status] ?? '#2DB7FF' }} />
               <div className="flex-1">
-                <p className="font-semibold text-white text-sm">{n.title}</p>
-                <p className="text-xs text-white/50 mt-0.5">{n.desc}</p>
-                <p className="text-xs text-white/30 mt-1">{n.time}</p>
+                <p className="font-semibold text-white text-sm">{n.subject ?? 'Notification'}</p>
+                <p className="text-xs text-white/50 mt-0.5">{n.content}</p>
+                <p className="text-xs text-white/30 mt-1">{new Date(n.created_at).toLocaleString()}</p>
               </div>
-              <div className="w-2 h-2 rounded-full mt-2 flex-shrink-0" style={{ backgroundColor: typeColor[n.type] }} />
             </CardContent>
           </Card>
         </motion.div>
@@ -309,6 +345,36 @@ function NotificationsTab() {
 
 export default function CommunicationsPage() {
   const [activeTab, setActiveTab] = useState<Tab>('AI Email');
+  const queryClient = useQueryClient();
+
+  const { data: members = [] } = useQuery({
+    queryKey: ['comms-members'],
+    queryFn: () => membersApi.list({ limit: 200 }),
+  });
+
+  const memberOptions = members.map((m) => ({
+    id: m.id,
+    label: `${m.first_name} ${m.last_name} (${m.member_number})`,
+  }));
+
+  const refreshMessages = () => {
+    queryClient.invalidateQueries({ queryKey: ['comms-messages'] });
+  };
+
+  const channelForTab = (tab: Tab): string | undefined => {
+    if (tab === 'AI Email') return 'email';
+    if (tab === 'SMS') return 'sms';
+    if (tab === 'WhatsApp') return 'whatsapp';
+    if (tab === 'Notifications') return 'in_app';
+    return undefined;
+  };
+
+  const { data: messageData = { items: [], total: 0 } } = useQuery({
+    queryKey: ['comms-messages', activeTab],
+    queryFn: () => communicationsApi.listMessages({ channel: channelForTab(activeTab), limit: 100 }),
+  });
+
+  const messages = messageData.items;
 
   return (
     <AppLayout activeRoute="/communications">
@@ -338,10 +404,10 @@ export default function CommunicationsPage() {
 
           <AnimatePresence mode="wait">
             <motion.div key={activeTab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
-              {activeTab === 'AI Email' && <EmailTab />}
-              {activeTab === 'SMS' && <SMSTab />}
-              {activeTab === 'WhatsApp' && <WhatsAppTab />}
-              {activeTab === 'Notifications' && <NotificationsTab />}
+              {activeTab === 'AI Email' && <EmailTab messages={messages} members={memberOptions} onSent={refreshMessages} />}
+              {activeTab === 'SMS' && <SMSTab messages={messages} members={memberOptions} onSent={refreshMessages} />}
+              {activeTab === 'WhatsApp' && <WhatsAppTab messages={messages} />}
+              {activeTab === 'Notifications' && <NotificationsTab messages={messages} />}
             </motion.div>
           </AnimatePresence>
         </div>

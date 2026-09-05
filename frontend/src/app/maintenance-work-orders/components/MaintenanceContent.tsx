@@ -1,7 +1,6 @@
 'use client';
 import React, { useEffect, useState, useMemo } from 'react';
 import { Plus, Search, Filter, Download, Wrench, Loader2 } from 'lucide-react';
-import { MOCK_WORK_ORDERS } from '@/constants/mockData';
 import type { WorkOrderStatus, WorkOrderPriority } from '@/types';
 import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
@@ -40,7 +39,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 export default function MaintenanceContent() {
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [usingMock, setUsingMock] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | WorkOrderStatus>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | WorkOrderPriority>('all');
@@ -53,10 +52,10 @@ export default function MaintenanceContent() {
     try {
       const rows = await maintenanceApi.listWorkOrders();
       setWorkOrders(rows);
-      setUsingMock(false);
+      setLoadError(null);
     } catch {
-      setWorkOrders(MOCK_WORK_ORDERS);
-      setUsingMock(true);
+      setWorkOrders([]);
+      setLoadError('Unable to load work orders from the backend.');
     } finally {
       setLoading(false);
     }
@@ -104,9 +103,9 @@ export default function MaintenanceContent() {
 
   return (
     <div className="space-y-5 fade-in">
-      {usingMock && (
+      {loadError && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800">
-          Showing demo work orders — connect to the backend to see live data.
+          {loadError}
         </div>
       )}
 

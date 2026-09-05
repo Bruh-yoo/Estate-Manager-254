@@ -12,12 +12,14 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException, UploadFile
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.excel import SheetMapping, mapping_engine, tabular_reader
+from app.excel.import_writers import TabularImportWriter
 
 
 class TabularImportService:
-    """Save uploads, validate format, preview rows, and map import payloads."""
+    """Save uploads, validate format, preview rows, and map/import payloads."""
 
     def save_upload(self, file: UploadFile) -> tuple[str, str]:
         if not file.filename:
@@ -82,8 +84,9 @@ class TabularImportService:
         finally:
             os.unlink(temp_path)
 
-    def import_upload(
+    async def import_upload(
         self,
+        db: AsyncSession,
         file: UploadFile,
         sheet_mappings: str,
         preview_only: bool = True,
@@ -103,6 +106,7 @@ class TabularImportService:
 
         mapped_rows: list[dict[str, Any]] = []
         errors: list[dict[str, Any]] = []
+        writer = TabularImportWriter(db)
 
         mapping_lookup = {
             mapping["sheet_name"]: mapping
@@ -137,13 +141,7 @@ class TabularImportService:
                 row_errors = mapping_engine.validate_row(sheet.name, mapped)
                 if row_errors:
                     for message in row_errors:
-                        errors.append(
-                            {
-                                "sheet": sheet.name,
-                                "row": row_index,
-                                "message": message,
-                            }
-                        )
+                        errors.append({"sheet": sheet.name, "row": row_index, "message": message})
                     continue
 
                 mapped_rows.append(
@@ -167,16 +165,41 @@ class TabularImportService:
                 "sample": mapped_rows[:5],
             }
 
+        imported_rows = 0
+        for row in mapped_rows:
+            target_table = row.get("target_table")
+            if not target_table:
+                errors.append(
+                    {
+                        "sheet": row.get("sheet"),
+                        "row": row.get("row"),
+                        "message": "Missing target_table mapping",
+                    }
+                )
+                continue
+
+            success, error_message = await writer.persist_row(target_table, row["data"])
+            if success:
+                imported_rows += 1
+            elif error_message:
+                errors.append(
+                    {
+                        "sheet": row.get("sheet"),
+                        "row": row.get("row"),
+                        "message": error_message,
+                    }
+                )
+
+        await db.commit()
+
         return {
-            "status": "accepted",
-            "imported_rows": len(mapped_rows),
+            "status": "success" if imported_rows else "partial",
+            "imported_rows": imported_rows,
+            "skipped_rows": len(mapped_rows) - imported_rows,
             "errors": errors,
             "preview_only": False,
             "file_type": document.file_type,
-            "message": (
-                f"Accepted {len(mapped_rows)} mapped row(s) for import. "
-                "Database persistence will run once import writers are connected."
-            ),
+            "message": f"Imported {imported_rows} row(s) into the database.",
         }
 
 

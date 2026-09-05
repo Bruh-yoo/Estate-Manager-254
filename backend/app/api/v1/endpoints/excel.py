@@ -8,8 +8,10 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user
+from app.db.session import get_db
 from app.excel.service import tabular_import_service
 
 router = APIRouter()
@@ -59,7 +61,8 @@ async def import_tabular_file(
     file: UploadFile = File(...),
     sheet_mappings: str = Form("[]"),
     preview_only: bool = Form(True),
+    db: AsyncSession = Depends(get_db),
     _: Any = Depends(get_current_user),
 ) -> Any:
-    """Map and accept Excel or CSV rows for import."""
-    return tabular_import_service.import_upload(file, sheet_mappings, preview_only)
+    """Map and import Excel or CSV rows into the database."""
+    return await tabular_import_service.import_upload(db, file, sheet_mappings, preview_only)

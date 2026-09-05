@@ -4,18 +4,17 @@
  * Read-only view for tenants: unit info, lease terms, payment obligations,
  * maintenance requests, and estate notices.
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import AppLayout from '@/components/AppLayout';
 import PageTransition from '@/components/ui/PageTransition';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Home, CreditCard, Wrench, Bell, FileText, Calendar, AlertTriangle, CheckCircle2, Clock, Building2, Bed, Bath, Car, Maximize2, Phone, Mail, User, Info, TrendingUp, Shield, Lock,  } from 'lucide-react';
-import { MOCK_UNITS, MOCK_TRANSACTIONS, MOCK_WORK_ORDERS, MOCK_NOTICES } from '@/constants/mockData';
+import { contributionsApi } from '@/lib/api/contributions';
+import { maintenanceApi } from '@/lib/api/maintenance';
+import { communicationsApi } from '@/lib/api/communications';
 import { useAuthStore } from '@/store/authStore';
-
-// ─── Tenant is locked to unit-001 (John Kamau) ───────────────────────────────
-const TENANT_UNIT = MOCK_UNITS.find((u) => u.id === 'unit-001')!;
-const TENANT_TXNS = MOCK_TRANSACTIONS.filter((t) => t.unitId === 'unit-001');
-const TENANT_WOS = MOCK_WORK_ORDERS.filter((wo) => wo.unitId === 'unit-001');
+import type { Transaction } from '@/types';
 
 type Tab = 'overview' | 'payments' | 'maintenance' | 'notices';
 
@@ -61,7 +60,87 @@ export default function TenantDashboardPage() {
   const [activeTab, setActiveTab] = useState<Tab>('overview');
   const { user } = useAuthStore();
 
-  const unit = TENANT_UNIT;
+  const { data: contributions = [] } = useQuery({
+    queryKey: ['tenant-contributions', user?.id],
+    queryFn: () => contributionsApi.list({ skip: 0, limit: 100 }),
+    enabled: Boolean(user?.id),
+  });
+
+  const { data: workOrders = [] } = useQuery({
+    queryKey: ['tenant-work-orders'],
+    queryFn: () => maintenanceApi.listWorkOrders(),
+  });
+
+  const { data: noticeMessages = { items: [] } } = useQuery({
+    queryKey: ['tenant-notices', user?.id],
+    queryFn: () => communicationsApi.listMessages({ channel: 'in_app', limit: 20 }),
+    enabled: Boolean(user?.id),
+  });
+
+  const memberContributions = useMemo(
+    () => contributions.filter((c) => c.member_id === user?.id),
+    [contributions, user?.id]
+  );
+
+  const tenantTxns: Transaction[] = useMemo(
+    () => memberContributions.map((c) => ({
+      id: `cont-${c.id}`,
+      date: c.due_date,
+      unitId: String(c.plot_id),
+      unitNumber: `Plot ${c.plot_id}`,
+      tenantName: user?.first_name ?? 'Tenant',
+      type: c.status === 'overdue' ? 'penalty' : 'levy',
+      description: c.reference_number ?? `Contribution #${c.id}`,
+      amount: c.amount_due,
+      balance: Math.max(0, c.amount_due - c.amount_paid),
+      status: c.status,
+      reference: c.reference_number ?? `CONT-${c.id}`,
+    })),
+    [memberContributions, user?.first_name]
+  );
+
+  const tenantWorkOrders = useMemo(
+    () => workOrders.filter((wo) => memberContributions.some((c) => String(c.plot_id) === wo.unitId)),
+    [workOrders, memberContributions]
+  );
+
+  const notices = noticeMessages.items.map((m) => ({
+    id: String(m.id),
+    title: m.subject ?? 'Estate Notice',
+    body: m.content,
+    publishedDate: new Date(m.created_at).toLocaleDateString('en-KE'),
+    publishedBy: 'Estate Office',
+    priority: 'normal' as const,
+  }));
+
+  const arrearsBalance = memberContributions.reduce(
+    (sum, c) => sum + Math.max(0, c.amount_due - c.amount_paid),
+    0
+  );
+  const primaryContribution = memberContributions[0];
+  const lastPaid = memberContributions.find((c) => c.amount_paid > 0);
+
+  const unit = {
+    unitNumber: primaryContribution ? `Plot ${primaryContribution.plot_id}` : '—',
+    block: '—',
+    type: 'residential' as const,
+    sizeSqm: 0,
+    bedrooms: 0,
+    bathrooms: 0,
+    parkingBays: 0,
+    status: 'occupied' as const,
+    monthlyLevy: primaryContribution?.amount_due ?? 0,
+    arrearsBalance,
+    tenantName: user ? `${user.first_name} ${user.last_name}`.trim() : 'Tenant',
+    tenantEmail: user?.email ?? '—',
+    tenantPhone: '—',
+    leaseStatus: 'active' as const,
+    leaseStart: '',
+    leaseEnd: '',
+    lastPaymentAmount: lastPaid?.amount_paid,
+    lastPaymentDate: lastPaid?.due_date,
+  };
+
   const isOverdue = unit.arrearsBalance > 0;
 
   return (
@@ -114,7 +193,7 @@ export default function TenantDashboardPage() {
               },
               {
                 label: 'Open Work Orders',
-                value: `${TENANT_WOS.filter((w) => w.status !== 'closed' && w.status !== 'cancelled').length} active`,
+                value: `${tenantWorkOrders.filter((w) => w.status !== 'closed' && w.status !== 'cancelled').length} active`,
                 icon: Wrench,
                 color: 'text-blue-400',
                 bg: 'bg-blue-500/10',
@@ -309,12 +388,12 @@ export default function TenantDashboardPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {TENANT_TXNS.length === 0 ? (
+                      {tenantTxns.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground text-sm">No transactions found</td>
                         </tr>
                       ) : (
-                        TENANT_TXNS.map((txn) => (
+                        tenantTxns.map((txn) => (
                           <tr key={txn.id} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
                             <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{txn.date}</td>
                             <td className="px-4 py-3 text-foreground max-w-[200px] truncate">{txn.description}</td>
@@ -345,18 +424,18 @@ export default function TenantDashboardPage() {
           {activeTab === 'maintenance' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">{TENANT_WOS.length} work order{TENANT_WOS.length !== 1 ? 's' : ''} for your unit</p>
+                <p className="text-sm text-muted-foreground">{tenantWorkOrders.length} work order{tenantWorkOrders.length !== 1 ? 's' : ''} for your unit</p>
                 <ReadOnlyBadge />
               </div>
 
-              {TENANT_WOS.length === 0 ? (
+              {tenantWorkOrders.length === 0 ? (
                 <div className="card-base p-12 text-center">
                   <Wrench size={32} className="text-muted-foreground mx-auto mb-3" />
                   <p className="text-sm text-muted-foreground">No maintenance requests for your unit</p>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {TENANT_WOS.map((wo) => (
+                  {tenantWorkOrders.map((wo) => (
                     <div key={wo.id} className="card-base p-5">
                       <div className="flex items-start justify-between gap-4 mb-3">
                         <div className="flex items-center gap-3">
@@ -424,13 +503,13 @@ export default function TenantDashboardPage() {
           {/* ── Tab: Notices ────────────────────────────────────────────── */}
           {activeTab === 'notices' && (
             <div className="space-y-3">
-              {MOCK_NOTICES.length === 0 ? (
+              {notices.length === 0 ? (
                 <div className="card-base p-12 text-center">
                   <Bell size={32} className="text-muted-foreground mx-auto mb-3" />
                   <p className="text-sm text-muted-foreground">No notices at this time</p>
                 </div>
               ) : (
-                MOCK_NOTICES.map((notice) => (
+                notices.map((notice) => (
                   <div key={notice.id} className={`card-base p-5 border-l-4 ${
                     notice.priority === 'urgent' ? 'border-l-red-500' :
                     notice.priority === 'normal' ? 'border-l-primary' : 'border-l-blue-500'

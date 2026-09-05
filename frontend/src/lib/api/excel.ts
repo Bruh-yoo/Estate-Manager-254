@@ -39,7 +39,8 @@ export interface ExcelPreviewResult {
 export interface ExcelImportResult {
   status: string;
   imported_rows: number;
-  errors: string[];
+  skipped_rows?: number;
+  errors?: Array<{ sheet?: string; row?: number; message: string }>;
   message: string;
 }
 

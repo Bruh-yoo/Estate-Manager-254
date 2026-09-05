@@ -12,8 +12,8 @@ import {
 import { useAuthStore } from '@/store/authStore';
 import { contributionsApi } from '@/lib/api/contributions';
 import { paymentsApi } from '@/lib/api/payments';
+import { communicationsApi } from '@/lib/api/communications';
 import type { ContributionResponse, PaymentResponse } from '@/types';
-import { MOCK_NOTICES } from '@/constants/mockData';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -49,15 +49,29 @@ export default function MemberPortalPage() {
   const [apiError, setApiError] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+  const [notices, setNotices] = useState<Array<{ id: string; title: string; body: string; publishedDate: string; publishedBy: string; priority: string }>>([]);
 
   useEffect(() => {
     Promise.all([
       contributionsApi.list({ skip: 0, limit: 10 }),
       paymentsApi.list({ skip: 0, limit: 10 }),
+      user?.id
+        ? communicationsApi.listMessages({ channel: 'in_app', limit: 10 })
+        : Promise.resolve({ items: [], total: 0 }),
     ])
-      .then(([c, p]) => {
+      .then(([c, p, messages]) => {
         setContributions(c);
         setPayments(p);
+        setNotices(
+          messages.items.map((m) => ({
+            id: String(m.id),
+            title: m.subject ?? 'Estate Notice',
+            body: m.content,
+            publishedDate: new Date(m.created_at).toLocaleDateString('en-KE'),
+            publishedBy: 'Estate Office',
+            priority: m.status === 'failed' ? 'urgent' : 'normal',
+          }))
+        );
         setApiError(false);
         setLoading(false);
       })
@@ -65,7 +79,7 @@ export default function MemberPortalPage() {
         setApiError(true);
         setLoading(false);
       });
-  }, []);
+  }, [user?.id]);
 
   const displayName = user ? `${user.first_name} ${user.last_name}`.trim() : 'Member';
   const totalDue = contributions.filter((c) => c.status !== 'paid').reduce((s, c) => s + c.amount_due, 0);
@@ -271,7 +285,10 @@ export default function MemberPortalPage() {
             </CardHeader>
             <CardContent className="pt-0">
               <div className="space-y-3">
-                {MOCK_NOTICES.map((notice) => (
+                {notices.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No estate notices at this time.</p>
+                ) : (
+                notices.map((notice) => (
                   <div key={notice.id} className="p-3 rounded-lg border border-border">
                     <div className="flex items-start gap-3">
                       <span className="text-lg flex-shrink-0">
@@ -284,7 +301,8 @@ export default function MemberPortalPage() {
                       </div>
                     </div>
                   </div>
-                ))}
+                ))
+                )}
               </div>
             </CardContent>
           </Card>

@@ -30,7 +30,7 @@ async def send_message(
     """Send a multi-channel message."""
     service = DomainServicesHub(db)
     message = await service.send_message(
-        recipient_id=UUID(data.recipient_id),
+        recipient_id=data.recipient_id,
         sender_id=current_user.id,
         message_type=data.message_type,
         channel=data.channel,
@@ -38,6 +38,15 @@ async def send_message(
         subject=data.subject,
     )
     await db.commit()
+
+    try:
+        from app.services.tasks import dispatch_communication_message
+
+        dispatch_communication_message.delay(message.id)
+    except Exception:
+        # Celery may be unavailable in local dev; message remains queued in DB.
+        pass
+
     return message
 
 

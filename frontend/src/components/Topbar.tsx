@@ -17,12 +17,6 @@ interface TopbarProps {
   sidebarCollapsed: boolean;
 }
 
-const MOCK_NOTIFICATIONS = [
-  { id: 'notif-1', icon: '🔴', msg: 'WO-2026-0047 critical — burst geyser A201', time: '2h ago' },
-  { id: 'notif-2', icon: '🟡', msg: 'Gate motor approval pending > KES 5,000', time: '5h ago' },
-  { id: 'notif-3', icon: '🔴', msg: 'Member KCA-001 — KES 32,300 arrears overdue', time: '1d ago' },
-  { id: 'notif-4', icon: '🟢', msg: 'M-Pesa payment received — KES 4,600', time: '2d ago' },
-];
 
 export default function Topbar({ onMobileMenuOpen }: TopbarProps) {
   const [notifOpen, setNotifOpen] = useState(false);
@@ -87,21 +81,13 @@ export default function Topbar({ onMobileMenuOpen }: TopbarProps) {
                 <span className="font-semibold text-sm">Notifications</span>
                 <span className="text-xs px-2 py-0.5 rounded-full font-semibold text-white"
                   style={{ backgroundColor: 'var(--danger)' }}>
-                  {MOCK_NOTIFICATIONS.length}
+                  0
                 </span>
               </div>
               <div className="divide-y divide-border max-h-72 overflow-y-auto scrollbar-thin">
-                {MOCK_NOTIFICATIONS.map((n) => (
-                  <div key={n.id} className="px-4 py-3 hover:bg-muted/50 transition-colors cursor-pointer">
-                    <div className="flex gap-2.5">
-                      <span className="text-base flex-shrink-0">{n.icon}</span>
-                      <div className="min-w-0">
-                        <p className="text-xs text-foreground leading-snug">{n.msg}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{n.time}</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+                  No notifications yet
+                </div>
               </div>
               <div className="px-4 py-2.5 border-t border-border">
                 <button className="text-xs font-semibold hover:underline" style={{ color: 'var(--accent)' }}>

@@ -2,7 +2,6 @@
  * SilverBirch Estate Manager — Properties Screen
  *
  * Uses React Query to fetch plots from GET /api/v1/properties.
- * Falls back to mock data when the backend is unavailable.
  * Features: shadcn/ui DataTable, column sorting, date-range filter,
  * bulk selection, CSV export, and category/status filters.
  *
@@ -27,25 +26,6 @@ import Icon from '@/components/ui/AppIcon';
 import CreatePropertyModal from './components/CreatePropertyModal';
 import EditPropertyModal from './components/EditPropertyModal';
 
-
-// ─── Mock fallback data ───────────────────────────────────────────────────────
-// MOCK: swap for real endpoint when backend exists
-const MOCK_PROPERTIES: PlotResponse[] = [
-  { id: 1, plot_number: 'A101', block: 'Block A', size_sq_m: 72, size_sq_f: 775, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 2, plot_number: 'A102', block: 'Block A', size_sq_m: 68, size_sq_f: 732, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 3, plot_number: 'A201', block: 'Block A', size_sq_m: 85, size_sq_f: 915, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 4, plot_number: 'B101', block: 'Block B', size_sq_m: 120, size_sq_f: 1292, category: 'residential', type: 'detached', status: 'occupied' },
-  { id: 5, plot_number: 'B102', block: 'Block B', size_sq_m: 118, size_sq_f: 1270, category: 'residential', type: 'detached', status: 'available' },
-  { id: 6, plot_number: 'B201', block: 'Block B', size_sq_m: 78, size_sq_f: 840, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 7, plot_number: 'C101', block: 'Block C', size_sq_m: 210, size_sq_f: 2260, category: 'residential', type: 'detached', status: 'occupied' },
-  { id: 8, plot_number: 'C102', block: 'Block C', size_sq_m: 42, size_sq_f: 452, category: 'residential', type: 'apartment', status: 'reserved' },
-  { id: 9, plot_number: 'C201', block: 'Block C', size_sq_m: 76, size_sq_f: 818, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 10, plot_number: 'D101', block: 'Block D', size_sq_m: 135, size_sq_f: 1453, category: 'residential', type: 'semi-detached', status: 'occupied' },
-  { id: 11, plot_number: 'D102', block: 'Block D', size_sq_m: 65, size_sq_f: 700, category: 'residential', type: 'apartment', status: 'maintenance' },
-  { id: 12, plot_number: 'D201', block: 'Block D', size_sq_m: 80, size_sq_f: 861, category: 'residential', type: 'apartment', status: 'occupied' },
-  { id: 13, plot_number: 'COM-01', block: 'Commercial', size_sq_m: 95, size_sq_f: 1023, category: 'commercial', type: undefined, status: 'occupied' },
-  { id: 14, plot_number: 'COM-02', block: 'Commercial', size_sq_m: 110, size_sq_f: 1184, category: 'commercial', type: undefined, status: 'available' },
-];
 
 // ─── Badge helpers ────────────────────────────────────────────────────────────
 
@@ -152,17 +132,9 @@ export default function PropertiesPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editProperty, setEditProperty] = useState<PlotResponse | null>(null);
 
-  // React Query: fetch properties from real API, fallback to mock on error
   const { data: rawProperties = [], isLoading, error } = useQuery<PlotResponse[]>({
     queryKey: ['properties'],
-    queryFn: async () => {
-      try {
-        return await propertiesApi.list({ skip: 0, limit: 200 });
-      } catch {
-        // MOCK: backend unavailable — using seed data
-        return MOCK_PROPERTIES;
-      }
-    },
+    queryFn: () => propertiesApi.list({ skip: 0, limit: 200 }),
     staleTime: 30_000,
   });
 
