@@ -34,7 +34,7 @@ This document records key decisions made during the Estate Manager project. Each
 | ID | Date | Decision | Category | Status | Reference |
 |----|------|----------|----------|--------|-----------|
 | D001 | 2026-07-19 | Use FastAPI for backend API | Technical | Accepted | [ADR-0001](docs/architecture/adr/0001-tech-stack.md) |
-| D002 | 2026-07-19 | Use Next.js 15 for frontend | Technical | Accepted | [ADR-0001](docs/architecture/adr/0001-tech-stack.md) |
+| D002 | 2026-07-19 | Use Next.js 16 for frontend (later upgraded from 15) | Technical | Accepted | [ADR-0001](docs/architecture/adr/0001-tech-stack.md) |
 | D003 | 2026-07-19 | Use PostgreSQL 15 for database | Technical | Accepted | [ADR-0001](docs/architecture/adr/0001-tech-stack.md) |
 | D004 | 2026-07-19 | Use Redis 7 for caching | Technical | Accepted | [ADR-0001](docs/architecture/adr/0001-tech-stack.md) |
 | D005 | 2026-07-19 | Use React Native for mobile | Technical | Accepted | [ADR-0001](docs/architecture/adr/0001-tech-stack.md) |

@@ -7,7 +7,7 @@ revision_history:
 author: "Estate Manager Team"
 approval_status: "Approved"
 related_documents:
-  - "docs/architecture/PHASE_1_ARCHITECTURE.md"
+    - "docs/architecture.md"
 ---
 
 # Additional Architecture Diagrams
@@ -344,5 +344,5 @@ mindmap
 
 ## Related Documents
 
-- [Phase 1 Architecture](PHASE_1_ARCHITECTURE.md)
+- [Phase 1 Architecture](../architecture.md)
 - [Technology Stack](docs/TECHNOLOGY_STACK.md)

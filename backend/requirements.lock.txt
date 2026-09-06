@@ -43,6 +43,8 @@ botocore==1.43.65
     # via
     #   boto3
     #   s3transfer
+cbor2==5.9.0
+    # via webauthn
 celery==5.6.3
     # via -r requirements.txt
 certifi==2026.7.22
@@ -235,6 +237,8 @@ pyasn1==0.6.4
     # via
     #   python-jose
     #   rsa
+pyasn1-modules==0.4.2
+    # via webauthn
 pybreaker==1.4.1
     # via -r requirements.txt
 pycparser==3.0
@@ -259,6 +263,10 @@ pydantic-settings==2.14.2
     #   langchain-community
 pyjwt==2.13.0
     # via twilio
+pyOpenSSL==26.4.0
+    # via webauthn
+pyotp==2.10.0
+    # via -r requirements.txt
 python-dateutil==2.9.0.post0
     # via
     #   botocore
@@ -279,6 +287,8 @@ pyyaml==6.0.3
     #   langchain-community
     #   langchain-core
     #   uvicorn
+qrcode==8.2
+    # via -r requirements.txt
 redis==8.1.0
     # via -r requirements.txt
 regex==2026.7.19
@@ -379,6 +389,8 @@ watchfiles==1.2.0
 wcwidth==0.8.2
     # via prompt-toolkit
 weaviate-client==4.22.0
+    # via -r requirements.txt
+webauthn==2.8.0
     # via -r requirements.txt
 websockets==15.0.1
     # via

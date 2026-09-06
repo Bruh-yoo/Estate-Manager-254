@@ -28,7 +28,7 @@ async def test_create_meeting(client: AsyncClient, test_token: str):
     meeting_data = {
         "title": "Monthly Board Meeting",
         "meeting_type": "board",
-        "meeting_date": datetime.utcnow().isoformat(),
+        "scheduled_at": datetime.utcnow().isoformat(),
         "location": "Conference Room",
         "agenda": "Review budget and maintenance updates",
     }

@@ -37,7 +37,7 @@ slowapi = "^0.1.9"
 pybreaker = "^1.0.0"
 pydantic-settings = "^2.0.0"
 pyotp = "^2.9.0"
-pywebauthn = "^2.2.0"
+webauthn = "^2.2.0"
 qrcode = "^7.4.2"
 cryptography = "^42.0.0"
 

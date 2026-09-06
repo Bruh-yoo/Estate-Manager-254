@@ -7,21 +7,27 @@ Re-exports the root-level tabular reader and mapping engine.
 import sys
 from pathlib import Path
 
-root_excel_path = Path(__file__).parent.parent.parent.parent / "excel"
-if str(root_excel_path.resolve()) not in sys.path:
-    sys.path.insert(0, str(root_excel_path.resolve()))
+# Insert the REPO ROOT (parent of the root-level "excel" package) into
+# sys.path, then import "excel.*" as a proper package. Inserting the
+# "excel" directory itself and doing bare imports (e.g. "from tabular_reader
+# import ...") breaks the relative imports used inside that package
+# (e.g. "from .csv_parser import csv_parser"), because the module would then
+# load with no parent package context.
+repo_root = Path(__file__).parent.parent.parent.parent
+if str(repo_root.resolve()) not in sys.path:
+    sys.path.insert(0, str(repo_root.resolve()))
 
 try:
-    from parser import ExcelParser, excel_parser
-    from csv_parser import CSVParser, csv_parser
-    from tabular_reader import (
+    from excel.parser import ExcelParser, excel_parser
+    from excel.csv_parser import CSVParser, csv_parser
+    from excel.tabular_reader import (
         TabularReader,
         tabular_reader,
         ALLOWED_EXTENSIONS,
         ALLOWED_CONTENT_TYPES,
     )
-    from mapping_engine import SheetMapping, SheetMappingEngine, mapping_engine
-    from models import TabularDocument, TabularSheet, ValidationResult, DocumentPreview
+    from excel.mapping_engine import SheetMapping, SheetMappingEngine, mapping_engine
+    from excel.models import TabularDocument, TabularSheet, ValidationResult, DocumentPreview
 except ImportError:
     class ExcelParser:
         def validate_file(self, path):

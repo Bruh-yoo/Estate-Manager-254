@@ -2,8 +2,12 @@
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token
+import uuid
+from app.models.user import User
+from app.core.security import get_password_hash
 
 
 @pytest.mark.asyncio
@@ -44,33 +48,36 @@ async def test_access_with_permissions(client: AsyncClient, test_token_with_perm
 
 
 @pytest.mark.asyncio
-async def test_permission_check_for_different_endpoints(client: AsyncClient):
+async def test_permission_check_for_different_endpoints(client: AsyncClient, db: AsyncSession):
     """Test that different endpoints require different permissions."""
-    # Token with members permissions
+    # Create a real DB user whose token only carries members:read.
+    user = User(
+        email=f"permcheck_{uuid.uuid4().hex[:8]}@example.com",
+        password_hash=get_password_hash("testpassword123"),
+        first_name="PermCheck",
+        last_name="User",
+        is_active=True,
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+
     token = create_access_token(
-        subject="00000000-0000-0000-0000-000000000000",
+        subject=str(user.id),
         permissions=["members:read"],
     )
-    
+    headers = {"Authorization": f"Bearer {token}"}
+
     # Should fail for properties endpoint
-    response = await client.get(
-        "/api/v1/properties",
-        headers={"Authorization": f"Bearer {token}"},
-    )
+    response = await client.get("/api/v1/properties", headers=headers)
     assert response.status_code == 403
-    
+
     # Should fail for contributions endpoint
-    response = await client.get(
-        "/api/v1/contributions",
-        headers={"Authorization": f"Bearer {token}"},
-    )
+    response = await client.get("/api/v1/contributions", headers=headers)
     assert response.status_code == 403
-    
+
     # Should fail for payments endpoint
-    response = await client.get(
-        "/api/v1/payments",
-        headers={"Authorization": f"Bearer {token}"},
-    )
+    response = await client.get("/api/v1/payments", headers=headers)
     assert response.status_code == 403
 
 

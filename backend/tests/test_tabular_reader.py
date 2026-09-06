@@ -11,10 +11,10 @@ import openpyxl
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT / "excel") not in sys.path:
-    sys.path.insert(0, str(ROOT / "excel"))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-from tabular_reader import TabularReader  # noqa: E402
+from excel.tabular_reader import TabularReader  # noqa: E402
 
 
 @pytest.fixture

@@ -6,6 +6,7 @@ used in estate management data import.
 """
 
 from typing import Any, Optional
+from datetime import date, datetime
 
 import openpyxl
 from openpyxl import Workbook
@@ -183,11 +184,11 @@ class ExcelParser:
             return None
         
         # Handle dates
-        if isinstance(value, openpyxl.datetime.date):
+        if isinstance(value, date):
             return value.isoformat()
-        
+
         # Handle datetime
-        if isinstance(value, openpyxl.datetime.datetime):
+        if isinstance(value, datetime):
             return value.isoformat()
         
         # Handle percentages

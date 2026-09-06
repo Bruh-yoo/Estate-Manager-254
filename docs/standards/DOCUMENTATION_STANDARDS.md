@@ -157,7 +157,6 @@ Date: {date}
 ```
 docs/
 ├── architecture/
-│   ├── PHASE_1_ARCHITECTURE.md
 │   ├── PHASE_2_DATABASE.md
 │   ├── PHASE_4_BACKEND.md
 │   └── adr/

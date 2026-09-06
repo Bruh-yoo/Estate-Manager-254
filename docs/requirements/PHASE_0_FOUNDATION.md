@@ -126,7 +126,7 @@ To build an enterprise-grade, scalable, and secure estate management platform th
 - **Validation**: Pydantic
 
 ### Frontend
-- **Framework**: Next.js 15 (React 19)
+- **Framework**: Next.js 16 (React 19)
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS
 - **Components**: shadcn/ui

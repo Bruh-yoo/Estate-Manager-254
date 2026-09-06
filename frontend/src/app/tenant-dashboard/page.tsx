@@ -84,7 +84,7 @@ export default function TenantDashboardPage() {
 
   const { data: contributions = [] } = useQuery({
     queryKey: ['tenant-contributions', user?.id],
-    queryFn: () => contributionsApi.list({ skip: 0, limit: 100 }),
+    queryFn: () => contributionsApi.list(0, 100),
     enabled: Boolean(user?.id),
   });
 
@@ -133,7 +133,9 @@ export default function TenantDashboardPage() {
     body: m.content,
     publishedDate: new Date(m.created_at).toLocaleDateString('en-KE'),
     publishedBy: 'Estate Office',
-    priority: 'normal' as const,
+    priority: 'normal' as 'normal' | 'urgent',
+    category: 'General' as const,
+    expiryDate: undefined,
   }));
 
   const arrearsBalance = memberContributions.reduce(

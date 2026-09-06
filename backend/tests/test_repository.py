@@ -200,6 +200,7 @@ async def test_penalty_strategies():
 @pytest.mark.asyncio
 async def test_notification_observers():
     """Test notification observer pattern."""
+    from unittest.mock import AsyncMock, patch
     from app.services.notifications import (
         Event, EmailNotification, SMSNotification,
         PushNotification, WhatsAppNotification
@@ -212,15 +213,17 @@ async def test_notification_observers():
         recipient="test@example.com"
     )
 
-    # Test Email notification
+    # Test Email notification (mock SMTP-backed send so no server is required)
     email_observer = EmailNotification()
+    email_observer.email_service.send_email = AsyncMock(return_value=True)
     result = await email_observer.notify(event)
     assert result is True
 
-    # Test SMS notification
-    sms_observer = SMSNotification()
-    result = await sms_observer.notify(event)
-    assert result is True
+    # Test SMS notification (mock the Twilio client)
+    with patch("twilio.rest.Client"):
+        sms_observer = SMSNotification()
+        result = await sms_observer.notify(event)
+        assert result is True
 
     # Test Push notification
     push_observer = PushNotification()
@@ -236,6 +239,7 @@ async def test_notification_observers():
 @pytest.mark.asyncio
 async def test_notification_dispatcher():
     """Test notification dispatcher."""
+    from unittest.mock import AsyncMock, patch
     from app.services.notifications import (
         Event, EmailNotification, SMSNotification, NotificationDispatcher
     )
@@ -251,13 +255,15 @@ async def test_notification_dispatcher():
 
     # Add observers to dispatcher
     email_observer = EmailNotification()
+    email_observer.email_service.send_email = AsyncMock(return_value=True)
     sms_observer = SMSNotification()
 
     dispatcher.add_observer(email_observer)
     dispatcher.add_observer(sms_observer)
 
-    # Dispatch event
-    results = await dispatcher.dispatch(event)
+    # Dispatch event (mock external I/O so no SMTP/Twilio server is required)
+    with patch("twilio.rest.Client"):
+        results = await dispatcher.dispatch(event)
     assert len(results) == 2
     assert all(results)
 

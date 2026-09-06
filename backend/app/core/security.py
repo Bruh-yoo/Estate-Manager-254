@@ -232,52 +232,68 @@ def decode_token(token: str) -> dict:
 # Security Headers Middleware
 # =========================================================================
 
+class SecurityHeadersMiddleware:
+    """Pure-ASGI middleware that attaches security headers to every response.
+
+    Implemented as pure ASGI (not ``@app.middleware`` / ``BaseHTTPMiddleware``) so
+    escaped exceptions propagate cleanly to Starlette's ``ServerErrorMiddleware``
+    for the generic 500 handler.
+    """
+
+    _HEADERS = {
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "x-xss-protection": "1; mode=block",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "permissions-policy": "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+        "content-security-policy": "; ".join(
+            [
+                "default-src 'self'",
+                "script-src 'self'",
+                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+                "img-src 'self' data: https://*",
+                "font-src 'self' https://fonts.gstatic.com",
+                "connect-src 'self' https://api.openai.com",
+                "frame-ancestors 'none'",
+                "base-uri 'self'",
+                "form-action 'self'",
+            ]
+        ),
+        "cross-origin-opener-policy": "same-origin",
+        "cross-origin-embedder-policy": "require-corp",
+        "cross-origin-resource-policy": "same-origin",
+    }
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers") or [])
+                for name, value in self._HEADERS.items():
+                    raw_name = name.encode("latin-1")
+                    if not any(h[0] == raw_name for h in headers):
+                        headers.append((raw_name, value.encode("latin-1")))
+                message = dict(message, headers=headers)
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
 def setup_security(app):
     """
     Setup security headers middleware for the application.
+
+    Uses a pure-ASGI middleware so that unhandled exceptions propagate cleanly
+    to the generic 500 handler without the BaseHTTPMiddleware re-raise conflict.
     """
-    @app.middleware("http")
-    async def add_security_headers(request, call_next):
-        response = await call_next(request)
-
-        # Prevent MIME type sniffing
-        response.headers["X-Content-Type-Options"] = "nosniff"
-
-        # Prevent clickjacking by disallowing framing
-        response.headers["X-Frame-Options"] = "DENY"
-
-        # Enable XSS filter in browsers
-        response.headers["X-XSS-Protection"] = "1; mode=block"
-
-        # Force HTTPS for 1 year
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
-
-        # Referrer Policy
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-
-        # Permissions Policy
-        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), interest-cohort=()"
-
-        # Strict Content Security Policy
-        csp_directives = [
-            "default-src 'self'",
-            "script-src 'self'",
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            "img-src 'self' data: https://*",
-            "font-src 'self' https://fonts.gstatic.com",
-            "connect-src 'self' https://api.openai.com",
-            "frame-ancestors 'none'",
-            "base-uri 'self'",
-            "form-action 'self'",
-        ]
-        response.headers["Content-Security-Policy"] = "; ".join(csp_directives)
-
-        # Cross-Origin Policies
-        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
-        response.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
-        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
-
-        return response
+    app.add_middleware(SecurityHeadersMiddleware)
 
 
 async def get_current_user(*args, **kwargs):

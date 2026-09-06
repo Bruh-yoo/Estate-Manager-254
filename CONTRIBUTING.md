@@ -12,8 +12,8 @@
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/estate-manager.git
-cd estate-manager
+git clone https://github.com/Bruh-yoo/Estate-Manager-254.git
+cd Estate-Manager-254
 
 # Create environment file
 cp .env.example .env   # edit .env and fill in secrets

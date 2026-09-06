@@ -109,8 +109,8 @@ class MaintenanceWorkOrder(Base):
     __tablename__ = "maintenance_work_orders"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    request_id: Mapped[int] = mapped_column(
-        ForeignKey("maintenance_requests.id", ondelete="CASCADE"), nullable=False, index=True
+    request_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("maintenance_requests.id", ondelete="CASCADE"), nullable=True, index=True
     )
     plot_id: Mapped[int] = mapped_column(
         ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True

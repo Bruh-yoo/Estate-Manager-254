@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Security Vulnerability
-    url: https://github.com/Bryan-LABS/estate-manager/security/advisories/new
+    url: https://github.com/Bruh-yoo/Estate-Manager-254/security/advisories/new
     about: Report a security vulnerability
   - name: Documentation
-    url: https://github.com/Bryan-LABS/estate-manager/issues/new?template=bug_report.md
+    url: https://github.com/Bruh-yoo/Estate-Manager-254/issues/new?template=bug_report.md
     about: Report documentation issues

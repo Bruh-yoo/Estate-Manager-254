@@ -3,9 +3,9 @@ Tests for Finance module - GL accounting, transactions, reconciliation.
 """
 
 import pytest
+import pytest_asyncio
 from datetime import date, timedelta
 from decimal import Decimal
-from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +19,18 @@ from app.schemas.finance import (
     ReconciliationCreate,
 )
 from app.services.finance import FinanceService
+
+
+@pytest_asyncio.fixture
+async def finance_user_id(test_user: dict):
+    """Real user id (FK-valid) to use as created_by/generated_by in finance tests.
+
+    Postgres enforces the created_by/generated_by foreign keys against users.id,
+    so tests must reference a row that actually exists rather than a random
+    uuid4() value. SQLite (the old test fallback) does not enforce foreign keys
+    by default, which is why this bug was previously silent.
+    """
+    return test_user["id"]
 
 
 class TestGLAccounts:
@@ -138,11 +150,11 @@ class TestTransactions:
 
     @pytest.mark.asyncio
     async def test_create_transaction_debit(
-        self, db: AsyncSession, gl_account: GLAccount
+        self, db: AsyncSession, gl_account: GLAccount, finance_user_id
     ):
         """Test creating a debit transaction."""
         service = FinanceService(db)
-        user_id = uuid4()
+        user_id = finance_user_id
 
         data = TransactionCreate(
             gl_account_id=gl_account.id,
@@ -168,11 +180,11 @@ class TestTransactions:
 
     @pytest.mark.asyncio
     async def test_create_transaction_credit(
-        self, db: AsyncSession, gl_account: GLAccount
+        self, db: AsyncSession, gl_account: GLAccount, finance_user_id
     ):
         """Test creating a credit transaction."""
         service = FinanceService(db)
-        user_id = uuid4()
+        user_id = finance_user_id
 
         # First add balance
         data1 = TransactionCreate(
@@ -206,11 +218,11 @@ class TestTransactions:
 
     @pytest.mark.asyncio
     async def test_list_transactions(
-        self, db: AsyncSession, gl_account: GLAccount
+        self, db: AsyncSession, gl_account: GLAccount, finance_user_id
     ):
         """Test listing transactions with filtering."""
         service = FinanceService(db)
-        user_id = uuid4()
+        user_id = finance_user_id
 
         # Create transactions on different dates
         for i in range(3):
@@ -241,10 +253,10 @@ class TestReconciliation:
     """Reconciliation tests."""
 
     @pytest.fixture
-    async def reconciliation_account(self, db: AsyncSession):
+    async def reconciliation_account(self, db: AsyncSession, finance_user_id):
         """Create account with transactions for reconciliation."""
         service = FinanceService(db)
-        user_id = uuid4()
+        user_id = finance_user_id
 
         # Create account
         data = GLAccountCreate(
@@ -271,11 +283,11 @@ class TestReconciliation:
 
     @pytest.mark.asyncio
     async def test_create_reconciliation_balanced(
-        self, db: AsyncSession, reconciliation_account: GLAccount
+        self, db: AsyncSession, reconciliation_account: GLAccount, finance_user_id
     ):
         """Test creating balanced reconciliation."""
         service = FinanceService(db)
-        user_id = uuid4()
+        user_id = finance_user_id
 
         # Account balance is 1500 (3 x 500 debits)
         recon_data = ReconciliationCreate(
@@ -293,11 +305,11 @@ class TestReconciliation:
 
     @pytest.mark.asyncio
     async def test_create_reconciliation_unbalanced(
-        self, db: AsyncSession, reconciliation_account: GLAccount
+        self, db: AsyncSession, reconciliation_account: GLAccount, finance_user_id
     ):
         """Test creating unbalanced reconciliation."""
         service = FinanceService(db)
-        user_id = uuid4()
+        user_id = finance_user_id
 
         recon_data = ReconciliationCreate(
             gl_account_id=reconciliation_account.id,
@@ -317,10 +329,10 @@ class TestTrialBalance:
     """Trial balance tests."""
 
     @pytest.mark.asyncio
-    async def test_generate_trial_balance(self, db: AsyncSession):
+    async def test_generate_trial_balance(self, db: AsyncSession, finance_user_id):
         """Test generating trial balance."""
         service = FinanceService(db)
-        user_id = uuid4()
+        user_id = finance_user_id
 
         # Create accounts of different types
         accounts_data = [
@@ -351,10 +363,10 @@ class TestCashFlowForecast:
     """Cash flow forecast tests."""
 
     @pytest.mark.asyncio
-    async def test_create_cash_flow_forecast(self, db: AsyncSession):
+    async def test_create_cash_flow_forecast(self, db: AsyncSession, finance_user_id):
         """Test creating cash flow forecast."""
         service = FinanceService(db)
-        user_id = uuid4()
+        user_id = finance_user_id
 
         forecast = await service.create_cash_flow_forecast(
             month=8,
@@ -373,10 +385,10 @@ class TestCashFlowForecast:
         assert forecast.projected_closing_balance == Decimal("12000.00")
 
     @pytest.mark.asyncio
-    async def test_list_cash_flow_forecasts(self, db: AsyncSession):
+    async def test_list_cash_flow_forecasts(self, db: AsyncSession, finance_user_id):
         """Test listing cash flow forecasts."""
         service = FinanceService(db)
-        user_id = uuid4()
+        user_id = finance_user_id
 
         # Create forecasts for multiple months
         for month in range(1, 4):

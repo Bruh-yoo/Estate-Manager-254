@@ -88,7 +88,7 @@ export const authApi = {
   /**
    * Enable MFA (verify setup)
    */
-  async verifyMfaSetup(secret: str, code: string): Promise<any> {
+  async verifyMfaSetup(secret: string, code: string): Promise<any> {
     return apiClient.post('/auth/mfa/verify', {
       secret,
       code,

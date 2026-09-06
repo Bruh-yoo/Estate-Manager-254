@@ -76,11 +76,11 @@
 
 ### H2 — Install command inconsistent with CI (High)
 
-**Finding**: `README.md` and `backend/README.md` both instructed `poetry install` for the backend. The actual CI workflow (`ci.yml`) uses `pip install -r requirements.txt -r requirements-dev.txt`. This means a developer following the README would have a different environment from CI.
+**Finding**: `README.md` and `backend/README.md` both instructed `poetry install` for the backend. The actual CI and Docker workflow uses `pip install -r requirements.lock.txt -r requirements-dev.txt`. This means a developer following the README would have a different environment from CI.
 
 **Files changed**:
-- `README.md` — changed `poetry install` to `pip install -r requirements.txt -r requirements-dev.txt`; added `pip install` step before test commands
-- `backend/README.md` — same fix; added note that `pyproject.toml`/`poetry.lock` exist for tooling compatibility but pip is the canonical install path; expanded test command from `test_auth.py` only to full `tests/` suite
+- `README.md` — changed backend install guidance to `pip install -r requirements.lock.txt -r requirements-dev.txt`; added the canonical pinned install note before local runtime setup
+- `backend/README.md` — same fix; added note that `pyproject.toml`/`poetry.lock` exist for tooling compatibility but `requirements.lock.txt` is the canonical pinned install used by CI and Docker
 
 ---
 

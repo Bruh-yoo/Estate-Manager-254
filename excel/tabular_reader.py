@@ -74,6 +74,7 @@ class TabularReader:
                 )
             )
         else:
+            total_data_rows = 0
             for sheet in document.sheets:
                 if not sheet.headers:
                     issues.append(
@@ -91,6 +92,17 @@ class TabularReader:
                             sheet=sheet.name,
                         )
                     )
+                total_data_rows += sheet.row_count
+
+            # A file that only contains headers cannot be imported, so it is
+            # considered invalid even though the sheet itself parsed cleanly.
+            if total_data_rows == 0:
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        message="File contains no data rows to import",
+                    )
+                )
 
         return ValidationResult(
             valid=not any(issue.severity == "error" for issue in issues),

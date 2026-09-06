@@ -2,7 +2,7 @@ name: CD Pipeline
 
 on:
   push:
-    branches: [ main ]
+    branches: [ master ]
   workflow_dispatch:
 
 env:
@@ -22,6 +22,20 @@ jobs:
   # ---------------------------------------------------------------------------
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: test_estate_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,7 +97,7 @@ jobs:
   build-and-push:
     needs: validate
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/master'
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -140,7 +154,7 @@ jobs:
   deploy:
     needs: build-and-push
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/master'
     steps:
       - uses: actions/checkout@v4
 
@@ -190,13 +204,15 @@ jobs:
 
           # Deploy backend container
           ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
+            umask 077 &&
+            printf 'DATABASE_URL=%s\n' '${DATABASE_URL}' > /tmp/estate-backend.env &&
             docker pull ${IMAGE} &&
             docker stop estate-backend || true &&
             docker rm estate-backend || true &&
             docker run -d --name estate-backend \
               -p 8000:8000 \
               --restart unless-stopped \
-              -e DATABASE_URL='${DATABASE_URL}' \
+              --env-file /tmp/estate-backend.env \
               ${IMAGE}
           "
 
@@ -209,7 +225,7 @@ jobs:
               docker run -d --name estate-backend \
                 -p 8000:8000 \
                 --restart unless-stopped \
-                -e DATABASE_URL='${DATABASE_URL}' \
+                --env-file /tmp/estate-backend.env \
                 ${REGISTRY}/${IMAGE_NAME}-backend:latest
             "
             exit 1
@@ -218,10 +234,12 @@ jobs:
           # Run database migrations
           ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
             docker run --rm \
-              -e DATABASE_URL='${DATABASE_URL}' \
+              --env-file /tmp/estate-backend.env \
               ${IMAGE} \
               alembic upgrade head
           "
+
+          ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "rm -f /tmp/estate-backend.env"
           echo "Deploy complete: ${VERSION}"
           DEPLOY_SCRIPT
           chmod +x /tmp/deploy.sh
@@ -248,7 +266,7 @@ jobs:
   notify:
     needs: [validate, build-and-push, deploy]
     runs-on: ubuntu-latest
-    if: always() && github.ref == 'refs/heads/main'
+    if: always() && github.ref == 'refs/heads/master'
     steps:
       - name: Notify deploy result
         run: |

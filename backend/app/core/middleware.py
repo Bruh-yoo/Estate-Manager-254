@@ -20,6 +20,7 @@ from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from starlette.middleware.cors import CORSMiddleware
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import settings
 
@@ -28,6 +29,83 @@ from app.core.config import settings
 # =========================================================================
 
 MAX_REQUEST_SIZE = 10 * 1024 * 1024  # 10MB
+
+
+class EstateCoreMiddleware:
+    """Pure-ASGI core middleware for request IDs, size limits, and logging.
+
+    Implemented as a pure-ASGI middleware (rather than ``@app.middleware`` /
+    ``BaseHTTPMiddleware``) so that unhandled exceptions propagate cleanly up to
+    FastAPI/Starlette's ``ServerErrorMiddleware``. The generic 500 handler can
+    then return its response without the ``BaseHTTPMiddleware`` "re-raise after
+    response sent" task-group conflict that would otherwise surface as an
+    ``ExceptionGroup`` when the app is driven in-process (e.g. httpx
+    ASGITransport).
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = {}
+        for key, value in scope.get("headers", []):
+            headers[key.decode("latin-1").lower()] = value.decode("latin-1")
+
+        request_id = headers.get("x-request-id", str(uuid.uuid4()))
+        scope.setdefault("state", {})["request_id"] = request_id
+
+        method = scope.get("method", "")
+
+        # Reject oversized requests via Content-Length (primary DoS protection).
+        if method in ("POST", "PUT", "PATCH"):
+            content_length = headers.get("content-length")
+            if content_length and content_length.isdigit() and int(content_length) > MAX_REQUEST_SIZE:
+                response = JSONResponse(
+                    status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
+                    content={"success": False, "message": "Request body too large"},
+                )
+                await response(scope, receive, send)
+                return
+
+        start_time = time.time()
+        status_holder = {"code": None}
+
+        async def send_with_meta(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                status_holder["code"] = message.get("status", 200)
+                mheaders = list(message.get("headers") or [])
+                mheaders.append((b"x-request-id", request_id.encode("latin-1")))
+                message = dict(message, headers=mheaders)
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_meta)
+        except Exception as exc:
+            logger.error(
+                "request_failed",
+                method=method,
+                path=scope.get("path", ""),
+                request_id=request_id,
+                error=str(exc),
+            )
+            raise
+
+        duration_ms = round((time.time() - start_time) * 1000, 2)
+        logger.info(
+            "request_completed",
+            method=method,
+            path=scope.get("path", ""),
+            status_code=status_holder["code"],
+            duration_ms=duration_ms,
+            request_id=request_id,
+        )
+
+
+logger = structlog.get_logger()
 
 
 def setup_middleware(app):
@@ -104,86 +182,12 @@ def setup_middleware(app):
     )
 
     # =========================================================================
-    # Request Logging Middleware
+    # Core Request Middleware (request ID, size limit, request logging)
     # =========================================================================
 
-    # Get structlog logger for structured logging
-    logger = structlog.get_logger()
-
-    @app.middleware("http")
-    async def add_request_id_header(request, call_next):
-        """
-        Add request ID for distributed tracing.
-
-        This middleware adds a unique request ID to each request.
-        The ID is taken from the X-Request-ID header if present,
-        otherwise a new UUID is generated.
-        """
-        request_id = request.headers.get("x-request-id", str(uuid.uuid4()))
-        request.state.request_id = request_id
-
-        response = await call_next(request)
-        response.headers["x-request-id"] = request_id
-
-        return response
-
-    # =========================================================================
-    # Request Size Limit Middleware
-    # =========================================================================
-
-    @app.middleware("http")
-    async def check_request_size(request, call_next):
-        """
-        Prevent oversized requests (DoS protection).
-        """
-        if request.method in ["POST", "PUT", "PATCH"]:
-            content_length = request.headers.get("content-length")
-            if content_length and int(content_length) > MAX_REQUEST_SIZE:
-                return JSONResponse(
-                    status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
-                    content={"success": False, "message": "Request body too large"},
-                )
-
-            # Slow-path: read and count bytes for chunked / no Content-Length requests.
-            # Use request.body() (not request.stream()) so the body is cached and
-            # still available for FastAPI to parse afterward. Streaming consumes
-            # the body, causing every POST/PUT/PATCH to fail with 422 "Field required".
-            try:
-                body = await request.body()
-            except Exception:
-                return await call_next(request)
-            body_size = len(body or b"")
-            if body_size > MAX_REQUEST_SIZE:
-                return JSONResponse(
-                    status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
-                    content={"success": False, "message": "Request body too large"},
-                )
-
-        return await call_next(request)
-
-    @app.middleware("http")
-    async def log_requests(request, call_next):
-        """
-        Log all HTTP requests.
-        """
-        # Record start time for duration calculation
-        start_time = time.time()
-        request_id = getattr(request.state, "request_id", "unknown")
-
-        # Process the request through the application
-        response = await call_next(request)
-
-        # Calculate request duration
-        duration = time.time() - start_time
-
-        # Log the request with structured data
-        logger.info(
-            "request_completed",
-            method=request.method,
-            path=request.url.path,
-            status_code=response.status_code,
-            duration_ms=round(duration * 1000, 2),
-            request_id=request_id,
-        )
-
-        return response
+    # Pure-ASGI core middleware. Using a pure-ASGI middleware (instead of
+    # @app.middleware / BaseHTTPMiddleware) ensures unhandled exceptions
+    # propagate cleanly to ServerErrorMiddleware so the generic 500 handler
+    # can return a response without the BaseHTTPMiddleware task-group
+    # re-raise conflict.
+    app.add_middleware(EstateCoreMiddleware)

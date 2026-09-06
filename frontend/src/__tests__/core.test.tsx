@@ -137,7 +137,7 @@ describe('Authentication', () => {
       React.useEffect(() => {
         // ANTI-PATTERN: This should NOT happen in production code
         // localStorage.setItem('access_token', 'fake-token');
-        return null;
+        return undefined;
       }, []);
       return <div>Test</div>;
     };
@@ -152,7 +152,7 @@ describe('Authentication', () => {
       React.useEffect(() => {
         // ANTI-PATTERN: This should NOT happen
         // sessionStorage.setItem('refresh_token', 'fake-token');
-        return null;
+        return undefined;
       }, []);
       return <div>Test</div>;
     };

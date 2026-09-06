@@ -114,6 +114,6 @@ You can check out the [Next.js GitHub repository](https://github.com/vercel/next
 
 ## 🙏 Acknowledgments
 
-- Built with Next.js 15 and React 19
+- Built with Next.js 16 and React 19
 - Styled with Tailwind CSS
 - UI components from shadcn/ui

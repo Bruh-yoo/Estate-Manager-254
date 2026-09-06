@@ -83,8 +83,8 @@ export default function MemberPortalPage() {
 
   useEffect(() => {
     Promise.all([
-      contributionsApi.list({ skip: 0, limit: 10 }),
-      paymentsApi.list({ skip: 0, limit: 10 }),
+      contributionsApi.list(0, 10),
+      paymentsApi.list(0, 10),
       user?.id
         ? communicationsApi.listMessages({ channel: 'in_app', limit: 10 })
         : Promise.resolve({ items: [], total: 0 }),

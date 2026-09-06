@@ -37,6 +37,6 @@ Use `0000-template.md` as the template for new ADRs.
 
 ## Related Documents
 
-- [Phase 1 Architecture](PHASE_1_ARCHITECTURE.md)
+- [Phase 1 Architecture](../architecture.md)
 - [Decision Log](../governance/DECISION_LOG.md)
 - [Coding Standards](../../standards/CODING_STANDARDS.md)

@@ -28,17 +28,8 @@ from app.main import app
 # Test password loaded from environment — matches TEST_USER_PASSWORD in test_auth.py
 TEST_USER_PASSWORD = os.getenv("TEST_USER_PASSWORD", "testpassword123")
 
-<<<<<<< HEAD
 # Detect CI environments
 IS_CI_ENVIRONMENT = bool(os.getenv("CI") or os.getenv("GITHUB_ACTIONS") or os.getenv("GITLAB_CI"))
-=======
-if os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1":
-    if os.getenv("GITHUB_ACTIONS") == "true":
-        raise RuntimeError(
-            "SQLite fallback disabled in CI — set DATABASE_URL to a real Postgres instance."
-        )
-    settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
->>>>>>> 1c23e10e362e4cbd921ef2215e49130302e95d24
 
 # Check for dangerous SQLite fallback attempt in CI
 if IS_CI_ENVIRONMENT and os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1":
@@ -83,7 +74,7 @@ if not _test_url:
 
 if _test_url:
     if _test_url.startswith("sqlite"):
-        # SQLite URLs (e.g. sqlite+aiosqlite:///:memory:) are fragile
+        # SQLite URLs (e.g sqlite+aiosqlite:///:memory:) are fragile
         # when passed through urlparse/urlunparse - preserve as-is.
         test_url = _test_url
     else:
@@ -237,7 +228,10 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
     Yields:
         AsyncClient: HTTPX async client
     """
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as c:
         yield c
 
 
@@ -357,3 +351,34 @@ async def security_user_token(test_user: dict, db: AsyncSession) -> str:
         roles=["security"],
     )
     return token
+
+
+@pytest_asyncio.fixture
+async def test_token_with_permissions(db: AsyncSession) -> str:
+    """
+    Create a user with broad read permissions and return a JWT for them.
+
+    A real DB row is required so get_current_user's user lookup succeeds, and
+    the token carries the read permissions needed by the members, properties,
+    contributions, and payments list endpoints.
+    """
+    import uuid
+
+    from app.models.user import User
+    from app.core.security import get_password_hash, create_access_token
+
+    email = f"perm_{uuid.uuid4().hex[:8]}@example.com"
+    user = User(
+        email=email,
+        password_hash=get_password_hash(TEST_USER_PASSWORD),
+        first_name="Perm",
+        last_name="User",
+        is_active=True,
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    return create_access_token(
+        subject=str(user.id),
+        permissions=["members:read", "properties:read", "contributions:read", "payments:read"],
+    )

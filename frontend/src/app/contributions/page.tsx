@@ -160,7 +160,7 @@ export default function ContributionsPage() {
     error,
   } = useQuery<ContributionResponse[]>({
     queryKey: ['contributions'],
-    queryFn: () => contributionsApi.list({ skip: 0, limit: 500 }),
+    queryFn: () => contributionsApi.list(0, 500),
     staleTime: 30_000,
   });
 

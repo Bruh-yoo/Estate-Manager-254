@@ -33,7 +33,7 @@ The system context diagram shows Estate Manager at the center, integrating with 
 
 The application is organized into the following containers:
 
-- **Web Application** (Next.js 15) - Member, Admin, and Board portals *(Planned - Phase 4)*
+- **Web Application** (Next.js 16) - Member, Admin, and Board portals *(Planned - Phase 4)*
 - **Mobile Application** (React Native) - Mobile app for members *(Planned - Phase 5)*
 - **API Application** (FastAPI) - Core REST API *(Implemented - Backend/)*
 - **AI Services** (Python) - AI agents and RAG system *(Planned - AI/)*
@@ -133,6 +133,6 @@ API rate limiting using `slowapi` to prevent abuse.
 
 ## Related Documentation
 
-- [Phase 1 Architecture Details](./architecture/PHASE_1_ARCHITECTURE.md)
+- [Phase 1 Architecture](architecture.md)
 - [Phase 2 Database Design](./architecture/PHASE_2_DATABASE.md)
 - [Phase 4 Backend Foundation](./architecture/PHASE_4_BACKEND.md)

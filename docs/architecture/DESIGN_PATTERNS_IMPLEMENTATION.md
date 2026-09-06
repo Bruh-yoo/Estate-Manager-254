@@ -3,7 +3,7 @@ version: "1.0.0"
 author: "Estate Manager Team"
 approval_status: "Approved"
 related_documents:
-  - "docs/architecture/PHASE_1_ARCHITECTURE.md"
+    - "docs/architecture.md"
   - "backend/app/repositories/base.py"
   - "backend/app/services/"
 ---

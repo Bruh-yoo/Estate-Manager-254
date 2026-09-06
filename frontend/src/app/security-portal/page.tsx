@@ -158,19 +158,18 @@ export default function SecurityPortalPage() {
   useEffect(() => {
     Promise.all([
       securityApi.listIncidents(),
-      securityApi.getDashboard(),
       securityApi.listVisitors(),
       securityApi.listCameras(),
     ])
-      .then(([incResults, dashResults, visResults, camResults]) => {
-        const inc = incResults.items || incResults || [];
-        const vis = visResults.items || visResults || [];
-        const cam = camResults.items || camResults || [];
+      .then(([incResults, visResults, camResults]) => {
+        const inc = incResults || [];
+        const vis = visResults || [];
+        const cam = camResults || [];
 
         setIncidents(inc);
         setVisitors(vis);
         setCameras(cam);
-        setDashboard(dashResults);
+
         setLoadError(null);
         setLoading(false);
       })

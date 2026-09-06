@@ -8,7 +8,7 @@ author: "Estate Manager Team"
 approval_status: "Approved"
 related_documents:
   - "docs/requirements/PHASE_0_FOUNDATION.md"
-  - "docs/architecture/PHASE_1_ARCHITECTURE.md"
+    - "docs/architecture.md"
 ---
 
 # Project Charter

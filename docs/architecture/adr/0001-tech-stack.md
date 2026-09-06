@@ -69,7 +69,7 @@ We have selected the following technology stack:
 
 ### Positive
 - FastAPI provides excellent performance and automatic OpenAPI docs
-- Next.js 15 with React 19 offers modern features and performance
+- Next.js 16 with React 19 offers modern features and performance (upgraded from 15; pinned at 16.2.10 per `frontend/package.json`)
 - React Native allows code sharing between mobile platforms
 - PostgreSQL and Redis are proven, scalable technologies
 - Python ecosystem has strong AI/ML support
