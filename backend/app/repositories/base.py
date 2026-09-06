@@ -12,6 +12,7 @@ the abstract methods. SQLAlchemyRepository provides a generic implementation.
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Generic, List, Optional, Type, TypeVar
 
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,11 +20,11 @@ from app.db.base import Base
 
 # Type variables for generic repository
 ModelType = TypeVar("ModelType", bound=Base)
-CreateSchemaType = TypeVar("CreateSchemaType")
-UpdateSchemaType = TypeVar("UpdateSchemaType")
+CreateSchemaType = TypeVar("CreateSchemaType", bound=BaseModel)
+UpdateSchemaType = TypeVar("UpdateSchemaType", bound=BaseModel)
 
 
-class BaseRepository(ABC):
+class BaseRepository(ABC, Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
     """
     Abstract base repository providing common CRUD operations.
 
@@ -63,7 +64,7 @@ class BaseRepository(ABC):
         self,
         skip: int = 0,
         limit: int = 100,
-        filters: Optional[Dict[str, Any]] = None
+        filters: Optional[Dict[str, Any]] = None,
     ) -> List[ModelType]:
         """
         Get all records with optional filtering and pagination.
@@ -115,7 +116,10 @@ class BaseRepository(ABC):
         """
 
 
-class SQLAlchemyRepository(BaseRepository, Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
+class SQLAlchemyRepository(
+    BaseRepository[ModelType, CreateSchemaType, UpdateSchemaType],
+    Generic[ModelType, CreateSchemaType, UpdateSchemaType],
+):
     """
     Generic SQLAlchemy implementation of BaseRepository.
 
