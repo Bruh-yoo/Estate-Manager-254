@@ -14,7 +14,7 @@ This module provides reporting capabilities for gated communities, including:
 
 ## Related Documentation
 
-- See [10_Reports.md](../../10_Reports.md) for the complete specification
+- See [docs/ENTERPRISE_SPECIFICATION.md](../docs/ENTERPRISE_SPECIFICATION.md) for the product specification
 - See [docs/standards/API_STANDARDS.md](../docs/standards/API_STANDARDS.md) for API standards
 
 ## Implementation Status

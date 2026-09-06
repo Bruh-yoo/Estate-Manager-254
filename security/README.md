@@ -14,7 +14,7 @@ This module provides comprehensive security management for gated communities, in
 
 ## Related Documentation
 
-- See [11_Security.md](../../11_Security.md) for the complete specification
+- See [docs/ENTERPRISE_SPECIFICATION.md](../docs/ENTERPRISE_SPECIFICATION.md) for the product specification
 - See [docs/standards/SECURITY_STANDARDS.md](../docs/standards/SECURITY_STANDARDS.md) for security implementation standards
 
 ## Implementation Status

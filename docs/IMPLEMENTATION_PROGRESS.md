@@ -1,11 +1,12 @@
 # Implementation Progress
 
-## Release Notes (2026-08-04)
+## Release Notes (2026-08-23)
 
 ### Verified Repository Baseline
 - **Frontend runtime**: the Next.js frontend is running locally on `http://localhost:4028`
 - **Backend runtime**: the FastAPI backend import path is verified, and the Postgres-backed auth regression path passed with fresh runtime evidence
 - **Repository verification**: the workspace-level inventory/build verification path is active and producing current evidence
+- **Current status**: backend remains not ready for staging, frontend is runnable, mobile is prototype, and AI is scaffolded rather than fully production-integrated
 
 ### Current Implementation Summary
 This document supersedes the older phase-progress and remediation snapshots by consolidating them into a single, evidence-based status file.

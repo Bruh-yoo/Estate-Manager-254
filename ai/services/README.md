@@ -1,36 +1,35 @@
 # AI Services
 
-## Release Notes (2026-08-04)
+## Release Notes (2026-08-23)
 
 ### Verified Repository Baseline
-- The AI service workspace remains a structured repository area for orchestration, retrieval, analytics, and forecasting components
-- The live repo runtime proof point is the Next.js frontend on `http://localhost:4028` and the PostgreSQL-backed FastAPI auth path
-- Current docs now describe the repository’s active service surface and implementation structure rather than a future-only placeholder plan
+- The AI service workspace remains a structured repository area for retrieval and augmentation work, with the current verified runtime baseline centered on the Next.js frontend and the PostgreSQL-backed FastAPI auth path.
+- The implemented service in this repo is the RAG service scaffold (`ai/services/rag.py`), which uses the Weaviate client for vector storage.
+- Current documentation reflects the live service surface rather than a future-only placeholder plan.
 
 ## Purpose
 
 AI services provide:
-- **RAG (Retrieval-Augmented Generation)** - Document and knowledge base querying
-- **Analytics Service** - Predictive analytics and forecasting
-- **Data Quality Service** - Automated data validation and cleansing
-- **Risk Assessment Service** - Security and financial risk analysis
-- **Forecasting Service** - Revenue and expense forecasting
+- **RAG (Retrieval-Augmented Generation)** - Document and knowledge-base querying
+- **AI orchestration** - Extensible service layer for future analytical and forecasting assistants
 
-## Planned Structure
+## Current Structure
 
 ```
 ai/services/
-├── rag_service.py           # Retrieval-augmented generation
-├── analytics_service.py     # Predictive analytics
-├── data_quality_service.py  # Data validation
-├── risk_service.py          # Risk assessment
-├── forecast_service.py      # Financial forecasting
-└── __init__.py
+├── __init__.py     # Service package exports
+├── rag.py          # Implemented RAG service using Weaviate
+└── README.md       # Service documentation
 ```
+
+## Implementation Status
+
+- **Implemented**: `rag.py` - retrieval-augmented generation service with chunking, embedding, and query flow
+- **Planned**: additional analytics, data-quality, forecasting, and risk assistant modules are still future work and are not yet present in the repo
 
 ## Implementation Notes
 
-- Services will integrate with Pinecone/Weaviate for vector storage
-- OpenAI embeddings for document processing
-- Async processing for large datasets
-- Configurable model parameters
+- Vector storage uses Weaviate exclusively in the current implementation
+- OpenAI embeddings are used for document processing and query generation
+- Async processing and orchestration are designed for future expansion
+- Model and retrieval parameters remain configurable via environment settings

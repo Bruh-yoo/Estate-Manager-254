@@ -12,7 +12,7 @@ This module provides data pipeline capabilities for:
 
 ## Related Documentation
 
-- See [35_ETL.md](../../35_ETL.md) for the complete specification
+- See [docs/ENTERPRISE_SPECIFICATION.md](../docs/ENTERPRISE_SPECIFICATION.md) for the product specification
 - See [docs/standards/CODING_STANDARDS.md](../docs/standards/CODING_STANDARDS.md) for coding standards
 
 ## Implementation Status

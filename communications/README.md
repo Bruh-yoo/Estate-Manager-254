@@ -13,7 +13,7 @@ This module provides communication capabilities for gated communities, including
 
 ## Related Documentation
 
-- See [18_Communications.md](../../18_Communications.md) for the complete specification
+- See [docs/ENTERPRISE_SPECIFICATION.md](../docs/ENTERPRISE_SPECIFICATION.md) for the product-level specification
 - See [docs/standards/API_STANDARDS.md](../docs/standards/API_STANDARDS.md) for API standards
 
 ## Implementation Status

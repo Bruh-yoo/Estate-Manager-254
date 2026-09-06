@@ -15,9 +15,9 @@ This module provides governance capabilities for gated communities, including:
 
 ## Related Documentation
 
-- See [12_Governance.md](../../12_Governance.md) for the complete specification
 - See [docs/governance/](../docs/governance/) for governance documentation
 - See [docs/standards/CODING_STANDARDS.md](../docs/standards/CODING_STANDARDS.md) for coding standards
+- See [docs/ENTERPRISE_SPECIFICATION.md](../docs/ENTERPRISE_SPECIFICATION.md) for the broader project specification
 
 ## Implementation Status
 

@@ -14,7 +14,7 @@ This module provides comprehensive analytics and dashboards for gated communitie
 
 ## Related Documentation
 
-- See [09_Analytics.md](../../09_Analytics.md) for the complete specification
+- See [docs/ENTERPRISE_SPECIFICATION.md](../docs/ENTERPRISE_SPECIFICATION.md) for the broader product and platform specification
 - See [docs/standards/TESTING_STANDARDS.md](../docs/standards/TESTING_STANDARDS.md) for testing standards
 
 ## Implementation Status

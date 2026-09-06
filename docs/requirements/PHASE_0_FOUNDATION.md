@@ -143,7 +143,7 @@ To build an enterprise-grade, scalable, and secure estate management platform th
 - **LLM**: OpenAI API (GPT-4)
 - **Framework**: LangChain
 - **Embeddings**: text-embedding-ada-002
-- **Vector DB**: Pinecone/Weaviate
+- **Vector DB**: Weaviate
 
 ### Infrastructure
 - **Containerization**: Docker

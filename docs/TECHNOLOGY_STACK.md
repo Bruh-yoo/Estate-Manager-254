@@ -33,7 +33,7 @@ Based on mature enterprise patterns, Estate Manager uses:
 ### AI
 - **OpenAI API** - LLM integration
 - **LangChain** - AI framework
-- **Vector Database** - Pinecone/Weaviate
+- **Vector Database** - Weaviate
 - **Python ML** - Scikit-learn, TensorFlow
 
 ### Infrastructure

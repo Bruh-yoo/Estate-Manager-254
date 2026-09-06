@@ -14,7 +14,7 @@ This module provides notification capabilities for gated communities, including:
 
 ## Related Documentation
 
-- See [31_Notifications.md](../../31_Notifications.md) for the complete specification
+- See [docs/ENTERPRISE_SPECIFICATION.md](../docs/ENTERPRISE_SPECIFICATION.md) for the broader product specification
 - See [docs/standards/API_STANDARDS.md](../docs/standards/API_STANDARDS.md) for API standards
 
 ## Implementation Status
