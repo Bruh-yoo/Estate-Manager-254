@@ -52,7 +52,7 @@ Estate-Manager-254/
 
 ## Current Status & Known Limitations
 
-> Last updated: 2026-08-04
+> Last updated: 2026-08-23
 
 | Area | Status | Notes |
 |------|--------|-------|
@@ -91,8 +91,8 @@ Estate-Manager-254/
 ## Quick Start (Docker)
 
 ```bash
-git clone https://github.com/your-org/estate-manager.git
-cd estate-manager
+git clone https://github.com/Bruh-yoo/Estate-Manager-254.git
+cd Estate-Manager-254
 cp .env.example .env          # fill in secrets
 docker-compose up -d
 docker-compose exec backend alembic upgrade head
@@ -112,9 +112,9 @@ cd frontend
 npm install
 npm run dev          # http://localhost:4028
 
-# Backend — install via pip (matches CI)
+# Backend — install via pip (matches CI and Docker)
 cd ../backend
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -r requirements.lock.txt -r requirements-dev.txt
 
 # Set required env vars (PowerShell)
 $env:SECRET_KEY="dev-secret-key-do-not-use-in-production-2024"
@@ -132,7 +132,7 @@ uvicorn app.main:app --reload   # http://localhost:8000
 # Backend — requires a running PostgreSQL test database
 cd backend
 $env:DATABASE_URL="postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db"
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -r requirements.lock.txt -r requirements-dev.txt
 python -m pytest tests/ -q
 pytest --cov=app --cov-report=html   # HTML coverage report
 
@@ -163,7 +163,7 @@ bash verify-tests.sh
 - [Testing Standards](docs/standards/TESTING_STANDARDS.md)
 
 ### Architecture
-- [Phase 1 Architecture](docs/architecture/PHASE_1_ARCHITECTURE.md)
+- [Phase 1 Architecture](docs/architecture.md)
 - [Additional Diagrams](docs/architecture/ADDITIONAL_DIAGRAMS.md)
 - [Architecture Decision Records](docs/architecture/adr/)
 

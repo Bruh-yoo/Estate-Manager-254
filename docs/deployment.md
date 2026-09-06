@@ -40,8 +40,8 @@ Estate Manager is deployed using Docker containers orchestrated with Docker Comp
 
 ```bash
 # Clone the repository
-git clone https://github.com/Bryan-LABS/estate-manager.git
-cd estate-manager
+git clone https://github.com/Bruh-yoo/Estate-Manager-254.git
+cd Estate-Manager-254
 
 # Create environment file
 cp .env.example .env
@@ -94,7 +94,6 @@ REDIS_URL=redis://redis:6379/0
 SECRET_KEY=your-32-char-secret-key-here
 JWT_SECRET_KEY=your-32-char-jwt-secret-here
 JWT_ALGORITHM=RS256
-```
 
 # M-PESA
 MPESA_CONSUMER_KEY=your-consumer-key
@@ -176,16 +175,18 @@ data:
 
 ## CI/CD Pipeline
 
-The pipeline is defined in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). The source file is the single source of truth — do not duplicate it here.
+The repository keeps test automation in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) and deployment automation in [`.github/workflows/cd.yml`](../.github/workflows/cd.yml). Each workflow file is the single source of truth for its jobs — do not duplicate the workflow logic here.
 
 ### Pipeline Jobs (summary)
 
-| Job | Trigger | What it does |
-|-----|---------|-------------|
-| `backend-test` | push/PR | Runs flake8, mypy, pytest with coverage gate (80% minimum); uploads to Codecov |
-| `frontend-test` | push/PR | `npm ci`, ESLint, Jest |
-| `build-and-push` | push to master | Builds Docker images with digest tracking |
-| `deploy` | push to master | Gated by Bandit, pip-audit, Trivy, and Gitleaks security scans; includes health-gated promotion/rollback |
+| Job | Workflow | Trigger | What it does |
+|-----|----------|---------|-------------|
+| `backend-test` | `ci.yml` | push/PR | Runs flake8, mypy, pytest with coverage gate (80% minimum); uploads to Codecov |
+| `frontend-test` | `ci.yml` | push/PR | `npm ci`, ESLint, Jest |
+| `build-and-push` | `cd.yml` | push to `master` | Builds Docker images with digest tracking |
+| `deploy` | `cd.yml` | push to `master` | Runs the gated deployment steps, including security scans and health-gated promotion/rollback |
+
+> Note: the repository default branch is `master`, and the current `cd.yml` workflow is configured to trigger on `master`. Historical docs that reference `main` are stale; this is a clear `main`-vs-`master` mismatch to keep in mind during rollout.
 
 ---
 

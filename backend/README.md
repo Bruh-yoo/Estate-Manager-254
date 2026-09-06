@@ -31,8 +31,8 @@ The backend runtime path is now verified against the PostgreSQL-backed async ses
 ### Installation
 
 ```bash
-# Install dependencies (matches CI)
-pip install -r requirements.txt -r requirements-dev.txt
+# Install dependencies (canonical pinned install used by CI and Docker)
+pip install -r requirements.lock.txt -r requirements-dev.txt
 
 # Set the required environment variables for local runtime
 $env:SECRET_KEY="dev-secret-key-do-not-use-in-production-2024"
@@ -47,14 +47,14 @@ uvicorn app.main:app --reload
 ```
 
 > Note: `pyproject.toml` and `poetry.lock` are present for tooling compatibility.
-> The canonical install path used by CI is `pip install -r requirements.txt -r requirements-dev.txt`.
+> The canonical install path used by CI and Docker is `pip install -r requirements.lock.txt -r requirements-dev.txt`.
 
 ### Testing
 
 ```bash
 # Run the full test suite against the Postgres-backed test DB
 $env:DATABASE_URL="postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db"
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -r requirements.lock.txt -r requirements-dev.txt
 python -m pytest tests/ -q
 
 # Run tests with coverage
