@@ -2,31 +2,31 @@
 # https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
 
 # Default owners for everything in the repository
-* @Bryan-LABS/maintainers
+* @Bruh-yoo
 
 # Backend code and infrastructure
-backend/ @Bryan-LABS/maintainers
-database/ @Bryan-LABS/maintainers
-alembic/ @Bryan-LABS/maintainers
+backend/ @Bruh-yoo
+database/ @Bruh-yoo
+alembic/ @Bruh-yoo
 
 # Documentation
-docs/ @Bryan-LABS/maintainers
-*.md @Bryan-LABS/maintainers
+docs/ @Bruh-yoo
+*.md @Bruh-yoo
 
 # GitHub workflows and configuration
-.github/ @Bryan-LABS/maintainers
-.github/workflows/ @Bryan-LABS/maintainers
+.github/ @Bruh-yoo
+.github/workflows/ @Bruh-yoo
 
 # Infrastructure as Code
-terraform/ @Bryan-LABS/maintainers
-kubernetes/ @Bryan-LABS/maintainers
-docker/ @Bryan-LABS/maintainers
+terraform/ @Bruh-yoo
+kubernetes/ @Bruh-yoo
+docker/ @Bruh-yoo
 
 # AI services
-ai/ @Bryan-LABS/maintainers
+ai/ @Bruh-yoo
 
 # Security module
-security/ @Bryan-LABS/maintainers
+security/ @Bruh-yoo
 
 # Governance module
-governance/ @Bryan-LABS/maintainers
+governance/ @Bruh-yoo
