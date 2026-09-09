@@ -11,7 +11,7 @@ All endpoints return responses in the standardized envelope format.
 """
 
 import time
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 import structlog
@@ -30,7 +30,6 @@ from app.core.security import (
     oauth2_scheme,
     verify_password,
 )
-from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import (
     LoginRequest,
@@ -40,7 +39,6 @@ from app.schemas.auth import (
     MFASetupResponse,
     MFAVerifyRequest,
     RefreshTokenRequest,
-    RefreshTokenResponse,
     RegisterRequest,
     RegisterResponse,
     WebAuthnLoginVerifyRequest,
@@ -176,7 +174,6 @@ async def login(
     # Set secure HttpOnly cookies — settings values are now properly defined
     from typing import Literal
 
-    from fastapi.responses import JSONResponse
 
     samesite: Literal["lax", "strict", "none"] = (
         "lax"
