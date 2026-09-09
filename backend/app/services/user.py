@@ -12,17 +12,17 @@ The UserService handles:
 - User authentication support
 """
 
-from typing import Optional, List, Any
+from typing import Any, List, Optional
 from uuid import UUID
-import structlog
 
+import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.user import User, Role, UserRole
-from app.schemas.auth import RegisterRequest
 from app.core.security import get_password_hash
+from app.models.user import Role, User, UserRole
+from app.schemas.auth import RegisterRequest
 from app.services.audit import AuditService
 
 logger = structlog.get_logger()
@@ -123,7 +123,7 @@ class UserService:
             if not user:
                 return []
 
-            permissions = set()
+            permissions: set[str] = set()
             for user_role in user.roles:
                 if not user_role.role:
                     continue
@@ -169,9 +169,9 @@ class UserService:
             new_values={
                 "email": user.email,
                 "first_name": user.first_name,
-                "last_name": user.last_name
+                "last_name": user.last_name,
             },
-            request=request
+            request=request,
         )
 
         await self.db.commit()
@@ -179,7 +179,9 @@ class UserService:
 
         return user
 
-    async def update(self, user_id: UUID, user_data: dict, request: Optional[Any] = None) -> Optional[User]:
+    async def update(
+        self, user_id: UUID, user_data: dict, request: Optional[Any] = None
+    ) -> Optional[User]:
         """
         Update user data.
         """
@@ -189,9 +191,7 @@ class UserService:
             return None
 
         old_values = {
-            field: getattr(user, field)
-            for field in user_data.keys()
-            if hasattr(user, field)
+            field: getattr(user, field) for field in user_data.keys() if hasattr(user, field)
         }
 
         for field, value in user_data.items():
@@ -209,7 +209,7 @@ class UserService:
             resource_id=str(user.id),
             old_values=old_values,
             new_values=user_data,
-            request=request
+            request=request,
         )
 
         await self.db.commit()
@@ -260,10 +260,7 @@ class UserService:
             True if role was removed, False if association not found
         """
         result = await self.db.execute(
-            select(UserRole).where(
-                UserRole.user_id == user_id,
-                UserRole.role_id == role_id
-            )
+            select(UserRole).where(UserRole.user_id == user_id, UserRole.role_id == role_id)
         )
         user_role = result.scalar_one_or_none()
 

@@ -17,21 +17,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, require_roles
 from app.db.session import get_db
+from app.models.security import Camera, GateEntry, PatrolLog, SecurityIncident
 from app.models.user import User
-from app.models.security import Camera, SecurityIncident, GateEntry, PatrolLog
 from app.schemas.security import (
     CameraCreate,
-    CameraUpdate,
     CameraResponse,
-    SecurityIncidentCreate,
-    SecurityIncidentUpdate,
-    SecurityIncidentResponse,
-    GateEntryCreate,
+    CameraUpdate,
     GateCheckout,
+    GateEntryCreate,
     GateEntryResponse,
     PatrolLogCreate,
-    PatrolLogUpdate,
     PatrolLogResponse,
+    PatrolLogUpdate,
+    SecurityIncidentCreate,
+    SecurityIncidentResponse,
+    SecurityIncidentUpdate,
 )
 
 router = APIRouter()
@@ -40,6 +40,7 @@ router = APIRouter()
 # ============================================================================
 # Camera Endpoints
 # ============================================================================
+
 
 @router.get("/cameras", response_model=List[CameraResponse])
 async def list_cameras(
@@ -59,9 +60,7 @@ async def list_cameras(
     Returns:
         List of CameraResponse objects
     """
-    result = await db.execute(
-        select(Camera).offset(skip).limit(limit).order_by(Camera.name)
-    )
+    result = await db.execute(select(Camera).offset(skip).limit(limit).order_by(Camera.name))
     cameras = result.scalars().all()
     return cameras
 
@@ -156,14 +155,17 @@ async def update_camera(
 # Security Incident Endpoints
 # ============================================================================
 
+from typing import Optional
+
+
 @router.get("/incidents", response_model=List[SecurityIncidentResponse])
 async def list_incidents(
     db: AsyncSession = Depends(get_db),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = 100,
-    status: str = None,
-    severity: str = None,
+    status: Optional[str] = None,
+    severity: Optional[str] = None,
 ) -> Any:
     """
     List security incidents with optional filtering.
@@ -232,9 +234,7 @@ async def get_incident(
     Returns:
         SecurityIncidentResponse
     """
-    result = await db.execute(
-        select(SecurityIncident).where(SecurityIncident.id == incident_id)
-    )
+    result = await db.execute(select(SecurityIncident).where(SecurityIncident.id == incident_id))
     incident = result.scalar_one_or_none()
 
     if not incident:
@@ -264,9 +264,7 @@ async def update_incident(
     Returns:
         Updated SecurityIncidentResponse
     """
-    result = await db.execute(
-        select(SecurityIncident).where(SecurityIncident.id == incident_id)
-    )
+    result = await db.execute(select(SecurityIncident).where(SecurityIncident.id == incident_id))
     incident = result.scalar_one_or_none()
 
     if not incident:
@@ -286,6 +284,7 @@ async def update_incident(
 # ============================================================================
 # Gate Entry Endpoints
 # ============================================================================
+
 
 @router.post("/gate/entry", response_model=GateEntryResponse)
 async def gate_entry(
@@ -357,10 +356,7 @@ async def list_gate_entries(
         List of GateEntryResponse objects
     """
     result = await db.execute(
-        select(GateEntry)
-        .order_by(GateEntry.entry_time.desc())
-        .offset(skip)
-        .limit(limit)
+        select(GateEntry).order_by(GateEntry.entry_time.desc()).offset(skip).limit(limit)
     )
     entries = result.scalars().all()
     return entries
@@ -369,6 +365,7 @@ async def list_gate_entries(
 # ============================================================================
 # Patrol Log Endpoints
 # ============================================================================
+
 
 @router.post("/patrol", response_model=PatrolLogResponse)
 async def create_patrol(
@@ -447,10 +444,7 @@ async def list_patrols(
         List of PatrolLogResponse objects
     """
     result = await db.execute(
-        select(PatrolLog)
-        .order_by(PatrolLog.patrol_time.desc())
-        .offset(skip)
-        .limit(limit)
+        select(PatrolLog).order_by(PatrolLog.patrol_time.desc()).offset(skip).limit(limit)
     )
     patrols = result.scalars().all()
     return patrols

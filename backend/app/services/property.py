@@ -37,11 +37,13 @@ class PropertyService:
 
     async def get_plots_by_block(self, block: str, skip: int = 0, limit: int = 100) -> list[Plot]:
         """Get all plots in a block."""
-        return await self.plot_repository.get_by_block(block, skip, limit)
+        plots = await self.plot_repository.get_by_block(block, skip, limit)
+        return list(plots)
 
     async def get_all_plots(self, skip: int = 0, limit: int = 100) -> list[Plot]:
         """Get all plots."""
-        return await self.plot_repository.get_all(skip=skip, limit=limit)
+        plots = await self.plot_repository.get_all(skip=skip, limit=limit)
+        return list(plots)
 
     async def create_plot(self, plot_data: PlotCreate) -> Plot:
         """
@@ -96,11 +98,13 @@ class PropertyService:
 
     async def get_plot_owners(self, plot_id: int) -> list[PlotOwner]:
         """Get all owners of a plot."""
-        return await self.owner_repository.get_by_plot(plot_id)
+        owners = await self.owner_repository.get_by_plot(plot_id)
+        return list(owners)
 
     async def get_member_plots(self, member_id: UUID) -> list[PlotOwner]:
         """Get all plots owned by a member."""
-        return await self.owner_repository.get_by_member(member_id)
+        owners = await self.owner_repository.get_by_member(member_id)
+        return list(owners)
 
     async def is_owner(self, plot_id: int, user_id: UUID) -> bool:
         """Check if a user is an owner of a plot."""

@@ -126,11 +126,12 @@ class OpenAIProvider(BaseAIProvider):
             import openai
         except ImportError as exc:  # pragma: no cover - dependency guard
             raise RuntimeError(
-                "openai package is required for OpenAI-compatible providers") from exc
+                "openai package is required for OpenAI-compatible providers"
+            ) from exc
 
         self._client = openai.AsyncOpenAI(
-            api_key=self.config.api_key,
-            base_url=self.config.endpoint or None)
+            api_key=self.config.api_key, base_url=self.config.endpoint or None
+        )
 
     async def chat_completion(self, messages: list[dict[str, str]], **kwargs: Any) -> str:
         if not self._client:
@@ -142,7 +143,8 @@ class OpenAIProvider(BaseAIProvider):
             temperature=kwargs.get("temperature") or self.config.temperature,
             max_tokens=kwargs.get("max_tokens") or self.config.max_tokens,
         )
-        return response.choices[0].message.content
+        content = response.choices[0].message.content
+        return content if content is not None else ""
 
     async def create_embedding(self, text: str, **kwargs: Any) -> list[float]:
         if not self._client:
@@ -152,7 +154,8 @@ class OpenAIProvider(BaseAIProvider):
             model=kwargs.get("embedding_model") or self.config.embedding_model,
             input=text,
         )
-        return response.data[0].embedding
+        embedding = response.data[0].embedding
+        return embedding if isinstance(embedding, list) else []
 
 
 class AIGateway:

@@ -3,12 +3,12 @@ Unified Finance models supporting both Phase 1 (Contributions, Payments, Expense
 and Phase 2 (GL accounts, Transactions, Reconciliations, Trial Balance, Cash Flow forecasting).
 """
 
-from datetime import datetime, date
+from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
-from sqlalchemy import String, Numeric, Date, DateTime, Boolean, ForeignKey, func, Index, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -53,10 +53,7 @@ class ContributionPlan(Base):
     description: Mapped[Optional[str]] = mapped_column(String(500))
 
     # Type: first, second, monthly
-    contribution_type: Mapped[str] = mapped_column(
-        String(50),
-        nullable=False
-    )
+    contribution_type: Mapped[str] = mapped_column(String(50), nullable=False)
 
     # Financial details
     base_amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
@@ -67,20 +64,14 @@ class ContributionPlan(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     # Timestamps
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now()
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
     # Relationships
     contributions: Mapped[list["Contribution"]] = relationship(
-        back_populates="plan",
-        lazy="selectin"
+        back_populates="plan", lazy="selectin"
     )
 
     def __repr__(self) -> str:
@@ -127,9 +118,7 @@ class Contribution(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     # Optional plan reference
-    plan_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("contribution_plans.id")
-    )
+    plan_id: Mapped[Optional[int]] = mapped_column(ForeignKey("contribution_plans.id"))
 
     # Required references
     plot_id: Mapped[int] = mapped_column(ForeignKey("plots.id"))
@@ -143,35 +132,23 @@ class Contribution(Base):
     carry_forward: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
 
     # Status: pending, paid, overdue, cancelled
-    status: Mapped[str] = mapped_column(
-        String(20),
-        default="pending"
-    )
+    status: Mapped[str] = mapped_column(String(20), default="pending")
 
     reference_number: Mapped[Optional[str]] = mapped_column(String(100))
 
     # Timestamps
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now()
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
     # Relationships
     plan: Mapped[Optional["ContributionPlan"]] = relationship(
-        back_populates="contributions",
-        lazy="selectin"
+        back_populates="contributions", lazy="selectin"
     )
     plot: Mapped["Plot"] = relationship(back_populates="contributions", lazy="selectin")
     member: Mapped["Member"] = relationship(back_populates="contributions", lazy="selectin")
-    payments: Mapped[list["Payment"]] = relationship(
-        back_populates="contribution",
-        lazy="selectin"
-    )
+    payments: Mapped[list["Payment"]] = relationship(back_populates="contribution", lazy="selectin")
 
     def __repr__(self) -> str:
         """String representation for debugging."""
@@ -221,9 +198,7 @@ class Payment(Base):
 
     # References
     member_id: Mapped[UUID] = mapped_column(ForeignKey("members.id"))
-    contribution_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("contributions.id")
-    )
+    contribution_id: Mapped[Optional[int]] = mapped_column(ForeignKey("contributions.id"))
 
     # Financial details
     amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
@@ -236,33 +211,23 @@ class Payment(Base):
     mpesa_transaction_id: Mapped[Optional[str]] = mapped_column(String(100))
 
     # Status: pending, completed, failed, refunded
-    status: Mapped[str] = mapped_column(
-        String(20),
-        default="completed"
-    )
+    status: Mapped[str] = mapped_column(String(20), default="completed")
 
     receipt_url: Mapped[Optional[str]] = mapped_column(String(500))
 
     # Timestamps
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now()
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
     # Relationships
     member: Mapped["Member"] = relationship(back_populates="payments", lazy="selectin")
     contribution: Mapped[Optional["Contribution"]] = relationship(
-        back_populates="payments",
-        lazy="selectin"
+        back_populates="payments", lazy="selectin"
     )
     mpesa_transaction: Mapped[Optional["MPESTATransaction"]] = relationship(
-        back_populates="payment",
-        lazy="selectin"
+        back_populates="payment", lazy="selectin"
     )
 
     def __repr__(self) -> str:
@@ -289,8 +254,8 @@ class MPESTATransaction(Base):
         amount: Transaction amount
         phone_number: Phone number used for payment
         status: Transaction status
-        merchant_request_id: M-PESA merchant request ID
-        checkout_request_id: M-PESA checkout request ID
+        merchant_request_id: M-PESA merchant request ID (idempotency key)
+        checkout_request_id: M-PESA checkout request ID (idempotency key)
         result_code: M-PESA result code
         result_description: M-PESA result description
         created_at: Record creation timestamp
@@ -303,15 +268,9 @@ class MPESTATransaction(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     # Unique M-PESA transaction ID
-    transaction_id: Mapped[str] = mapped_column(
-        String(100),
-        unique=True,
-        nullable=False
-    )
+    transaction_id: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
 
-    payment_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("payments.id")
-    )
+    payment_id: Mapped[Optional[int]] = mapped_column(ForeignKey("payments.id"))
 
     # Transaction details
     amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
@@ -320,27 +279,25 @@ class MPESTATransaction(Base):
     # Status: pending, completed, failed
     status: Mapped[str] = mapped_column(String(20), nullable=False)
 
-    # M-PESA specific fields
-    merchant_request_id: Mapped[Optional[str]] = mapped_column(String(100))
-    checkout_request_id: Mapped[Optional[str]] = mapped_column(String(100))
+    # M-PESA specific fields - marked as unique for idempotency
+    merchant_request_id: Mapped[Optional[str]] = mapped_column(
+        String(100), unique=True, nullable=True, index=True
+    )
+    checkout_request_id: Mapped[Optional[str]] = mapped_column(
+        String(100), unique=True, nullable=True, index=True
+    )
     result_code: Mapped[Optional[int]] = mapped_column()
     result_description: Mapped[Optional[str]] = mapped_column(String(500))
 
     # Timestamps
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now()
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
     # Relationships
     payment: Mapped[Optional["Payment"]] = relationship(
-        back_populates="mpesa_transaction",
-        lazy="selectin"
+        back_populates="mpesa_transaction", lazy="selectin"
     )
 
     def __repr__(self) -> str:
@@ -384,15 +341,11 @@ class ServiceChargePlan(Base):
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
     service_charges: Mapped[list["ServiceCharge"]] = relationship(
-        back_populates="plan",
-        lazy="selectin"
+        back_populates="plan", lazy="selectin"
     )
 
     def __repr__(self) -> str:
@@ -432,9 +385,7 @@ class ServiceCharge(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     # Optional plan reference
-    plan_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("service_charge_plans.id")
-    )
+    plan_id: Mapped[Optional[int]] = mapped_column(ForeignKey("service_charge_plans.id"))
 
     # Required reference
     plot_id: Mapped[int] = mapped_column(ForeignKey("plots.id"))
@@ -446,26 +397,17 @@ class ServiceCharge(Base):
     carry_forward: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
 
     # Status: pending, paid, overdue
-    status: Mapped[str] = mapped_column(
-        String(20),
-        default="pending"
-    )
+    status: Mapped[str] = mapped_column(String(20), default="pending")
 
     # Timestamps
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now()
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
     # Relationships
     plan: Mapped[Optional["ServiceChargePlan"]] = relationship(
-        back_populates="service_charges",
-        lazy="selectin"
+        back_populates="service_charges", lazy="selectin"
     )
     plot: Mapped["Plot"] = relationship(back_populates="service_charges", lazy="selectin")
 
@@ -510,16 +452,10 @@ class ExpenseCategory(Base):
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
-    expenses: Mapped[list["Expense"]] = relationship(
-        back_populates="category",
-        lazy="selectin"
-    )
+    expenses: Mapped[list["Expense"]] = relationship(back_populates="category", lazy="selectin")
 
     def __repr__(self) -> str:
         """String representation for debugging."""
@@ -560,9 +496,7 @@ class Expense(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     # Optional category reference
-    category_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("expense_categories.id")
-    )
+    category_id: Mapped[Optional[int]] = mapped_column(ForeignKey("expense_categories.id"))
 
     # Expense details
     vendor_name: Mapped[Optional[str]] = mapped_column(String(255))
@@ -572,35 +506,27 @@ class Expense(Base):
     receipt_url: Mapped[Optional[str]] = mapped_column(String(500))
 
     # Status: pending, approved, paid
-    status: Mapped[str] = mapped_column(
-        String(20),
-        default="pending"
-    )
+    status: Mapped[str] = mapped_column(String(20), default="pending")
 
     # Approval tracking
     approved_by: Mapped[Optional[UUID]] = mapped_column(ForeignKey("users.id"))
     approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     # Timestamps
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now()
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
     # Relationships
     category: Mapped[Optional["ExpenseCategory"]] = relationship(
-        back_populates="expenses",
-        lazy="selectin"
+        back_populates="expenses", lazy="selectin"
     )
 
     def __repr__(self) -> str:
         """String representation for debugging."""
         return f"<Expense {self.id}:{self.amount}>"
+
 
 # =========================================================================
 # Phase 2 Financial Accounting Models (General Ledger)
@@ -613,9 +539,7 @@ class GLAccount(Base):
     __tablename__ = "gl_accounts"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    code: Mapped[str] = mapped_column(
-        String(20), unique=True, index=True, nullable=False
-    )
+    code: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     account_type: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True
@@ -694,9 +618,7 @@ class Transaction(Base):
     )
 
     # Relationships
-    gl_account: Mapped[GLAccount] = relationship(
-        "GLAccount", back_populates="transactions"
-    )
+    gl_account: Mapped[GLAccount] = relationship("GLAccount", back_populates="transactions")
 
     # Indexes for common queries
     __table_args__ = (
@@ -719,9 +641,7 @@ class Reconciliation(Base):
         ForeignKey("gl_accounts.id", ondelete="CASCADE"), nullable=False, index=True
     )
 
-    reconciliation_date: Mapped[datetime] = mapped_column(
-        Date, nullable=False, index=True
-    )
+    reconciliation_date: Mapped[datetime] = mapped_column(Date, nullable=False, index=True)
 
     book_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
     bank_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
@@ -742,9 +662,7 @@ class Reconciliation(Base):
     )
 
     # Relationships
-    gl_account: Mapped[GLAccount] = relationship(
-        "GLAccount", back_populates="reconciliations"
-    )
+    gl_account: Mapped[GLAccount] = relationship("GLAccount", back_populates="reconciliations")
 
     # Indexes
     __table_args__ = (
@@ -763,9 +681,7 @@ class TrialBalance(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
-    as_of_date: Mapped[datetime] = mapped_column(
-        Date, nullable=False, index=True, unique=True
-    )
+    as_of_date: Mapped[datetime] = mapped_column(Date, nullable=False, index=True, unique=True)
 
     total_debits: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
     total_credits: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
@@ -798,13 +714,9 @@ class CashFlowForecast(Base):
     opening_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
     projected_inflows: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
     projected_outflows: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
-    projected_closing_balance: Mapped[Decimal] = mapped_column(
-        Numeric(15, 2), nullable=False
-    )
+    projected_closing_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
 
-    confidence_level: Mapped[str] = mapped_column(
-        String(20), default="medium"
-    )  # low, medium, high
+    confidence_level: Mapped[str] = mapped_column(String(20), default="medium")  # low, medium, high
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     created_by: Mapped[UUID] = mapped_column(

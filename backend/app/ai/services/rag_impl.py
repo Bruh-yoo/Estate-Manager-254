@@ -5,10 +5,10 @@ RAG (Retrieval-Augmented Generation) service with Chroma vector store.
 from __future__ import annotations
 
 import asyncio
-import structlog
 from pathlib import Path
 from typing import Any, Optional
 
+import structlog
 from openai import AsyncOpenAI
 
 from app.core.ai_config import openai_client
@@ -96,13 +96,15 @@ class RAGImplementation:
         collection = self._get_collection()
         if collection.count() == 0:
             for item in DEFAULT_KNOWLEDGE:
-                embedding = await self._embed(item["text"])
-                collection.add(
-                    ids=[item["id"]],
-                    embeddings=[embedding],
-                    documents=[item["text"]],
-                    metadatas=[item["metadata"]],
-                )
+                text = item["text"]
+                if isinstance(text, str):
+                    embedding = await self._embed(text)
+                    collection.add(
+                        ids=[item["id"]],
+                        embeddings=[embedding],
+                        documents=[text],
+                        metadatas=[item["metadata"]],
+                    )
             logger.info("rag_seed_complete", documents=len(DEFAULT_KNOWLEDGE))
 
         self._seeded = True
@@ -137,16 +139,15 @@ class RAGImplementation:
         import re
         from datetime import datetime
 
-        base_id = hashlib.sha256(f"{title}-{datetime.utcnow().isoformat()}".encode()).hexdigest()[:12]
+        base_id = hashlib.sha256(f"{title}-{datetime.utcnow().isoformat()}".encode()).hexdigest()[
+            :12
+        ]
         normalized = re.sub(r"\s+", " ", content.strip())
         if not normalized:
             raise ValueError("Document content cannot be empty")
 
         chunk_size = 1000
-        chunks = [
-            normalized[i : i + chunk_size]
-            for i in range(0, len(normalized), chunk_size)
-        ]
+        chunks = [normalized[i : i + chunk_size] for i in range(0, len(normalized), chunk_size)]
 
         for index, chunk in enumerate(chunks):
             await self.ingest(
@@ -220,10 +221,7 @@ class RAGImplementation:
 
         documents = results.get("documents", [[]])[0] or []
         metadatas = results.get("metadatas", [[]])[0] or []
-        sources = [
-            {"content": doc, "metadata": meta}
-            for doc, meta in zip(documents, metadatas)
-        ]
+        sources = [{"content": doc, "metadata": meta} for doc, meta in zip(documents, metadatas)]
         return documents, sources
 
     async def query(

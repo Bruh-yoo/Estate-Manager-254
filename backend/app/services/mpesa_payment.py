@@ -12,11 +12,23 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.finance import Contribution, MPESTATransaction, Payment
-from app.schemas.mpesa import MpesaStkPushRequest, MpesaStkPushResponse, MpesaStatusResponse
+from app.schemas.mpesa import MpesaStatusResponse, MpesaStkPushRequest, MpesaStkPushResponse
 from app.services.mpesa_daraja import MpesaDarajaError, MpesaDarajaService
 from app.services.payment import PaymentService
 
 logger = structlog.get_logger()
+
+
+class MpesaPaymentError(Exception):
+    """Base exception for M-Pesa payment errors."""
+
+    pass
+
+
+class MpesaConfigurationError(MpesaPaymentError):
+    """Raised when M-Pesa is not properly configured."""
+
+    pass
 
 
 class MpesaPaymentService:
@@ -64,12 +76,15 @@ class MpesaPaymentService:
                     description=data.description or "Estate levy payment",
                 )
             else:
-                stk = self.daraja.simulate_stk_push(
-                    phone_number=phone,
-                    amount=amount,
-                    account_reference=account_ref,
+                # Fail-closed: M-Pesa not configured - do NOT simulate or complete payment
+                raise MpesaConfigurationError(
+                    "M-Pesa payment system is not configured. "
+                    "Please configure MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, "
+                    "MPESA_BUSINESS_SHORTCODE, and MPESA_PASSKEY environment variables."
                 )
-                simulated = bool(stk.get("simulated"))
+        except MpesaConfigurationError:
+            # Configuration error - payment should not be created
+            raise
         except MpesaDarajaError as exc:
             payment.status = "failed"
             mpesa_tx.status = "failed"
@@ -107,6 +122,16 @@ class MpesaPaymentService:
         )
 
     async def handle_callback(self, payload: dict) -> dict:
+        """
+        Handle M-Pesa callback with proper state machine and validation.
+
+        Security requirements:
+        1. CheckoutRequestID must exist and match a pending payment
+        2. Payment must be in PENDING state (not already COMPLETED/FAILED)
+        3. Amount must match expected payment amount
+        4. MerchantRequestID and CheckoutRequestID must be idempotent
+        5. ResultCode must be 0 (success) for completion
+        """
         parsed = MpesaDarajaService.parse_callback(payload)
         checkout_id = parsed.get("checkout_request_id")
         if not checkout_id:
@@ -120,32 +145,82 @@ class MpesaPaymentService:
             logger.warning("mpesa_callback_unknown_checkout", checkout_request_id=checkout_id)
             return {"ResultCode": 0, "ResultDesc": "Accepted"}
 
-        mpesa_tx.result_code = parsed.get("result_code")
-        mpesa_tx.result_description = parsed.get("result_description")
+        # Validate transaction state - can only complete PENDING transactions
+        if mpesa_tx.status != "pending":
+            logger.info(
+                "mpesa_callback_duplicate_or_invalid",
+                checkout_request_id=checkout_id,
+                current_status=mpesa_tx.status,
+            )
+            return {"ResultCode": 0, "ResultDesc": "Already processed"}
 
-        payment = await self.payment_service.get_by_id(mpesa_tx.payment_id) if mpesa_tx.payment_id else None
+        # Validate amount matches
+        expected_amount = float(mpesa_tx.amount)
+        callback_amount = parsed.get("amount")
+        if callback_amount is not None and float(callback_amount) != expected_amount:
+            logger.error(
+                "mpesa_callback_amount_mismatch",
+                checkout_request_id=checkout_id,
+                expected_amount=expected_amount,
+                callback_amount=callback_amount,
+            )
+            mpesa_tx.result_code = 1
+            mpesa_tx.result_description = "Amount mismatch"
+            await self.db.commit()
+            return {"ResultCode": 1, "ResultDesc": "Amount mismatch"}
 
-        if parsed.get("result_code") == 0:
-            receipt = parsed.get("mpesa_receipt_number") or checkout_id
+        # Validate ResultCode
+        result_code = parsed.get("result_code")
+        receipt = parsed.get("mpesa_receipt_number") or checkout_id
+
+        if result_code == 0:
+            # Success - update to COMPLETED
             mpesa_tx.status = "completed"
             mpesa_tx.transaction_id = str(receipt)
-            if payment:
-                payment.status = "completed"
-                payment.reference = str(receipt)
-                payment.mpesa_transaction_id = str(receipt)
-                if payment.contribution_id:
-                    await self._apply_contribution_payment(payment.contribution_id, float(payment.amount))
+            mpesa_tx.result_code = 0
+            mpesa_tx.result_description = parsed.get("result_description") or "Payment completed"
+
+            # Update associated payment
+            if mpesa_tx.payment_id:
+                payment = await self.payment_service.get_by_id(mpesa_tx.payment_id)
+                if payment:
+                    if payment.status != "pending":
+                        logger.warning(
+                            "mpesa_callback_payment_not_pending",
+                            payment_id=payment.id,
+                            current_status=payment.status,
+                        )
+                        return {"ResultCode": 1, "ResultDesc": "Payment not in pending state"}
+
+                    payment.status = "completed"
+                    payment.reference = str(receipt)
+                    payment.mpesa_transaction_id = str(receipt)
+
+                    # Update contribution if applicable
+                    if payment.contribution_id:
+                        await self._apply_contribution_payment(
+                            payment.contribution_id, float(payment.amount)
+                        )
         else:
+            # Failure - update to FAILED
             mpesa_tx.status = "failed"
-            if payment:
-                payment.status = "failed"
+            mpesa_tx.result_code = result_code
+            mpesa_tx.result_description = parsed.get("result_description") or "Payment failed"
+
+            # Update associated payment
+            if mpesa_tx.payment_id:
+                payment = await self.payment_service.get_by_id(mpesa_tx.payment_id)
+                if payment:
+                    payment.status = "failed"
 
         await self.db.commit()
         return {"ResultCode": 0, "ResultDesc": "Callback processed"}
 
     async def get_status(self, checkout_request_id: str) -> Optional[MpesaStatusResponse]:
         result = await self.db.execute(
-            select(MPESTATransaction).where(MPESTATransaction.checkout_request_id == checkout_request_id)
+            select(MPESTATransaction).where(
+                MPESTATransaction.checkout_request_id == checkout_request_id
+            )
         )
         mpesa_tx = result.scalar_one_or_none()
         if not mpesa_tx:
@@ -157,13 +232,17 @@ class MpesaPaymentService:
             status=mpesa_tx.status,
             result_code=mpesa_tx.result_code,
             result_description=mpesa_tx.result_description,
-            mpesa_receipt_number=mpesa_tx.transaction_id if mpesa_tx.status == "completed" else None,
+            mpesa_receipt_number=(
+                mpesa_tx.transaction_id if mpesa_tx.status == "completed" else None
+            ),
             amount=Decimal(str(mpesa_tx.amount)),
             phone_number=mpesa_tx.phone_number,
         )
 
     async def _apply_contribution_payment(self, contribution_id: int, amount: float) -> None:
-        result = await self.db.execute(select(Contribution).where(Contribution.id == contribution_id))
+        result = await self.db.execute(
+            select(Contribution).where(Contribution.id == contribution_id)
+        )
         contribution = result.scalar_one_or_none()
         if not contribution:
             return

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any
+from typing import Any, cast
 
 
 def extract_json_from_text(text: str) -> dict[str, Any] | list[Any] | None:
@@ -14,14 +14,16 @@ def extract_json_from_text(text: str) -> dict[str, Any] | list[Any] | None:
 
     stripped = text.strip()
     try:
-        return json.loads(stripped)
+        result = json.loads(stripped)
+        return cast(dict[str, Any] | list[Any] | None, result)
     except json.JSONDecodeError:
         pass
 
     fenced = re.search(r"```(?:json)?\s*([\s\S]*?)```", stripped)
     if fenced:
         try:
-            return json.loads(fenced.group(1).strip())
+            result = json.loads(fenced.group(1).strip())
+            return cast(dict[str, Any] | list[Any] | None, result)
         except json.JSONDecodeError:
             pass
 
@@ -29,7 +31,8 @@ def extract_json_from_text(text: str) -> dict[str, Any] | list[Any] | None:
         match = re.search(pattern, stripped)
         if match:
             try:
-                return json.loads(match.group(0))
+                result = json.loads(match.group(0))
+                return cast(dict[str, Any] | list[Any] | None, result)
             except json.JSONDecodeError:
                 continue
 

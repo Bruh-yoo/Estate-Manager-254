@@ -28,7 +28,8 @@ def _run_async(coro):
 @celery_app.task(name="communications.dispatch_message")
 def dispatch_communication_message(message_id: int) -> dict:
     """Deliver a queued communications message via email or SMS."""
-    return _run_async(_dispatch_communication_message(message_id))
+    result: dict = _run_async(_dispatch_communication_message(message_id))
+    return result
 
 
 async def _dispatch_communication_message(message_id: int) -> dict:
@@ -80,7 +81,9 @@ async def _dispatch_communication_message(message_id: int) -> dict:
                 raise ValueError(f"Unsupported channel: {message.channel}")
         except Exception as exc:
             error_message = str(exc)
-            logger.error("communication_dispatch_failed", message_id=message_id, error=error_message)
+            logger.error(
+                "communication_dispatch_failed", message_id=message_id, error=error_message
+            )
 
         message.status = "sent" if success else "failed"
         message.sent_at = datetime.now(timezone.utc) if success else None

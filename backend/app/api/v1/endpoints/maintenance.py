@@ -8,7 +8,7 @@ This module provides the maintenance API endpoints:
 - Asset management
 """
 
-from typing import Any, List
+from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -16,25 +16,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user
 from app.db.session import get_db
-from app.models.maintenance import (
-    MaintenanceRequest,
-    Vendor,
-    Asset,
-    MaintenanceWorkOrder,
-)
+from app.models.maintenance import Asset, MaintenanceRequest, MaintenanceWorkOrder, Vendor
+from app.models.user import User
 from app.schemas.maintenance import (
-    MaintenanceRequestCreate,
-    MaintenanceRequestUpdate,
-    MaintenanceRequestResponse,
-    WorkOrderCreate,
-    WorkOrderUpdate,
-    WorkOrderResponse,
-    VendorCreate,
-    VendorUpdate,
-    VendorResponse,
     AssetCreate,
-    AssetUpdate,
     AssetResponse,
+    AssetUpdate,
+    MaintenanceRequestCreate,
+    MaintenanceRequestResponse,
+    MaintenanceRequestUpdate,
+    VendorCreate,
+    VendorResponse,
+    VendorUpdate,
+    WorkOrderCreate,
+    WorkOrderResponse,
+    WorkOrderUpdate,
 )
 
 router = APIRouter()
@@ -44,14 +40,15 @@ router = APIRouter()
 # Maintenance Request Endpoints
 # ============================================================================
 
+
 @router.get("/requests", response_model=List[MaintenanceRequestResponse])
 async def list_maintenance_requests(
     db: AsyncSession = Depends(get_db),
     _: dict = Depends(get_current_user),
     skip: int = 0,
     limit: int = 100,
-    status: str = None,
-    member_id: str = None,
+    status: Optional[str] = None,
+    member_id: Optional[str] = None,
 ) -> Any:
     """
     List maintenance requests.
@@ -82,7 +79,7 @@ async def list_maintenance_requests(
 async def create_maintenance_request(
     request_data: MaintenanceRequestCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> Any:
     """
     Create a new maintenance request.
@@ -104,7 +101,9 @@ async def create_maintenance_request(
         data["issue_type"] = data.pop("category")
 
     # Set required model fields — current_user is a User ORM object
-    data["requested_by"] = UUID(str(current_user.id)) if isinstance(current_user.id, str) else current_user.id
+    data["requested_by"] = (
+        UUID(str(current_user.id)) if isinstance(current_user.id, str) else current_user.id
+    )
     data["requested_at"] = datetime.utcnow()
 
     if isinstance(data.get("member_id"), str):
@@ -133,9 +132,7 @@ async def get_maintenance_request(
     Returns:
         MaintenanceRequestResponse
     """
-    result = await db.execute(
-        select(MaintenanceRequest).where(MaintenanceRequest.id == request_id)
-    )
+    result = await db.execute(select(MaintenanceRequest).where(MaintenanceRequest.id == request_id))
     request = result.scalar_one_or_none()
 
     if not request:
@@ -165,9 +162,7 @@ async def update_maintenance_request(
     Returns:
         Updated MaintenanceRequestResponse
     """
-    result = await db.execute(
-        select(MaintenanceRequest).where(MaintenanceRequest.id == request_id)
-    )
+    result = await db.execute(select(MaintenanceRequest).where(MaintenanceRequest.id == request_id))
     request = result.scalar_one_or_none()
 
     if not request:
@@ -188,13 +183,14 @@ async def update_maintenance_request(
 # Work Order Endpoints
 # ============================================================================
 
+
 @router.get("/work-orders", response_model=List[WorkOrderResponse])
 async def list_work_orders(
     db: AsyncSession = Depends(get_db),
     _: dict = Depends(get_current_user),
     skip: int = 0,
     limit: int = 100,
-    status: str = None,
+    status: Optional[str] = None,
 ) -> Any:
     """
     List work orders.
@@ -235,6 +231,7 @@ async def create_work_order(
         Created WorkOrderResponse
     """
     from datetime import datetime
+
     data = order_data.model_dump()
     if not data.get("work_order_number"):
         data["work_order_number"] = f"WO-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
@@ -262,7 +259,9 @@ async def get_work_order(
     Returns:
         WorkOrderResponse
     """
-    result = await db.execute(select(MaintenanceWorkOrder).where(MaintenanceWorkOrder.id == order_id))
+    result = await db.execute(
+        select(MaintenanceWorkOrder).where(MaintenanceWorkOrder.id == order_id)
+    )
     order = result.scalar_one_or_none()
 
     if not order:
@@ -292,7 +291,9 @@ async def update_work_order(
     Returns:
         Updated WorkOrderResponse
     """
-    result = await db.execute(select(MaintenanceWorkOrder).where(MaintenanceWorkOrder.id == order_id))
+    result = await db.execute(
+        select(MaintenanceWorkOrder).where(MaintenanceWorkOrder.id == order_id)
+    )
     order = result.scalar_one_or_none()
 
     if not order:
@@ -313,6 +314,7 @@ async def update_work_order(
 # Vendor Endpoints
 # ============================================================================
 
+
 @router.get("/vendors", response_model=List[VendorResponse])
 async def list_vendors(
     db: AsyncSession = Depends(get_db),
@@ -331,9 +333,7 @@ async def list_vendors(
     Returns:
         List of VendorResponse objects
     """
-    result = await db.execute(
-        select(Vendor).where(Vendor.is_active).offset(skip).limit(limit)
-    )
+    result = await db.execute(select(Vendor).where(Vendor.is_active).offset(skip).limit(limit))
     vendors = result.scalars().all()
     return vendors
 
@@ -428,6 +428,7 @@ async def update_vendor(
 # Asset Endpoints
 # ============================================================================
 
+
 @router.get("/assets", response_model=List[AssetResponse])
 async def list_assets(
     db: AsyncSession = Depends(get_db),
@@ -446,9 +447,7 @@ async def list_assets(
     Returns:
         List of AssetResponse objects
     """
-    result = await db.execute(
-        select(Asset).offset(skip).limit(limit).order_by(Asset.name)
-    )
+    result = await db.execute(select(Asset).offset(skip).limit(limit).order_by(Asset.name))
     assets = result.scalars().all()
     return assets
 

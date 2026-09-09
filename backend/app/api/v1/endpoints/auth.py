@@ -10,45 +10,45 @@ This module provides the authentication API endpoints:
 All endpoints return responses in the standardized envelope format.
 """
 
+import time
+from typing import Any, Optional
+from uuid import UUID
+
 import structlog
-from slowapi.util import get_remote_address
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from slowapi import Limiter
-import structlog
+from slowapi.util import get_remote_address
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.dependencies import get_current_user, get_db
+from app.core.cache import CacheService, get_cache
+from app.core.config import settings
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    oauth2_scheme,
+    verify_password,
+)
+from app.db.session import get_db
+from app.models.user import User
 from app.schemas.auth import (
     LoginRequest,
     LoginResponse,
+    MFALoginRequest,
+    MFARecoveryRequest,
+    MFASetupResponse,
+    MFAVerifyRequest,
     RefreshTokenRequest,
     RefreshTokenResponse,
     RegisterRequest,
     RegisterResponse,
-    MFASetupResponse,
-    MFAVerifyRequest,
-    MFALoginRequest,
-    MFARecoveryRequest,
-    WebAuthnRegisterVerifyRequest,
     WebAuthnLoginVerifyRequest,
+    WebAuthnRegisterVerifyRequest,
 )
 from app.services.mfa import MFAService
-from app.services.webauthn import WebAuthnService
-from app.api.dependencies import get_db, get_current_user
-from app.core.cache import get_cache, CacheService
-from typing import Any
-
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-import time
-
-from app.core.security import (
-    create_access_token,
-    create_refresh_token,
-    verify_password,
-    oauth2_scheme,
-)
-from app.core.config import settings
-from app.db.session import get_db
-from app.models.user import User
 from app.services.token_blacklist import blacklist_service
+from app.services.webauthn import WebAuthnService
 
 logger = structlog.get_logger()
 
@@ -125,6 +125,7 @@ async def login(
 
     # Get user permissions from their roles
     from app.services.user import UserService
+
     user_service = UserService(db)
     permissions = await user_service.get_user_permissions(user.id)
 
@@ -135,6 +136,7 @@ async def login(
 
     if user.mfa_enabled:
         from app.core.security import create_mfa_token
+
         mfa_token = create_mfa_token(str(user.id))
         return LoginResponse(
             success=True,
@@ -147,6 +149,7 @@ async def login(
     elif is_privileged:
         # Block access until MFA is enrolled
         from app.core.security import create_mfa_token
+
         mfa_token = create_mfa_token(str(user.id))
         return LoginResponse(
             success=True,
@@ -171,13 +174,23 @@ async def login(
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
 
     # Set secure HttpOnly cookies — settings values are now properly defined
+    from typing import Literal
+
+    from fastapi.responses import JSONResponse
+
+    samesite: Literal["lax", "strict", "none"] = (
+        "lax"
+        if settings.COOKIE_SAMESITE.lower() == "lax"
+        else ("strict" if settings.COOKIE_SAMESITE.lower() == "strict" else "none")
+    )
+
     response.set_cookie(
         key="access_token",
         value=access_token,
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         secure=settings.COOKIE_SECURE,
         httponly=settings.COOKIE_HTTPONLY,
-        samesite=settings.COOKIE_SAMESITE,
+        samesite=samesite,
         path="/",
     )
     response.set_cookie(
@@ -186,7 +199,7 @@ async def login(
         max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
         secure=settings.COOKIE_SECURE,
         httponly=settings.COOKIE_HTTPONLY,
-        samesite=settings.COOKIE_SAMESITE,
+        samesite=samesite,
         path="/",
     )
 
@@ -231,6 +244,7 @@ async def register(
         HTTPException: 400 if email is already registered
     """
     from app.services.user import UserService
+
     user_service = UserService(db)
 
     # Check if user already exists
@@ -262,9 +276,10 @@ async def refresh_token(
     """
     Refresh access token using Refresh Token Rotation (RTR).
     """
-    from app.core.security import decode_token, create_access_token, create_refresh_token
-    from app.services.token_blacklist import blacklist_service
     import time
+
+    from app.core.security import create_access_token, create_refresh_token, decode_token
+    from app.services.token_blacklist import blacklist_service
 
     # Decode refresh token
     try:
@@ -283,7 +298,8 @@ async def refresh_token(
         )
 
     jti = payload.get("jti")
-    user_id = payload.get("sub")
+    user_id_raw = payload.get("sub")
+    user_id = str(user_id_raw) if user_id_raw is not None else ""
     exp = payload.get("exp", 0)
     expires_in = max(0, int(exp - time.time()))
 
@@ -305,8 +321,10 @@ async def refresh_token(
     mfa_auth = payload.get("mfa_auth", False)
 
     # Get user
-    from app.services.user import UserService
     from uuid import UUID
+
+    from app.services.user import UserService
+
     user_service = UserService(db)
     user = await user_service.get_by_id(UUID(user_id))
 
@@ -363,7 +381,7 @@ async def refresh_token(
 @router.post("/logout")
 async def logout(
     token: str = Depends(oauth2_scheme),
-    response: Response = None,  # ✅ NEW: Add Response to clear cookies
+    response: Response = None,  # ✅ NEW: Add Response to clear cookies (FastAPI-injected)
 ) -> Any:
     """
     Logout user (invalidate token).
@@ -464,10 +482,11 @@ async def mfa_verify(
 
     # Generate and store backup codes (hashed for security)
     from app.core.security import get_password_hash
+
     raw_backup_codes = MFAService.generate_backup_codes()
     current_user.backup_codes = {
         "codes": [get_password_hash(code) for code in raw_backup_codes],
-        "used": []
+        "used": [],
     }
 
     await db.flush()
@@ -476,9 +495,7 @@ async def mfa_verify(
     return {
         "success": True,
         "message": "MFA enabled successfully",
-        "data": {
-            "backup_codes": raw_backup_codes  # Show once to user
-        }
+        "data": {"backup_codes": raw_backup_codes},  # Show once to user
     }
 
 
@@ -491,7 +508,7 @@ async def mfa_login(
     """
     Verify MFA code for login challenge.
     """
-    from app.core.security import decode_token, create_access_token, create_refresh_token
+    from app.core.security import create_access_token, create_refresh_token, decode_token
 
     try:
         payload = decode_token(login_data.mfa_token)
@@ -510,8 +527,10 @@ async def mfa_login(
     user_id = payload.get("sub")
 
     # Get user
-    from app.services.user import UserService
     from uuid import UUID
+
+    from app.services.user import UserService
+
     user_service = UserService(db)
     user = await user_service.get_by_id(UUID(user_id))
 
@@ -581,7 +600,12 @@ async def mfa_recover(
     """
     Recover account using a one-time backup code.
     """
-    from app.core.security import decode_token, create_access_token, create_refresh_token, verify_password
+    from app.core.security import (
+        create_access_token,
+        create_refresh_token,
+        decode_token,
+        verify_password,
+    )
 
     try:
         payload = decode_token(recovery_data.mfa_token)
@@ -600,8 +624,10 @@ async def mfa_recover(
     user_id = payload.get("sub")
 
     # Get user
-    from app.services.user import UserService
     from uuid import UUID
+
+    from app.services.user import UserService
+
     user_service = UserService(db)
     user = await user_service.get_by_id(UUID(user_id))
 
@@ -634,10 +660,7 @@ async def mfa_recover(
         )
 
     # Update user backup codes
-    user.backup_codes = {
-        "codes": new_codes,
-        "used": used_codes
-    }
+    user.backup_codes = {"codes": new_codes, "used": used_codes}
 
     # SECURITY: Force MFA re-enrollment or just warn?
     # The plan says "Forced MFA re-registration" after recovery.
@@ -764,13 +787,17 @@ async def webauthn_login_options(
 ) -> Any:
     """Get WebAuthn login options."""
     from app.core.security import decode_token
+
     try:
         payload = decode_token(mfa_token)
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid token")
 
-    user_id = payload.get("sub")
+    user_id_raw = payload.get("sub")
+    user_id = UUID(str(user_id_raw)) if user_id_raw else UUID(int=0)
+
     from app.services.user import UserService
+
     user_service = UserService(db)
     user = await user_service.get_by_id(user_id)
 
@@ -794,24 +821,29 @@ async def webauthn_login_verify(
     cache: CacheService = Depends(get_cache),
 ) -> Any:
     """Verify WebAuthn login assertion."""
-    from app.core.security import decode_token, create_access_token, create_refresh_token
+    from app.core.security import create_access_token, create_refresh_token, decode_token
 
     try:
         payload = decode_token(verify_data.mfa_token)
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid token")
 
-    user_id = payload.get("sub")
+    user_id_raw = payload.get("sub")
+    user_id: UUID = UUID(str(user_id_raw)) if user_id_raw else UUID(int=0)
     challenge = await cache.get_cached(f"webauthn_login:{user_id}")
     if not challenge:
         raise HTTPException(status_code=400, detail="Challenge expired or not found")
 
     from app.services.user import UserService
+
     user_service = UserService(db)
     user = await user_service.get_by_id(user_id)
 
     # Find credential
     credential_id = verify_data.response["id"]
+    if not user or not user.webauthn_credentials:
+        raise HTTPException(status_code=400, detail="No credentials found")
+
     credential = next((c for c in user.webauthn_credentials if c["id"] == credential_id), None)
 
     if not credential:
@@ -830,8 +862,11 @@ async def webauthn_login_verify(
     credential["sign_count"] = verification.new_sign_count
 
     # Issue tokens
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
     permissions = await user_service.get_user_permissions(user.id)
-    roles = [r.role.name for r in user.roles]
+    roles = [r.role.name for r in user.roles] if user.roles else []
 
     access_token = create_access_token(
         subject=str(user.id),

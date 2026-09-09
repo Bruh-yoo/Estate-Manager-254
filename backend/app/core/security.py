@@ -14,15 +14,14 @@ The security module implements a secure authentication system with:
 """
 
 from datetime import datetime, timedelta, timezone
-from typing import Optional, List
+from typing import Any, List, Optional
 
-from jose import jwt, JWTError
-from passlib.context import CryptContext
-from fastapi import HTTPException, status, Header
+from fastapi import Header, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError, jwt
+from passlib.context import CryptContext
 
 from app.core.config import settings
-
 
 # =========================================================================
 # Password Hashing Configuration
@@ -48,14 +47,13 @@ except Exception:
 
 # OAuth2 password bearer scheme for token-based authentication
 # The tokenUrl points to the login endpoint where clients obtain tokens
-oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl=f"{settings.API_V1_STR}/auth/login"
-)
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.API_V1_STR}/auth/login")
 
 
 # =========================================================================
 # Password Utilities
 # =========================================================================
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
@@ -70,7 +68,8 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     Returns:
         True if the password matches, False otherwise
     """
-    return pwd_context.verify(plain_password, hashed_password)
+    result = pwd_context.verify(plain_password, hashed_password)
+    return bool(result)
 
 
 def get_password_hash(password: str) -> str:
@@ -86,7 +85,8 @@ def get_password_hash(password: str) -> str:
     Returns:
         The bcrypt hash of the password
     """
-    return pwd_context.hash(password)
+    result = pwd_context.hash(password)
+    return str(result)
 
 
 # =========================================================================
@@ -94,6 +94,7 @@ def get_password_hash(password: str) -> str:
 # =========================================================================
 
 import uuid
+
 
 def create_access_token(
     subject: str,
@@ -138,7 +139,7 @@ def create_access_token(
         signing_key,
         algorithm=settings.JWT_ALGORITHM,
     )
-    return encoded_jwt
+    return str(encoded_jwt)
 
 
 def create_refresh_token(
@@ -173,7 +174,7 @@ def create_refresh_token(
         signing_key,
         algorithm=settings.JWT_ALGORITHM,
     )
-    return encoded_jwt
+    return str(encoded_jwt)
 
 
 def create_mfa_token(subject: str) -> str:
@@ -200,7 +201,7 @@ def create_mfa_token(subject: str) -> str:
         signing_key,
         algorithm=settings.JWT_ALGORITHM,
     )
-    return encoded_jwt
+    return str(encoded_jwt)
 
 
 def decode_token(token: str) -> dict:
@@ -220,7 +221,8 @@ def decode_token(token: str) -> dict:
             audience="estatemanager-api",
             issuer="estatemanager.co.ke",
         )
-        return payload
+        # Cast to dict to satisfy mypy - jwt.decode returns Any
+        return dict(payload)
     except JWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -231,6 +233,7 @@ def decode_token(token: str) -> dict:
 # =========================================================================
 # Security Headers Middleware
 # =========================================================================
+
 
 class SecurityHeadersMiddleware:
     """Pure-ASGI middleware that attaches security headers to every response.
@@ -325,14 +328,14 @@ async def verify_permission(user, permission: str, db) -> None:
     """Compatibility helper for route modules that still import verify_permission."""
     if not user:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required")
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
+        )
 
     if permission == "admin":
         if not getattr(user, "is_superuser", False):
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Admin access required")
+                status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required"
+            )
         return
 
     permissions = set(getattr(user, "permissions", []) or [])

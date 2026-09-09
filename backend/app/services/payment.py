@@ -38,15 +38,18 @@ class PaymentService:
     async def get_by_member(self, member_id: UUID, skip: int = 0,
                             limit: int = 100) -> list[Payment]:
         """Get all payments for a member."""
-        return await self.repository.get_by_member(member_id, skip, limit)
+        payments = await self.repository.get_by_member(member_id, skip, limit)
+        return list(payments)
 
     async def get_by_contribution(self, contribution_id: int) -> list[Payment]:
         """Get all payments for a contribution."""
-        return await self.repository.get_by_contribution(contribution_id)
+        payments = await self.repository.get_by_contribution(contribution_id)
+        return list(payments)
 
     async def get_all(self, skip: int = 0, limit: int = 100) -> list[Payment]:
         """Get all payments."""
-        return await self.repository.get_all(skip=skip, limit=limit)
+        payments = await self.repository.get_all(skip=skip, limit=limit)
+        return list(payments)
 
     async def create(self, payment_data: PaymentCreate) -> Payment:
         """
@@ -78,7 +81,7 @@ class PaymentService:
             # Don't delete payment - it's already in database
             # Mark as failed instead
             payment.status = "failed"
-            await self.repository.update(payment.id, payment)
+            await self.repository.update(payment.id, PaymentUpdate(status="failed"))
             raise
 
         return payment
@@ -102,6 +105,7 @@ class PaymentService:
 
         Uses strategy pattern to calculate penalty.
         """
+        strategy: DailyPenalty | MonthlyPenalty
         if penalty_type == "daily":
             strategy = DailyPenalty()
         else:

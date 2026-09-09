@@ -34,21 +34,25 @@ class ContributionService:
     async def get_by_member(self, member_id: UUID, skip: int = 0,
                             limit: int = 100) -> list[Contribution]:
         """Get all contributions for a member."""
-        return await self.repository.get_by_member(member_id, skip, limit)
+        contributions = await self.repository.get_by_member(member_id, skip, limit)
+        return list(contributions)
 
     async def get_by_plot(self, plot_id: int, skip: int = 0,
                           limit: int = 100) -> list[Contribution]:
         """Get all contributions for a plot."""
-        return await self.repository.get_by_plot(plot_id, skip, limit)
+        contributions = await self.repository.get_by_plot(plot_id, skip, limit)
+        return list(contributions)
 
     async def get_by_status(self, status: str, skip: int = 0,
                             limit: int = 100) -> list[Contribution]:
         """Get contributions by status."""
-        return await self.repository.get_by_status(status, skip, limit)
+        contributions = await self.repository.get_by_status(status, skip, limit)
+        return list(contributions)
 
     async def get_all(self, skip: int = 0, limit: int = 100) -> list[Contribution]:
         """Get all contributions."""
-        return await self.repository.get_all(skip=skip, limit=limit)
+        contributions = await self.repository.get_all(skip=skip, limit=limit)
+        return list(contributions)
 
     async def create(self, contribution_data: ContributionCreate) -> Contribution:
         """
@@ -99,4 +103,5 @@ class ContributionService:
 
     async def get_active_plans(self) -> list[ContributionPlan]:
         """Get all active contribution plans."""
-        return await self.plan_repository.get_active_plans()
+        plans = await self.plan_repository.get_active_plans()
+        return list(plans)

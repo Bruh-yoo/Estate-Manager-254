@@ -27,7 +27,9 @@ class MpesaDarajaService:
     """Low-level Daraja OAuth + STK push integration."""
 
     def __init__(self) -> None:
-        self.base_url = PRODUCTION_BASE if settings.MPESA_ENVIRONMENT == "production" else SANDBOX_BASE
+        self.base_url = (
+            PRODUCTION_BASE if settings.MPESA_ENVIRONMENT == "production" else SANDBOX_BASE
+        )
 
     def is_configured(self) -> bool:
         return bool(
@@ -68,7 +70,7 @@ class MpesaDarajaService:
         token = response.json().get("access_token")
         if not token:
             raise MpesaDarajaError("OAuth response missing access_token")
-        return token
+        return str(token)
 
     async def initiate_stk_push(
         self,
@@ -106,7 +108,9 @@ class MpesaDarajaService:
         data = response.json()
         if response.status_code != 200 or data.get("ResponseCode") != "0":
             logger.error("stk_push_failed", response=data)
-            raise MpesaDarajaError(data.get("errorMessage") or data.get("ResponseDescription") or "STK push failed")
+            raise MpesaDarajaError(
+                data.get("errorMessage") or data.get("ResponseDescription") or "STK push failed"
+            )
 
         return {
             "merchant_request_id": data["MerchantRequestID"],
@@ -141,7 +145,9 @@ class MpesaDarajaService:
     def parse_callback(payload: dict[str, Any]) -> dict[str, Any]:
         callback = payload.get("Body", {}).get("stkCallback", {})
         metadata_items = callback.get("CallbackMetadata", {}).get("Item", [])
-        metadata = {item.get("Name"): item.get("Value") for item in metadata_items if item.get("Name")}
+        metadata = {
+            item.get("Name"): item.get("Value") for item in metadata_items if item.get("Name")
+        }
 
         return {
             "merchant_request_id": callback.get("MerchantRequestID"),

@@ -95,7 +95,7 @@ class GovernanceService:
             count_stmt = count_stmt.where(GovernanceMeeting.meeting_date >= datetime.utcnow())
 
         count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
+        total = int(count_result.scalar() or 0)
 
         query = (
             query.order_by(desc(GovernanceMeeting.meeting_date))
@@ -103,7 +103,7 @@ class GovernanceService:
             .limit(limit)
         )
         result = await self.db.execute(query)
-        meetings = result.scalars().all()
+        meetings = list(result.scalars().all())
         return meetings, total
 
     async def update_meeting(
@@ -187,11 +187,11 @@ class GovernanceService:
             count_stmt = count_stmt.where(GovernanceResolution.status == status)
 
         count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
+        total = int(count_result.scalar() or 0)
 
         query = query.offset(skip).limit(limit)
         result = await self.db.execute(query)
-        resolutions = result.scalars().all()
+        resolutions = list(result.scalars().all())
         return resolutions, total
 
     async def update_resolution(
@@ -259,11 +259,11 @@ class GovernanceService:
             GovernanceVote.resolution_id == resolution_id
         )
         count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
+        total = int(count_result.scalar() or 0)
 
         query = query.offset(skip).limit(limit)
         result = await self.db.execute(query)
-        votes = result.scalars().all()
+        votes = list(result.scalars().all())
         return votes, total
 
     async def conclude_voting(
@@ -334,20 +334,20 @@ class GovernanceService:
         if meeting_id:
             query = query.where(GovernanceMinutes.meeting_id == meeting_id)
         if approved_only:
-            query = query.where(GovernanceMinutes.approved)
+            query = query.where(GovernanceMinutes.approved.is_(True))
 
         count_stmt = select(func.count(GovernanceMinutes.id))
         if meeting_id:
             count_stmt = count_stmt.where(GovernanceMinutes.meeting_id == meeting_id)
         if approved_only:
-            count_stmt = count_stmt.where(GovernanceMinutes.approved)
+            count_stmt = count_stmt.where(GovernanceMinutes.approved.is_(True))
 
         count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
+        total = int(count_result.scalar() or 0)
 
         query = query.offset(skip).limit(limit)
         result = await self.db.execute(query)
-        minutes_list = result.scalars().all()
+        minutes_list = list(result.scalars().all())
         return minutes_list, total
 
     async def update_minutes(
@@ -421,14 +421,14 @@ class GovernanceService:
 
         passed = await self.db.execute(
             select(func.count(GovernanceResolution.id)).where(
-                GovernanceResolution.passed
+                GovernanceResolution.passed.is_(True)
             )
         )
         passed_count = passed.scalar() or 0
 
         rejected = await self.db.execute(
             select(func.count(GovernanceResolution.id)).where(
-                GovernanceResolution.passed is False
+                GovernanceResolution.passed.is_(False)
             )
         )
         rejected_count = rejected.scalar() or 0
@@ -442,7 +442,7 @@ class GovernanceService:
     async def get_unapproved_minutes_count(self) -> int:
         """Get count of unapproved minutes."""
         stmt = select(func.count(GovernanceMinutes.id)).where(
-            GovernanceMinutes.approved is False
+            GovernanceMinutes.approved.is_(False)
         )
         result = await self.db.execute(stmt)
         return result.scalar() or 0

@@ -68,11 +68,11 @@ class DomainServicesHub:
 
         count_stmt = select(func.count(MaintenanceRequest.id))
         count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
+        total = int(count_result.scalar() or 0)
 
         query = query.order_by(desc(MaintenanceRequest.requested_at)).offset(skip).limit(limit)
         result = await self.db.execute(query)
-        return result.scalars().all(), total
+        return list(result.scalars().all()), total
 
     # ==================== VISITOR ====================
 
@@ -202,11 +202,11 @@ class DomainServicesHub:
 
         count_stmt = select(func.count(CommunicationsMessage.id))
         count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
+        total = int(count_result.scalar() or 0)
 
         query = query.order_by(desc(CommunicationsMessage.created_at)).offset(skip).limit(limit)
         result = await self.db.execute(query)
-        return result.scalars().all(), total
+        return list(result.scalars().all()), total
 
     async def create_template(
         self,
@@ -321,8 +321,8 @@ class DomainServicesHub:
 
         count_stmt = select(func.count(GateAccessLog.id))
         count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
+        total = int(count_result.scalar() or 0)
 
         query = query.order_by(desc(GateAccessLog.accessed_at)).offset(skip).limit(limit)
         result = await self.db.execute(query)
-        return result.scalars().all(), total
+        return list(result.scalars().all()), total

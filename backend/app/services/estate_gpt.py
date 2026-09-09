@@ -4,14 +4,15 @@ EstateGPT - Main AI chat agent for estate management.
 
 import logging
 from datetime import datetime
-from typing import AsyncGenerator, Any, Optional
+from typing import Any, AsyncGenerator, Optional
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.services import rag_service
-from app.core.ai_config import openai_client, ai_settings
-from app.models.ai import AIConversation, AIMessage as DBMessage
+from app.core.ai_config import ai_settings, openai_client
+from app.models.ai import AIConversation
+from app.models.ai import AIMessage as DBMessage
 from app.models.user import User
 from app.schemas.ai import ChatResponse, ConversationResponse
 
@@ -109,10 +110,12 @@ When you don't know something, say so clearly and suggest escalation."""
 
     async def get_context(self, user_id: UUID, user: User) -> dict[str, Any]:
         """Get user context for personalization."""
+        # user.roles is a list of UserRole objects, need to access r.role.name
+        roles = [r.role.name for r in user.roles] if user.roles else ["member"]
         return {
             "user_id": str(user_id),
             "email": user.email,
-            "roles": [r.name for r in user.roles] if user.roles else ["member"],
+            "roles": roles,
             "is_verified": user.is_verified,
             "conversation_count": await self._count_conversations(user_id),
             "last_conversation": await self._get_last_conversation(user_id),
@@ -160,7 +163,8 @@ When you don't know something, say so clearly and suggest escalation."""
         return True
 
     def _build_prompt(self, message: str, user: User, context: str) -> str:
-        roles = ", ".join(r.name for r in user.roles) if user.roles else "Member"
+        # user.roles is a list of UserRole objects, need to access r.role.name
+        roles = ", ".join(r.role.name for r in user.roles) if user.roles else "Member"
         return (
             f"USER CONTEXT:\n"
             f"- Name: {user.email}\n"
@@ -193,9 +197,7 @@ When you don't know something, say so clearly and suggest escalation."""
         assistant_message: str,
         user_id: UUID,
     ) -> None:
-        self.db.add(
-            DBMessage(conversation_id=conversation.id, role="user", content=user_message)
-        )
+        self.db.add(DBMessage(conversation_id=conversation.id, role="user", content=user_message))
         self.db.add(
             DBMessage(
                 conversation_id=conversation.id,
@@ -208,8 +210,9 @@ When you don't know something, say so clearly and suggest escalation."""
 
     async def _build_context(self, user: User, conversation: AIConversation) -> str:
         context_parts = []
+        # user.roles is a list of UserRole objects, need to access r.role.name
         if user.roles:
-            roles = [r.name for r in user.roles]
+            roles = [r.role.name for r in user.roles]
             if "board" in roles:
                 context_parts.append("- User is a board member")
             if "finance" in roles:

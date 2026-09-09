@@ -14,10 +14,10 @@ a single Redis connection pool throughout the application.
 
 import asyncio
 import json
-import structlog
 from typing import Any, Optional
 
 import redis.asyncio as redis
+import structlog
 
 from app.core.config import settings
 
@@ -97,7 +97,8 @@ class CacheService:
             try:
                 cached = await self._redis.get(key)
                 if cached:
-                    return json.loads(cached)
+                    result = json.loads(cached)
+                    return result
                 return None
             except asyncio.TimeoutError:
                 if attempt < self.MAX_RETRIES - 1:
@@ -108,6 +109,9 @@ class CacheService:
             except Exception as e:
                 logger.error("cache_get_error", key=key, error=str(e))
                 return None
+
+        # This return is added to satisfy mypy - all paths return None at this point
+        return None
 
     async def set_cached(self, key: str, value: Any, ttl: int = 3600) -> bool:
         """
@@ -207,6 +211,7 @@ class CacheService:
 # =========================================================================
 # FastAPI Dependency
 # =========================================================================
+
 
 async def get_cache() -> CacheService:
     """

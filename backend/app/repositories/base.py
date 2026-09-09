@@ -10,7 +10,7 @@ the abstract methods. SQLAlchemyRepository provides a generic implementation.
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Generic, List, Optional, Type, TypeVar
+from typing import Any, Dict, Generic, Optional, Sequence, Type, TypeVar, cast
 
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -65,7 +65,7 @@ class BaseRepository(ABC, Generic[ModelType, CreateSchemaType, UpdateSchemaType]
         skip: int = 0,
         limit: int = 100,
         filters: Optional[Dict[str, Any]] = None,
-    ) -> List[ModelType]:
+    ) -> Sequence[ModelType]:
         """
         Get all records with optional filtering and pagination.
 
@@ -75,7 +75,7 @@ class BaseRepository(ABC, Generic[ModelType, CreateSchemaType, UpdateSchemaType]
             filters: Optional dictionary of field:value filters
 
         Returns:
-            List of model instances
+            Sequence of model instances
         """
 
     @abstractmethod
@@ -141,7 +141,7 @@ class SQLAlchemyRepository(
             model: The SQLAlchemy model class
         """
         super().__init__(db)
-        self.model = model
+        self.model: Type[Any] = model
 
     async def get(self, id: Any) -> Optional[ModelType]:
         """
@@ -153,7 +153,7 @@ class SQLAlchemyRepository(
         Returns:
             Model instance if found, None otherwise
         """
-        result = await self.db.execute(select(self.model).where(self.model.id == id))
+        result = await self.db.execute(select(self.model).where(getattr(self.model, "id") == id))
         return result.scalar_one_or_none()
 
     async def get_all(
@@ -161,7 +161,7 @@ class SQLAlchemyRepository(
         skip: int = 0,
         limit: int = 100,
         filters: Optional[Dict[str, Any]] = None,
-    ) -> List[ModelType]:
+    ) -> Sequence[ModelType]:
         """
         Get all records with optional filtering and pagination.
 
@@ -173,7 +173,7 @@ class SQLAlchemyRepository(
             filters: Optional dictionary of field:value filters
 
         Returns:
-            List of model instances
+            Sequence of model instances
         """
         query = select(self.model).offset(skip).limit(limit)
 
@@ -183,7 +183,7 @@ class SQLAlchemyRepository(
                     query = query.where(getattr(self.model, field) == value)
 
         result = await self.db.execute(query)
-        return result.scalars().all()
+        return list(result.scalars().all())
 
     async def create(self, data: CreateSchemaType) -> ModelType:
         """
@@ -198,7 +198,7 @@ class SQLAlchemyRepository(
         Returns:
             Created model instance
         """
-        obj = self.model(**data.model_dump())
+        obj = cast(ModelType, self.model(**data.model_dump()))
         self.db.add(obj)
         await self.db.commit()
         await self.db.refresh(obj)

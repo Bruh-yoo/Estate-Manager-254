@@ -4,7 +4,7 @@ Property repository for data access.
 This module provides the repository for Plot model operations.
 """
 
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 from uuid import UUID
 
 from sqlalchemy import select
@@ -32,10 +32,7 @@ class PlotRepository(SQLAlchemyRepository[Plot, PlotCreate, PlotUpdate]):
     async def get_by_block(self, block: str, skip: int = 0, limit: int = 100):
         """Get all plots in a block."""
         result = await self.db.execute(
-            select(Plot)
-            .where(Plot.block == block)
-            .offset(skip)
-            .limit(limit)
+            select(Plot).where(Plot.block == block).offset(skip).limit(limit)
         )
         return result.scalars().all()
 
@@ -49,12 +46,12 @@ class PlotOwnerRepository(SQLAlchemyRepository[PlotOwner, Any, Any]):
         """Initialize plot owner repository."""
         super().__init__(db, PlotOwner)
 
-    async def get_by_plot(self, plot_id: int) -> list[PlotOwner]:
+    async def get_by_plot(self, plot_id: int) -> Sequence[PlotOwner]:
         """Get all owners for a plot."""
         result = await self.db.execute(select(PlotOwner).where(PlotOwner.plot_id == plot_id))
-        return result.scalars().all()
+        return list(result.scalars().all())
 
-    async def get_by_member(self, member_id: UUID) -> list[PlotOwner]:
+    async def get_by_member(self, member_id: UUID) -> Sequence[PlotOwner]:
         """Get all plots owned by a member."""
         result = await self.db.execute(select(PlotOwner).where(PlotOwner.member_id == member_id))
-        return result.scalars().all()
+        return list(result.scalars().all())

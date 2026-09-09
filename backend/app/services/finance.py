@@ -89,11 +89,11 @@ class FinanceService:
             count_stmt = count_stmt.where(GLAccount.is_active == is_active)
 
         count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
+        total = int(count_result.scalar() or 0)
 
         query = query.offset(skip).limit(limit)
         result = await self.db.execute(query)
-        accounts = result.scalars().all()
+        accounts = list(result.scalars().all())
         return accounts, total
 
     async def update_gl_account(
@@ -196,11 +196,11 @@ class FinanceService:
             count_stmt = count_stmt.where(Transaction.is_reconciled == is_reconciled)
 
         count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
+        total = int(count_result.scalar() or 0)
 
         query = query.order_by(Transaction.date.desc()).offset(skip).limit(limit)
         result = await self.db.execute(query)
-        transactions = result.scalars().all()
+        transactions = list(result.scalars().all())
         return transactions, total
 
     async def update_transaction(
@@ -255,7 +255,7 @@ class FinanceService:
                     and_(
                         Transaction.gl_account_id == data.gl_account_id,
                         Transaction.date <= data.reconciliation_date,
-                        Transaction.is_reconciled is False,
+                        Transaction.is_reconciled.is_(False),
                     )
                 )
                 .values(is_reconciled=True, reconciled_at=datetime.utcnow())
@@ -304,11 +304,11 @@ class FinanceService:
             count_stmt = count_stmt.where(Reconciliation.is_balanced == is_balanced)
 
         count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
+        total = int(count_result.scalar() or 0)
 
         query = query.order_by(Reconciliation.reconciliation_date.desc()).offset(skip).limit(limit)
         result = await self.db.execute(query)
-        records = result.scalars().all()
+        records = list(result.scalars().all())
         return records, total
 
     # ==================== TRIAL BALANCE ====================
@@ -404,11 +404,11 @@ class FinanceService:
             count_stmt = count_stmt.where(CashFlowForecast.year == year)
 
         count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
+        total = int(count_result.scalar() or 0)
 
         query = query.order_by(CashFlowForecast.forecast_date.asc()).offset(skip).limit(limit)
         result = await self.db.execute(query)
-        forecasts = result.scalars().all()
+        forecasts = list(result.scalars().all())
         return forecasts, total
 
     # ==================== FINANCIAL REPORTS ====================
@@ -433,10 +433,12 @@ class FinanceService:
         transactions = result.scalars().all()
 
         total_debits = sum(
-            t.amount for t in transactions if t.transaction_type == "debit"
+            (t.amount for t in transactions if t.transaction_type == "debit"),
+            Decimal("0.00"),
         )
         total_credits = sum(
-            t.amount for t in transactions if t.transaction_type == "credit"
+            (t.amount for t in transactions if t.transaction_type == "credit"),
+            Decimal("0.00"),
         )
 
         # Calculate opening balance
@@ -513,7 +515,7 @@ class FinanceService:
         # Check if account has transactions
         stmt = select(func.count(Transaction.id)).where(Transaction.gl_account_id == account_id)
         result = await self.db.execute(stmt)
-        if result.scalar() > 0:
+        if (result.scalar() or 0) > 0:
             raise ValueError("Cannot delete account with transactions. Deactivate it instead.")
 
         await self.db.delete(account)

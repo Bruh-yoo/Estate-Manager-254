@@ -4,6 +4,7 @@ Gate Control API endpoints.
 
 from typing import Any, List, Optional
 from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,9 +13,9 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.combined_modules import (
     GateAccessCreate,
+    GateAccessLogResponse,
     GateAccessResponse,
     GateAccessValidation,
-    GateAccessLogResponse,
 )
 from app.services.combined_services import DomainServicesHub
 
@@ -35,11 +36,18 @@ async def grant_access(
     vector. Resident visitor pre-registration uses POST /visitor/register.
     """
     service = DomainServicesHub(db)
+    member_uuid: Optional[UUID] = None
+    if data.member_id:
+        if isinstance(data.member_id, UUID):
+            member_uuid = data.member_id
+        else:
+            member_uuid = UUID(str(data.member_id))
+
     access = await service.grant_access(
         access_type=data.access_type,
         access_level=data.access_level,
         user_id=current_user.id,
-        member_id=UUID(data.member_id) if data.member_id else None,
+        member_id=member_uuid,
         visitor_id=data.visitor_id,
         vehicle_plate=data.vehicle_plate,
         expires_at=data.expires_at,

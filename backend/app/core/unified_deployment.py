@@ -3,13 +3,14 @@ UNIFIED PHASE 0-3 DEPLOYMENT CONFIGURATION
 Complete deployment pipeline for all phases
 """
 
-from typing import Dict, List, Any
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from enum import Enum
+from typing import Any, Dict, List, Optional
 
 
 class Environment(str, Enum):
     """Deployment environment"""
+
     LOCAL = "local"
     DEVELOPMENT = "development"
     STAGING = "staging"
@@ -19,6 +20,7 @@ class Environment(str, Enum):
 @dataclass
 class DeploymentPhaseConfig:
     """Configuration for deploying a single phase"""
+
     phase: int
     name: str
     environment: Environment
@@ -56,7 +58,7 @@ class UnifiedDeploymentPipeline:
             "Check docker-compose.yml exists",
             "Validate GitHub workflows",
             "Check repository structure",
-        ]
+        ],
     )
 
     PHASE_1_DEPLOYMENT = DeploymentPhaseConfig(
@@ -81,7 +83,7 @@ class UnifiedDeploymentPipeline:
             "Check JWT configuration",
             "Validate RBAC roles",
             "Check API routers registered",
-        ]
+        ],
     )
 
     PHASE_2_DEPLOYMENT = DeploymentPhaseConfig(
@@ -112,7 +114,7 @@ class UnifiedDeploymentPipeline:
             "Validate 89+ endpoints registered",
             "Check migrations applied successfully",
             "Verify service layer initialized",
-        ]
+        ],
     )
 
     PHASE_3_DEPLOYMENT = DeploymentPhaseConfig(
@@ -141,7 +143,7 @@ class UnifiedDeploymentPipeline:
             "Validate 36+ new endpoints registered",
             "Check mobile app API compatibility",
             "Verify production monitoring configured",
-        ]
+        ],
     )
 
     # ==================== DEPLOYMENT ORCHESTRATION ====================
@@ -173,11 +175,11 @@ class UnifiedDeploymentPipeline:
         return [0, 1, 2, 3]
 
     @classmethod
-    def verify_deployment_prerequisites(cls, phase: int) -> Dict[str, bool]:
+    def verify_deployment_prerequisites(cls, phase: int) -> Dict[str, Optional[bool]]:
         """Verify prerequisites before deploying a phase"""
         config = cls.get_deployment_phases()[phase]
 
-        results = {}
+        results: Dict[str, Optional[bool]] = {}
         for check in config.pre_deployment_checks:
             results[check] = None  # To be verified by deployment script
 
@@ -227,13 +229,14 @@ echo "=================================="
 
 # ==================== DEPLOYMENT ORCHESTRATOR ====================
 
+
 class DeploymentOrchestrator:
     """Orchestrates complete Phase 0-3 deployment"""
 
     def __init__(self, environment: Environment = Environment.LOCAL):
         self.environment = environment
         self.deployment_phases = UnifiedDeploymentPipeline.get_deployment_phases()
-        self.deployment_status = {}
+        self.deployment_status: Dict[str, Any] = {}
 
     def get_deployment_plan(self) -> Dict[str, Any]:
         """Get complete deployment plan"""
@@ -241,14 +244,16 @@ class DeploymentOrchestrator:
 
         for phase_config in self.deployment_phases:
             if self.should_deploy_phase(phase_config.phase):
-                phases.append({
-                    "phase": phase_config.phase,
-                    "name": phase_config.name,
-                    "environment": phase_config.environment.value,
-                    "migration_required": phase_config.requires_migration,
-                    "health_checks": len(phase_config.health_checks),
-                    "smoke_tests": len(phase_config.smoke_tests),
-                })
+                phases.append(
+                    {
+                        "phase": phase_config.phase,
+                        "name": phase_config.name,
+                        "environment": phase_config.environment.value,
+                        "migration_required": phase_config.requires_migration,
+                        "health_checks": len(phase_config.health_checks),
+                        "smoke_tests": len(phase_config.smoke_tests),
+                    }
+                )
 
         return {
             "environment": self.environment.value,
@@ -277,9 +282,7 @@ class DeploymentOrchestrator:
             dependencies = UnifiedDeploymentPipeline.get_phase_dependencies(phase_config.phase)
 
             # All dependencies must be deployed
-            all_satisfied = all(
-                dep < phase_config.phase for dep in dependencies
-            )
+            all_satisfied = all(dep < phase_config.phase for dep in dependencies)
 
             results[phase_config.phase] = all_satisfied
 
@@ -311,12 +314,11 @@ class DeploymentOrchestrator:
 
 # ==================== CONFIGURATION EXPORTS ====================
 
+
 def get_pipeline_configuration() -> Dict[str, Any]:
     """Get complete pipeline configuration for export"""
     return {
-        "phases": [
-            asdict(config) for config in UnifiedDeploymentPipeline.get_deployment_phases()
-        ],
+        "phases": [asdict(config) for config in UnifiedDeploymentPipeline.get_deployment_phases()],
         "deployment_order": UnifiedDeploymentPipeline.get_deployment_order(),
         "environments": [e.value for e in Environment],
         "total_phases": 4,

@@ -3,9 +3,12 @@ FROM node:20-alpine AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
-# Install dependencies based on the preferred package manager
-COPY package.json package-lock.json ./
-RUN npm ci
+# Install dependencies. This is a standalone Next.js build context; the repo
+# keeps its npm lockfile at the workspace root (package-lock.json), so there
+# is no per-workspace lock to COPY here. Use `npm install` for reproducibility
+# of this self-contained app.
+COPY package.json ./
+RUN npm install
 
 # Rebuild the source code only when needed
 FROM node:20-alpine AS builder

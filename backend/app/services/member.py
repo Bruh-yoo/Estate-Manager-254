@@ -41,7 +41,8 @@ class MemberService:
 
     async def get_all(self, skip: int = 0, limit: int = 100) -> list[Member]:
         """Get all members."""
-        return await self.repository.get_all(skip=skip, limit=limit)
+        members = await self.repository.get_all(skip=skip, limit=limit)
+        return list(members)
 
     async def create(self, member_data: MemberCreate, user: User) -> Member:
         """

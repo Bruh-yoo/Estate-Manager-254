@@ -21,19 +21,20 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_db, get_current_user
+from app.api.dependencies import get_current_user, get_db
 from app.core.config import settings
 from app.core.security import verify_permission
 from app.models.user import User
 from app.schemas.ai import (
-    ChatRequest,
-    ChatResponse,
-    ConversationDetailResponse,
-    ContextResponse,
-    AIFindingResponse,
     AIFindingCreate,
+    AIFindingResponse,
     AIFindingSummary,
     AIUsageSummary,
+    ChatRequest,
+    ChatResponse,
+    ContextResponse,
+    ConversationDetailResponse,
+    ConversationMessage,
 )
 from app.services.estate_gpt import EstateGPT
 
@@ -41,6 +42,7 @@ router = APIRouter()
 
 
 # ==================== CHAT ENDPOINTS ====================
+
 
 @router.post("/chat", response_model=ChatResponse, status_code=status.HTTP_200_OK)
 async def chat_with_estategpt(
@@ -112,6 +114,7 @@ async def stream_chat_with_estategpt(
 
 # ==================== CONVERSATION ENDPOINTS ====================
 
+
 @router.get("/conversations", response_model=dict)
 async def list_conversations(
     skip: int = Query(0, ge=0),
@@ -149,7 +152,8 @@ async def get_conversation(
     """Get full conversation details."""
     try:
         from sqlalchemy import select
-        from app.models.ai import AIConversation
+
+        from app.models.ai import AIConversation, AIMessage
 
         stmt = (
             select(AIConversation)
@@ -162,15 +166,15 @@ async def get_conversation(
         if not conversation:
             raise HTTPException(status_code=404, detail="Conversation not found")
 
-        # Convert messages
-        messages = [
-            {
-                "id": msg.id,
-                "role": msg.role,
-                "content": msg.content,
-                "tokens_used": msg.tokens_used,
-                "created_at": msg.created_at,
-            }
+        # Convert messages to ConversationMessage format
+        messages: list[ConversationMessage] = [
+            ConversationMessage(
+                id=msg.id,
+                role=msg.role,
+                content=msg.content,
+                tokens_used=msg.tokens_used,
+                created_at=msg.created_at,
+            )
             for msg in conversation.messages
         ]
 
@@ -215,6 +219,7 @@ async def clear_conversation_context(
 
 # ==================== FINDINGS ENDPOINTS ====================
 
+
 @router.get("/findings", response_model=dict)
 async def list_findings(
     category: Optional[str] = Query(None),
@@ -230,6 +235,8 @@ async def list_findings(
         await verify_permission(current_user, "ai:findings", db)
 
         from sqlalchemy import select
+        from sqlalchemy.sql import column
+
         from app.models.ai import AIFinding
 
         query = select(AIFinding)
@@ -239,6 +246,7 @@ async def list_findings(
         if risk_level:
             query = query.where(AIFinding.risk_level == risk_level)
         if is_resolved is not None:
+            # Use == instead of 'is' for SQLAlchemy boolean comparison
             query = query.where(AIFinding.is_resolved == is_resolved)
 
         result = await db.execute(query.offset(skip).limit(limit))
@@ -283,7 +291,21 @@ async def create_finding(
         await db.refresh(finding)
         await db.commit()
 
-        return finding
+        # Return as AIFindingResponse with is_actionable default
+        return AIFindingResponse(
+            id=finding.id,
+            finding_type=finding.finding_type,
+            category=finding.category,
+            risk_level=finding.risk_level,
+            title=finding.title,
+            description=finding.description,
+            evidence=finding.evidence,
+            recommendation=finding.recommendation,
+            is_actionable=True,  # Default - may be refined based on business logic
+            is_resolved=finding.is_resolved,
+            resolved_at=finding.resolved_at,
+            created_at=finding.created_at,
+        )
 
     except Exception as e:
         await db.rollback()
@@ -300,9 +322,11 @@ async def resolve_finding(
     try:
         await verify_permission(current_user, "ai:write", db)
 
-        from sqlalchemy import select
-        from app.models.ai import AIFinding
         from datetime import datetime
+
+        from sqlalchemy import select
+
+        from app.models.ai import AIFinding
 
         stmt = select(AIFinding).where(AIFinding.id == finding_id)
         result = await db.execute(stmt)
@@ -319,7 +343,21 @@ async def resolve_finding(
         await db.refresh(finding)
         await db.commit()
 
-        return finding
+        # Return as AIFindingResponse with is_actionable default
+        return AIFindingResponse(
+            id=finding.id,
+            finding_type=finding.finding_type,
+            category=finding.category,
+            risk_level=finding.risk_level,
+            title=finding.title,
+            description=finding.description,
+            evidence=finding.evidence,
+            recommendation=finding.recommendation,
+            is_actionable=True,  # Default - may be refined based on business logic
+            is_resolved=finding.is_resolved,
+            resolved_at=finding.resolved_at,
+            created_at=finding.created_at,
+        )
 
     except HTTPException:
         raise
@@ -337,7 +375,8 @@ async def get_findings_summary(
     try:
         await verify_permission(current_user, "ai:findings", db)
 
-        from sqlalchemy import select, func
+        from sqlalchemy import func, select
+
         from app.models.ai import AIFinding
 
         # Get counts
@@ -351,7 +390,9 @@ async def get_findings_summary(
             result = await db.execute(stmt)
             result.scalar() or 0
 
-        unresolved_stmt = select(func.count(AIFinding.id)).where(AIFinding.is_resolved is False)
+        from sqlalchemy import false
+
+        unresolved_stmt = select(func.count(AIFinding.id)).where(AIFinding.is_resolved == false())
         unresolved_result = await db.execute(unresolved_stmt)
         unresolved = unresolved_result.scalar() or 0
 
@@ -369,6 +410,7 @@ async def get_findings_summary(
 
 
 # ==================== CONTEXT & ANALYTICS ENDPOINTS ====================
+
 
 @router.get("/context", response_model=ContextResponse)
 async def get_user_context(
@@ -403,8 +445,9 @@ async def get_usage_summary(
     try:
         await verify_permission(current_user, "admin", db)
 
-        from sqlalchemy import select, func
-        from app.models.ai import AIConversation, AIMessage, AIFinding, AIUsageLog
+        from sqlalchemy import func, select
+
+        from app.models.ai import AIConversation, AIFinding, AIMessage, AIUsageLog
 
         # Get counts
         conversations = await db.execute(select(func.count(AIConversation.id)))
@@ -426,6 +469,7 @@ async def get_usage_summary(
             active_users=0,  # Simplified
             total_tokens_used=int(total_tokens),
             total_cost_usd=0.0,  # Simplified
+            average_conversation_length=0,  # Simplified - would need calculation
         )
 
     except Exception as e:

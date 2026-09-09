@@ -35,19 +35,19 @@ from app.core.security import verify_permission
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.finance import (
-    GLAccountCreate,
-    GLAccountUpdate,
-    GLAccountResponse,
-    TransactionCreate,
-    TransactionUpdate,
-    TransactionResponse,
-    ReconciliationCreate,
-    ReconciliationResponse,
-    TrialBalanceResponse,
+    AccountSummary,
     CashFlowForecastCreate,
     CashFlowForecastResponse,
     FinancialSummary,
-    AccountSummary,
+    GLAccountCreate,
+    GLAccountResponse,
+    GLAccountUpdate,
+    ReconciliationCreate,
+    ReconciliationResponse,
+    TransactionCreate,
+    TransactionResponse,
+    TransactionUpdate,
+    TrialBalanceResponse,
 )
 from app.services.finance import FinanceService
 
@@ -55,6 +55,7 @@ router = APIRouter(tags=["Finance"])
 
 
 # ==================== GL ACCOUNTS ====================
+
 
 @router.post("/gl-accounts", response_model=GLAccountResponse, status_code=status.HTTP_201_CREATED)
 async def create_gl_account(
@@ -68,7 +69,7 @@ async def create_gl_account(
     service = FinanceService(db)
     account = await service.create_gl_account(data)
     await db.commit()
-    return account
+    return GLAccountResponse.model_validate(account)
 
 
 @router.delete("/gl-accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -132,7 +133,7 @@ async def get_gl_account(
     if not account:
         raise HTTPException(status_code=404, detail="GL account not found")
 
-    return account
+    return GLAccountResponse.model_validate(account)
 
 
 @router.put("/gl-accounts/{account_id}", response_model=GLAccountResponse)
@@ -152,14 +153,15 @@ async def update_gl_account(
         raise HTTPException(status_code=404, detail="GL account not found")
 
     await db.commit()
-    return account
+    return GLAccountResponse.model_validate(account)
 
 
 # ==================== TRANSACTIONS ====================
 
-@router.post("/transactions",
-             response_model=TransactionResponse,
-             status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/transactions", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_transaction(
     data: TransactionCreate,
     current_user: User = Depends(get_current_user),
@@ -172,7 +174,7 @@ async def create_transaction(
     try:
         transaction = await service.create_transaction(data, current_user.id)
         await db.commit()
-        return transaction
+        return TransactionResponse.model_validate(transaction)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=type(e).__name__)
 
@@ -223,7 +225,7 @@ async def get_transaction(
     if not transaction:
         raise HTTPException(status_code=404, detail="Transaction not found")
 
-    return transaction
+    return TransactionResponse.model_validate(transaction)
 
 
 @router.put("/transactions/{transaction_id}", response_model=TransactionResponse)
@@ -243,7 +245,7 @@ async def update_transaction(
         raise HTTPException(status_code=404, detail="Transaction not found")
 
     await db.commit()
-    return transaction
+    return TransactionResponse.model_validate(transaction)
 
 
 @router.delete("/transactions/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -264,9 +266,10 @@ async def delete_transaction(
 
 # ==================== RECONCILIATION ====================
 
-@router.post("/reconcile",
-             response_model=ReconciliationResponse,
-             status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/reconcile", response_model=ReconciliationResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_reconciliation(
     data: ReconciliationCreate,
     current_user: User = Depends(get_current_user),
@@ -278,7 +281,7 @@ async def create_reconciliation(
     service = FinanceService(db)
     reconciliation = await service.create_reconciliation(data, current_user.id)
     await db.commit()
-    return reconciliation
+    return ReconciliationResponse.model_validate(reconciliation)
 
 
 @router.get("/reconcile", response_model=dict)
@@ -314,6 +317,7 @@ async def list_reconciliations(
 
 # ==================== TRIAL BALANCE ====================
 
+
 @router.get("/trial-balance", response_model=TrialBalanceResponse)
 async def get_trial_balance(
     as_of_date: date = Query(...),
@@ -331,14 +335,17 @@ async def get_trial_balance(
         trial_balance = await service.generate_trial_balance(as_of_date, current_user.id)
         await db.commit()
 
-    return trial_balance
+    return TrialBalanceResponse.model_validate(trial_balance)
 
 
 # ==================== CASH FLOW FORECAST ====================
 
-@router.post("/cash-flow-forecast",
-             response_model=CashFlowForecastResponse,
-             status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/cash-flow-forecast",
+    response_model=CashFlowForecastResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_cash_flow_forecast(
     data: CashFlowForecastCreate,
     current_user: User = Depends(get_current_user),
@@ -359,7 +366,7 @@ async def create_cash_flow_forecast(
         notes=data.notes,
     )
     await db.commit()
-    return forecast
+    return CashFlowForecastResponse.model_validate(forecast)
 
 
 @router.get("/cash-flow-forecast", response_model=dict)
@@ -388,6 +395,7 @@ async def list_cash_flow_forecasts(
 
 
 # ==================== FINANCIAL REPORTS ====================
+
 
 @router.get("/summary", response_model=FinancialSummary)
 async def get_financial_summary(

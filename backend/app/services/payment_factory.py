@@ -144,4 +144,4 @@ class PaymentFactory:
         if method not in processors:
             raise ValueError(f"Unknown payment method: {method}")
 
-        return processors[method]()
+        return processors[method]()  # type: ignore[abstract]
