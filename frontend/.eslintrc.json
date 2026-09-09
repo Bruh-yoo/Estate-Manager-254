@@ -12,17 +12,7 @@
     "prettier"
   ],
   "rules": {
-    "prettier/prettier": [
-      "error",
-      {
-        "endOfLine": "auto",
-        "singleQuote": true,
-        "semi": true,
-        "tabWidth": 2,
-        "printWidth": 100,
-        "trailingComma": "es5"
-      }
-    ],
+    "prettier/prettier": "error",
     "@typescript-eslint/no-unused-vars": [
       "warn",
       {
@@ -47,7 +37,8 @@
     "node_modules/",
     ".next/",
     "out/",
-    "public/"
+    "public/",
+    "next-env.d.ts"
   ],
   "env": {
     "browser": true,

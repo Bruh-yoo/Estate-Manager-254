@@ -49,7 +49,10 @@ export default function RecordContributionModal({ onClose, onCreated }: Props) {
   });
 
   useEffect(() => {
-        Promise.all([membersApi.list({ skip: 0, limit: 200 }), propertiesApi.list({ skip: 0, limit: 200 })])
+    Promise.all([
+      membersApi.list({ skip: 0, limit: 200 }),
+      propertiesApi.list({ skip: 0, limit: 200 }),
+    ])
       .then(([m, p]) => {
         setMembers(m);
         setPlots(p);

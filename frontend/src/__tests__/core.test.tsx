@@ -16,7 +16,7 @@ describe('Authentication', () => {
         <button type="submit">Login</button>
       </form>
     );
-    
+
     render(<LoginForm />);
     expect(screen.getByTestId('email-input')).toBeInTheDocument();
     expect(screen.getByTestId('password-input')).toBeInTheDocument();
@@ -45,34 +45,34 @@ describe('Authentication', () => {
     render(<MockAuthProvider />);
     const submitBtn = screen.getByRole('button', { name: /sign in/i });
     fireEvent.click(submitBtn);
-    
+
     expect(screen.getByRole('alert')).toHaveTextContent('Invalid email or password');
   });
 
   it('calls login API with credentials', async () => {
     const mockLogin = jest.fn();
-    
+
     const LoginComponent = () => {
       const [email, setEmail] = React.useState('');
       const [password, setPassword] = React.useState('');
-      
+
       const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         await mockLogin({ email, password });
       };
-      
+
       return (
         <form onSubmit={handleSubmit}>
           <input
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={e => setEmail(e.target.value)}
             data-testid="email"
           />
           <input
             type="password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={e => setPassword(e.target.value)}
             data-testid="password"
           />
           <button type="submit">Login</button>
@@ -81,11 +81,11 @@ describe('Authentication', () => {
     };
 
     render(<LoginComponent />);
-    
+
     await userEvent.type(screen.getByTestId('email'), 'test@example.com');
     await userEvent.type(screen.getByTestId('password'), 'password123');
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
-    
+
     await waitFor(() => {
       expect(mockLogin).toHaveBeenCalledWith({
         email: 'test@example.com',
@@ -96,10 +96,10 @@ describe('Authentication', () => {
 
   it('handles successful login', async () => {
     const mockSetUser = jest.fn();
-    
+
     const LoginHandler = () => {
       const [isLoading, setIsLoading] = React.useState(false);
-      
+
       const handleLogin = async () => {
         setIsLoading(true);
         // Simulate API call
@@ -107,7 +107,7 @@ describe('Authentication', () => {
         mockSetUser({ id: '1', email: 'user@test.com' });
         setIsLoading(false);
       };
-      
+
       return (
         <>
           <button onClick={handleLogin} disabled={isLoading}>
@@ -119,10 +119,10 @@ describe('Authentication', () => {
 
     render(<LoginHandler />);
     const loginBtn = screen.getByRole('button', { name: /login/i });
-    
+
     fireEvent.click(loginBtn);
     expect(loginBtn).toBeDisabled();
-    
+
     await waitFor(() => {
       expect(mockSetUser).toHaveBeenCalledWith({
         id: '1',
@@ -141,7 +141,7 @@ describe('Authentication', () => {
       }, []);
       return <div>Test</div>;
     };
-    
+
     render(<TestComponent />);
     expect(localStorage.getItem('access_token')).toBeNull();
     expect(localStorage.getItem('refresh_token')).toBeNull();
@@ -156,7 +156,7 @@ describe('Authentication', () => {
       }, []);
       return <div>Test</div>;
     };
-    
+
     render(<TestComponent />);
     expect(sessionStorage.getItem('refresh_token')).toBeNull();
     expect(sessionStorage.getItem('access_token')).toBeNull();
@@ -164,14 +164,12 @@ describe('Authentication', () => {
 
   it('handles logout', () => {
     const mockLogout = jest.fn();
-    
-    const LogoutComponent = () => (
-      <button onClick={mockLogout}>Logout</button>
-    );
+
+    const LogoutComponent = () => <button onClick={mockLogout}>Logout</button>;
 
     render(<LogoutComponent />);
     fireEvent.click(screen.getByRole('button', { name: /logout/i }));
-    
+
     expect(mockLogout).toHaveBeenCalled();
   });
 });
@@ -196,7 +194,7 @@ describe('Protected Routes', () => {
 
   it('allows authenticated users to access dashboard', () => {
     const Dashboard = () => <div>Dashboard Content</div>;
-    
+
     const ProtectedRoute = ({ isAuth }: { isAuth: boolean }) => {
       return isAuth ? <Dashboard /> : <div>Login Required</div>;
     };
@@ -301,7 +299,7 @@ describe('Form Validation', () => {
           <input
             type="email"
             value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+            onChange={e => setFormData({ ...formData, email: e.target.value })}
             placeholder="Email"
             data-testid="email-field"
           />
@@ -309,7 +307,7 @@ describe('Form Validation', () => {
           <input
             type="text"
             value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            onChange={e => setFormData({ ...formData, name: e.target.value })}
             placeholder="Name"
             data-testid="name-field"
           />

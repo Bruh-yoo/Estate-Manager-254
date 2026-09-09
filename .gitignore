@@ -247,4 +247,20 @@ npm-shrinkwrap.json
 # ─── Pyre type checker ────────────────────────────────────────────────────
 .pyre/
 
+# ─── Local Virtual Environments ──────────────────────────────────────────
+# Catch any locally-created virtualenvs (e.g. .venv-fullbuild, .venv-verify)
+.venv*/
+venv*/
+
+# ─── Diagnostic & Build Artifacts ─────────────────────────────────────────
+check_keys.py
+mypy_errors*.txt
+FULLBUILD_REPORT*.md
+
+# ─── Key Material (catch .txt copies of keys, .pem/.key already covered) ─
+new_priv*.txt
+new_pub*.txt
+*_keys.txt
+secrets*.txt
+
 # ─── End of .gitignore ────────────────────────────────────────────────────
