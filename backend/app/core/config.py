@@ -12,7 +12,7 @@ environment variables.
 
 from typing import List, Optional
 
-from pydantic import PostgresDsn, RedisDsn, field_validator, ValidationInfo
+from pydantic import PostgresDsn, RedisDsn, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -104,9 +104,9 @@ class Settings(BaseSettings):
         if info.data.get("ENVIRONMENT") == "test" or info.data.get("PYTEST_ALLOW_SQLITE") == "1":
             return "sqlite+aiosqlite:///:memory:"
 
-        query = {}
+        query_str: str | None = None
         if info.data.get("ENVIRONMENT") in ["staging", "production"]:
-            query["ssl"] = "require"
+            query_str = "ssl=require"
 
         return str(
             PostgresDsn.build(
@@ -116,7 +116,7 @@ class Settings(BaseSettings):
                 host=info.data.get("POSTGRES_HOST", "localhost"),
                 port=info.data.get("POSTGRES_PORT", 5432),
                 path=f"/{info.data.get('POSTGRES_DB') or 'estate_db'}",
-                query=query if query else None,
+                query=query_str,
             )
         )
 
@@ -186,31 +186,151 @@ class Settings(BaseSettings):
             raise ValueError(f"{info.field_name} looks like a placeholder value")
         return v
 
+    JWT_PRIVATE_KEY_FILE: Optional[str] = None
+    """Optional path to the PEM file holding the RSA private key."""
+
+    JWT_PUBLIC_KEY_FILE: Optional[str] = None
+    """Optional path to the PEM file holding the RSA public key."""
+
     JWT_PRIVATE_KEY: Optional[str] = None
-    """RSA Private Key for RS256 signing."""
+    """RSA Private Key for RS256 signing (PEM content or path to PEM file)."""
 
     JWT_PUBLIC_KEY: Optional[str] = None
-    """RSA Public Key for RS256 verification."""
+    """RSA Public Key for RS256 verification (PEM content or path to PEM file)."""
 
     @field_validator("JWT_PRIVATE_KEY", check_fields=False)
     @classmethod
-    def load_private_key(cls, v: Optional[str]) -> str:
-        if v: return v
+    def load_private_key(cls, v: Optional[str], info: ValidationInfo) -> str:
+        """Resolve the RSA private key from env content or well-known files.
+
+        Resolution order:
+        1. ``JWT_PRIVATE_KEY`` env value (PEM content, ``\\n``-escaped or real).
+        2. File referenced by ``JWT_PRIVATE_KEY_FILE`` (or the value itself if a path).
+        3. Well-known locations relative to CWD and to the backend directory:
+           ``certs/private_key.pem``, ``jwt_private.key``.
+        Returns "" when nothing is found so local/test startup can still
+        import settings; RS256 signing raises a clear RuntimeError instead.
+        """
+        import os as _os
+        from pathlib import Path as _Path
+
+        def _normalise(pem: str) -> str:
+            # CI providers often collapse newlines to literal "\n".
+            if "BEGIN" in pem and "\\n" in pem and "\n" not in pem.strip():
+                pem = pem.replace("\\n", "\n")
+            return pem.strip() + "\n" if pem and "BEGIN" in pem else pem
+
+        if v and "BEGIN" in v:
+            return _normalise(v)
+        # Value may itself be a path.
+        candidates: list[str] = []
+        if v and (v.endswith(".pem") or v.endswith(".key")):
+            candidates.append(v)
+        file_hint = ""
         try:
-            with open("certs/private_key.pem", "r") as f:
-                return f.read()
+            file_hint = str(info.data.get("JWT_PRIVATE_KEY_FILE") or "")
         except Exception:
-            return ""
+            file_hint = ""
+        if file_hint:
+            candidates.append(file_hint)
+        try:
+            file_hint = _os.environ.get("JWT_PRIVATE_KEY_FILE", "")
+        except Exception:
+            file_hint = ""
+        if file_hint and file_hint not in candidates:
+            candidates.append(file_hint)
+        # Well-known locations (CWD-relative first, then backend-dir-relative).
+        here = _Path(__file__).resolve()
+        backend_dir = here.parents[2]  # backend/app/core/config.py -> backend/
+        candidates.extend(
+            [
+                "certs/private_key.pem",
+                "backend/certs/private_key.pem",
+                "jwt_private.key",
+                "backend/jwt_private.key",
+                str(backend_dir / "certs" / "private_key.pem"),
+                str(backend_dir / "jwt_private.key"),
+            ]
+        )
+        for cand in candidates:
+            if not cand:
+                continue
+            try:
+                p = _Path(cand)
+                if p.is_file():
+                    content = p.read_text(encoding="utf-8")
+                    if "BEGIN" in content:
+                        return _normalise(content)
+            except Exception:
+                continue
+        return v or ""
 
     @field_validator("JWT_PUBLIC_KEY", check_fields=False)
     @classmethod
-    def load_public_key(cls, v: Optional[str]) -> str:
-        if v: return v
+    def load_public_key(cls, v: Optional[str], info: ValidationInfo) -> str:
+        """Resolve the RSA public key, deriving it from the private key if needed."""
+        import os as _os
+        from pathlib import Path as _Path
+
+        def _normalise(pem: str) -> str:
+            if "BEGIN" in pem and "\\n" in pem and "\n" not in pem.strip():
+                pem = pem.replace("\\n", "\n")
+            return pem.strip() + "\n" if pem and "BEGIN" in pem else pem
+
+        if v and "BEGIN" in v:
+            return _normalise(v)
+        candidates: list[str] = []
+        if v and (v.endswith(".pem") or v.endswith(".key")):
+            candidates.append(v)
+        for hint_key in ("JWT_PUBLIC_KEY_FILE",):
+            try:
+                hint = str(info.data.get(hint_key) or "")
+            except Exception:
+                hint = ""
+            if hint:
+                candidates.append(hint)
+            try:
+                env_hint = _os.environ.get(hint_key, "")
+            except Exception:
+                env_hint = ""
+            if env_hint and env_hint not in candidates:
+                candidates.append(env_hint)
+        here = _Path(__file__).resolve()
+        backend_dir = here.parents[2]
+        # Derive the correct public key from the resolved private key first.
+        # backend/certs/public_key.pem on this machine is stale (belongs to a
+        # different keypair) so trusting it would break RS256 verification.
         try:
-            with open("certs/public_key.pem", "r") as f:
-                return f.read()
+            priv = str(info.data.get("JWT_PRIVATE_KEY") or "")
+            if "BEGIN" in priv:
+                from cryptography.hazmat.primitives import serialization as _ser
+
+                key = _ser.load_pem_private_key(priv.encode(), password=None)
+                pub = key.public_key().public_bytes(
+                    _ser.Encoding.PEM, _ser.PublicFormat.SubjectPublicKeyInfo
+                )
+                return _normalise(pub.decode())
         except Exception:
-            return ""
+            pass
+        candidates.extend(
+            [
+                "certs/public_key.pem",
+                "backend/certs/public_key.pem",
+                str(backend_dir / "certs" / "public_key.pem"),
+            ]
+        )
+        for cand in candidates:
+            if not cand:
+                continue
+            try:
+                p = _Path(cand)
+                if p.is_file():
+                    content = p.read_text(encoding="utf-8")
+                    if "BEGIN" in content:
+                        return _normalise(content)
+            except Exception:
+                continue
+        return v or ""
 
     JWT_ALGORITHM: str = "RS256"
     """Algorithm used for JWT signing. RS256 is recommended for production."""
@@ -235,7 +355,11 @@ class Settings(BaseSettings):
     # CORS Configuration
     # =========================================================================
 
-    BACKEND_CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:4028", "http://localhost:8000"]
+    BACKEND_CORS_ORIGINS: List[str] = [
+        "http://localhost:3000",
+        "http://localhost:4028",
+        "http://localhost:8000",
+    ]
     """
     List of allowed CORS origins.
 
@@ -386,6 +510,13 @@ class Settings(BaseSettings):
     """QuickBooks OAuth redirect URI."""
 
     # =========================================================================
+    # Frontend Configuration
+    # =========================================================================
+
+    FRONTEND_URL: str = "http://localhost:3000"
+    """Frontend application URL for redirects and links."""
+
+    # =========================================================================
     # Cookie Configuration
     # =========================================================================
 
@@ -415,6 +546,32 @@ class Settings(BaseSettings):
     - env_file: Load from .env file in the backend working directory
     - extra: Ignore any extra environment variables not defined in the model
     """
+
+    def model_post_init(self, __context) -> None:
+        """
+        Post-initialization validation.
+
+        Enforces production requirements that cannot be checked during
+        field validation (e.g., we need all fields to be loaded first).
+        Raises ValueError if production environment lacks required secrets.
+        """
+        if self.ENVIRONMENT == "production":
+            if not self.JWT_PRIVATE_KEY or self.JWT_PRIVATE_KEY == "":
+                raise ValueError(
+                    "JWT_PRIVATE_KEY is required in production. "
+                    "Provide via JWT_PRIVATE_KEY env var, JWT_PRIVATE_KEY_FILE, "
+                    "or mount PEM file at known locations (certs/private_key.pem, jwt_private.key)."
+                )
+            if not self.JWT_PUBLIC_KEY or self.JWT_PUBLIC_KEY == "":
+                raise ValueError(
+                    "JWT_PUBLIC_KEY is required in production. "
+                    "This should be derived from JWT_PRIVATE_KEY or provided separately."
+                )
+            if not self.SECRET_KEY or len(self.SECRET_KEY) < 32:
+                raise ValueError(
+                    f"SECRET_KEY must be at least 32 characters in production. "
+                    f"Current length: {len(self.SECRET_KEY)}"
+                )
 
 
 # Global settings instance - use this throughout the application
