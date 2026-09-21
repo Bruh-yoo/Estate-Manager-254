@@ -77,9 +77,17 @@ curl http://localhost:8000/health
 # Backend — Readiness (checks Postgres + Redis)
 curl http://localhost:8000/ready
 
-# Frontend (dev)
+# Frontend (dev server or Compose container)
 curl http://localhost:4028
+
+# Frontend — verify the running build matches the image (should return the current BUILD_ID)
+docker exec estate-frontend cat /app/.next/BUILD_ID
 ```
+
+Note: the production `frontend:` service runs the filesystem baked into the
+`estate-manager-254-frontend` image with no volume mounts. If the container
+serves stale content after a rebuild, see the troubleshooting section of
+[docs/deployment.md](docs/deployment.md).
 
 ## Scaling
 
@@ -116,10 +124,10 @@ docker-compose exec redis redis-cli INFO memory
 
 ```bash
 # Check worker status
-docker-compose exec celery celery -A app.worker inspect active
+docker-compose exec worker celery -A app.core.celery_app inspect active
 
 # Restart workers
-docker-compose restart celery
+docker-compose restart worker
 ```
 
 ## Certificate Renewal

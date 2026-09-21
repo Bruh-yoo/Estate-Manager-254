@@ -12,8 +12,8 @@
 ### Current Environment Mapping
 | Service | Verified Local Target | Notes |
 |---------|----------------------|-------|
-| Frontend | `http://localhost:4028` | Verified via Next.js dev server |
-| Backend | `http://localhost:8000` | API runtime path is defined via FastAPI |
+| Frontend | `http://localhost:4028` | Verified in Docker: `estate-manager-254-frontend` image, `next start`, Compose mapping `4028:4028`, no container volume mounts. Root `/` serves a client-side redirect to `/sign-up-login-screen`. Also verified via `npm run dev`. |
+| Backend | `http://localhost:8000` | API runtime path is defined via FastAPI; health endpoint verified 200 in the Compose stack. |
 | Database | local PostgreSQL service | Auth suite validated against the Postgres test DB |
 | Redis | `redis://localhost:6379` | Required for backend runtime context |
 
@@ -350,6 +350,32 @@ docker-compose up -d --scale worker=2
    - Verify M-PESA credentials
    - Check callback URL is accessible
    - Review M-PESA sandbox vs production
+
+4. **Frontend serves stale content after a rebuild**
+   - Symptom: `docker compose build frontend` succeeds, but the container
+     keeps serving the old build (e.g. the old starter page instead of the
+     current app).
+   - Cause (historical): the compose file previously declared a `/app/.next`
+     anonymous volume. Docker persists anonymous volumes across recreations,
+     so the stale build output shadowed the freshly built image.
+   - Resolution: the `frontend:` service now declares **no volumes** — it runs
+     the filesystem baked into the image. Verify with:
+     ```powershell
+     docker inspect estate-frontend --format '{{json .Mounts}}'   # expect []
+     docker exec estate-frontend cat /app/.next/BUILD_ID           # current build
+     ```
+   - Correct rebuild flow:
+     ```powershell
+     docker compose build frontend
+     docker compose up -d --force-recreate frontend
+     ```
+
+5. **Celery beat reported unhealthy**
+   - The beat scheduler does not answer `celery control inspect` pings
+     (those target workers) and listens on no port. Its healthcheck is
+     therefore a process-liveness check (`python -c "import os; os.kill(1, 0)"`).
+   - If beat is unhealthy, check `docker compose logs beat` for scheduler
+     errors rather than broker connectivity.
 
 ### Logs
 

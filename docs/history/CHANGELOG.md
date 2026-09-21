@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (2026-09-21 — Docker/frontend runtime remediation)
+- **Frontend root route**: `/` previously rendered the default Next.js starter
+  placeholder. `frontend/src/app/page.tsx` now renders `RouteRedirect` to
+  `/sign-up-login-screen`; the middleware-governed auth flow is unchanged.
+- **Stale frontend build output in Docker**: the compose `frontend:` service
+  previously mounted `./frontend:/app` with anonymous `/app/.next` and
+  `/app/node_modules` volumes. The persisted anonymous `.next` volume
+  shadowed the freshly built image after rebuilds, so the container kept
+  serving an old build. The service now declares no volumes and runs the
+  filesystem baked into the `estate-manager-254-frontend` image
+  (verified: `Mounts: []`, mapping `4028:4028`).
+- **Celery beat healthcheck**: replaced the worker-oriented
+  `celery_app.control.inspect().ping()` check (which caused intermittent
+  10s timeouts, since beat does not answer worker pings) with a
+  process-liveness check (`os.kill(1, 0)`).
+- Verified that AI agents load through the `backend/app/ai/agents` shim;
+  `PYTHONPATH` is intentionally left unset.
+
 ### Added
 - Phase 0/1 governance and configuration artifacts
 - Root configuration files (.editorconfig, CHANGELOG.md, SECURITY.md, CODE_OF_CONDUCT.md)

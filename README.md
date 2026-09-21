@@ -57,7 +57,7 @@ Estate-Manager-254/
 | Area | Status | Notes |
 |------|--------|-------|
 | Backend API | ⚠️ Remediation | [NOT READY FOR STAGING] See Audit Remediation Plan (2026-08-23). |
-| Frontend | ✅ Runnable | `next dev -p 4028` verified. |
+| Frontend | ✅ Runnable | Verified in Docker (`estate-manager-254-frontend`, port 4028) and via `npm run dev`. Root `/` redirects to the login screen. |
 | Mobile | ⚠️ Prototype | Expo scaffold only — not production-ready. |
 | AI agents | ⚠️ Skeleton | Agents and RAG service exist; vector DB (Weaviate) not wired end-to-end. |
 | Test coverage | ⚠️ Partial | Auth + RBAC + governance suites pass. Full coverage target (95%) not yet met. |
@@ -68,9 +68,26 @@ Estate-Manager-254/
 | Flower monitoring | ❌ Not in compose | Add manually if needed. |
 
 ## Runtime Verification
-- **Frontend**: `http://localhost:4028` — verified via `next dev -p 4028`
-- **Backend**: `http://localhost:8000` — auth regression suite validated against PostgreSQL async DB
+
+> Last runtime-verified: 2026-09-21 (Docker Compose stack)
+
+- **Frontend**: `http://localhost:4028` — verified running from the
+  `estate-manager-254-frontend` production image (Next.js, `next start`).
+  The root route (`/`) serves a client-side `RouteRedirect` to
+  `/sign-up-login-screen` (HTTP 200); the login route also returns HTTP 200.
+  The container reports no volume mounts — it runs the filesystem baked into
+  the image. Verified build ID: `ocuCUVkIv9Jj19ThYqTsH`.
+- **Backend**: `http://localhost:8000` — health endpoint returns 200;
+  `app.main` imports successfully in the container. Auth regression suite was
+  previously validated against the PostgreSQL test DB.
 - **Swagger UI**: `http://localhost:8000/api/v1/docs`
+- **Celery**: `worker` responds to `inspect().ping()`; `beat` is healthy using
+  a process-liveness healthcheck (`os.kill(1, 0)` — see `docker-compose.yml`).
+- **AI agents**: verified loading through the `backend/app/ai/agents` shim
+  (which resolves the repository-root `ai/` package at runtime). `PYTHONPATH`
+  is intentionally unset; do not add it.
+- **Infrastructure**: PostgreSQL, Redis, Weaviate, and MinIO all verified
+  running/healthy in the Compose stack.
 
 ### Technology Stack
 
