@@ -39,6 +39,7 @@ class MaintenanceRequestBase(BaseModel):
 
     plot_id: int
     member_id: Optional[UUID] = None
+    estate_id: Optional[int] = None
     category: str = Field(..., max_length=50)  # plumbing, electrical, hvac, etc.
     priority: Optional[str] = "medium"  # low, medium, high, urgent
     title: str = Field(..., max_length=255)
@@ -54,6 +55,7 @@ class MaintenanceRequestUpdate(BaseModel):
 
     plot_id: Optional[int] = None
     member_id: Optional[UUID] = None
+    estate_id: Optional[int] = None
     category: Optional[str] = None
     priority: Optional[str] = None
     title: Optional[str] = None

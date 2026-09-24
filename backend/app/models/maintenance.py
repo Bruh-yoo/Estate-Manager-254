@@ -66,6 +66,9 @@ class MaintenanceRequest(Base):
     requested_by: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     requested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )

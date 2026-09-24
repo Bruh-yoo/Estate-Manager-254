@@ -11,6 +11,7 @@ The API follows RESTful conventions:
 - PUT /resource/{id} - Update resource
 - DELETE /resource/{id} - Delete resource
 """
+from app.api.v1.endpoints import health_ai
 
 from app.api.v1.endpoints import (
     auth,
@@ -69,4 +70,5 @@ api_router.include_router(
     communications.router, prefix="/communications", tags=["communications"]
 )
 api_router.include_router(gate.router, prefix="/gate", tags=["gate"])
+api_router.include_router(health_ai.router, tags=["health"])
 api_router.include_router(ai_estategpt.router, prefix="/ai", tags=["ai-platform"])

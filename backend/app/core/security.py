@@ -13,6 +13,7 @@ The security module implements a secure authentication system with:
 - Security headers for protection against common attacks
 """
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, List, Optional
 
@@ -29,13 +30,13 @@ from app.core.config import settings
 
 # Password context using bcrypt for secure password hashing.
 # Some environments pull a newer bcrypt release that is not compatible with
-# the passlib backend in the current runtime, so we intentionally probe the
-# backend once and fall back to a pure-passlib scheme if necessary.
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
+# the passlib backend in the current runtime. bcrypt >= 4.0 removed the
+# __about__ module, which triggers an AttributeError inside passlib's
+# _load_backend_mixin when the CryptContext constructor introspects the
+# backend. We catch that here and fall back to PBKDF2-SHA256 so
+# authentication still works even when bcrypt introspection fails.
 try:
-    # Validate the active backend at import time so we can fail over safely
-    # when a transitive dependency version is incompatible with passlib.
+    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
     _ = pwd_context.hash("build-verification")
 except Exception:
     pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
@@ -93,8 +94,6 @@ def get_password_hash(password: str) -> str:
 # JWT Token Utilities
 # =========================================================================
 
-import uuid
-
 
 def create_access_token(
     subject: str,
@@ -116,6 +115,11 @@ def create_access_token(
 
     to_encode = {
         "exp": expire,
+        # Explicit issued-at timestamp: session revocation (logout/all) is
+        # timestamp-based — tokens issued before the marker are rejected,
+        # tokens from a fresh login afterwards are accepted. PyJWT does NOT
+        # add iat automatically.
+        "iat": int(datetime.now(timezone.utc).timestamp()),
         "sub": str(subject),
         "permissions": permissions or [],
         "roles": roles or [],
@@ -154,6 +158,7 @@ def create_refresh_token(
 
     to_encode = {
         "exp": expire,
+        "iat": int(datetime.now(timezone.utc).timestamp()),
         "sub": str(subject),
         "mfa_auth": mfa_authenticated,
         "type": "refresh",
@@ -202,6 +207,59 @@ def create_mfa_token(subject: str) -> str:
         algorithm=settings.JWT_ALGORITHM,
     )
     return str(encoded_jwt)
+
+
+def create_password_reset_token(
+    subject: str, expires_delta: Optional[timedelta] = None
+) -> str:
+    """
+    Create a short-lived, single-use password-reset token.
+
+    This is intentionally a **separate** token type so that password-reset
+    tokens cannot be replayed against general access-token endpoints and
+    vice-versa.
+    """
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(hours=1)
+
+    to_encode = {
+        "exp": expire,
+        "sub": str(subject),
+        "type": "password_reset",
+        "jti": str(uuid.uuid4()),
+        "iss": "estatemanager.co.ke",
+        "aud": "estatemanager-api",
+    }
+
+    signing_key = settings.JWT_PRIVATE_KEY
+    if not signing_key:
+        raise RuntimeError("JWT_PRIVATE_KEY must be set for RS256 signing")
+
+    encoded_jwt = jwt.encode(
+        to_encode,
+        signing_key,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+    return str(encoded_jwt)
+
+
+def assert_token_type(payload: dict, expected_type: str) -> None:
+    """Reject a token whose ``type`` claim does not match *expected_type*.
+
+    This prevents e.g. a password-reset token from being used to authenticate
+    to access-only APIs, or an access token being accepted where a refresh
+    token is required.
+
+    Raises HTTPException(401) on mismatch.
+    """
+    token_type = payload.get("type", "access")
+    if token_type != expected_type:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Invalid token type: expected {expected_type}",
+        )
 
 
 def decode_token(token: str) -> dict:
@@ -325,19 +383,32 @@ async def verify_csrf(
 
 
 async def verify_permission(user, permission: str, db) -> None:
-    """Compatibility helper for route modules that still import verify_permission."""
+    """DB-backed permission verifier replacing the stale-JWT-claim helper.
+
+    This replaces the original implementation that accessed non-existent
+    ``user.permissions`` and ``user.is_superuser`` attributes.  Permission
+    resolution now goes through the UserService so that revocations take
+    effect immediately without waiting for JWT expiry.
+    """
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
         )
 
     if permission == "admin":
-        if not getattr(user, "is_superuser", False):
+        from app.services.user import UserService
+
+        user_service = UserService(db)
+        user_perms = await user_service.get_user_permissions(user.id)
+        if "admin" not in user_perms and "superadmin" not in user_perms:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required"
             )
         return
 
-    permissions = set(getattr(user, "permissions", []) or [])
-    if permission not in permissions:
+    from app.services.user import UserService
+
+    user_service = UserService(db)
+    user_perms = await user_service.get_user_permissions(user.id)
+    if permission not in user_perms:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permission denied")

@@ -11,12 +11,19 @@ This module provides the Contribution API endpoints:
 All endpoints require authentication via JWT token and appropriate permissions.
 """
 
-from typing import Any, List
+from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, require_permissions
+from app.core.deps import (
+    apply_estate_filter,
+    assert_owner_or_privileged,
+    get_current_user,
+    get_request_estate_id,
+    is_privileged,
+    require_permissions,
+)
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.finance import (
@@ -32,8 +39,10 @@ router = APIRouter()
 
 @router.get("", response_model=List[ContributionResponse])
 async def get_contributions(
+    request: Request,
     skip: int = 0,
     limit: int = 100,
+    estate_id: Optional[int] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_permissions("contributions:read")),
@@ -41,7 +50,10 @@ async def get_contributions(
     """
     Get all contributions.
 
-    Returns a paginated list of all contribution records.
+    Tenant isolation: scoped to ``?estate_id=`` when given, else to the
+    caller's own estate. Non-privileged callers only see their own rows.
+
+    Returns a paginated list of contribution records.
     Requires 'contributions:read' permission.
 
     Args:
@@ -53,8 +65,18 @@ async def get_contributions(
     Returns:
         List of ContributionResponse objects
     """
-    service = ContributionService(db)
-    contributions = await service.get_all(skip=skip, limit=limit)
+    from sqlalchemy import select as _select
+
+    from app.models.finance import Contribution as _Contribution
+
+    scope = estate_id if estate_id is not None else get_request_estate_id(request, current_user)
+    query = _select(_Contribution)
+    query = apply_estate_filter(query, _Contribution, scope)
+    if not is_privileged(current_user):
+        query = query.where(_Contribution.member_id == current_user.id)
+    query = query.offset(skip).limit(limit)
+    result = await db.execute(query)
+    contributions = list(result.scalars().all())
     return [ContributionResponse.model_validate(c) for c in contributions]
 
 
@@ -67,6 +89,8 @@ async def get_contribution(
 ) -> Any:
     """
     Get contribution by ID.
+
+    BOLA: non-privileged callers may only read their own contributions.
 
     Returns details about a specific contribution.
     Requires 'contributions:read' permission.
@@ -91,6 +115,7 @@ async def get_contribution(
             detail="Contribution not found",
         )
 
+    assert_owner_or_privileged(current_user, [getattr(contribution, "member_id", None)])
     return ContributionResponse.model_validate(contribution)
 
 
@@ -119,7 +144,19 @@ async def create_contribution(
     service = ContributionService(db)
 
     try:
-        contribution = await service.create(contribution_data)
+        data = contribution_data.model_dump()
+        if not data.get("estate_id"):
+            scope = getattr(current_user, "estate_id", None)
+            if scope is None:
+                member = getattr(current_user, "member", None)
+                scope = getattr(member, "estate_id", None) if member is not None else None
+            if scope is not None:
+                data["estate_id"] = scope
+            else:
+                data.pop("estate_id", None)
+        from app.schemas.finance import ContributionCreate as _ContributionCreate
+
+        contribution = await service.create(_ContributionCreate(**data))
         return ContributionResponse.model_validate(contribution)
     except ValueError as e:
         raise HTTPException(
@@ -155,6 +192,14 @@ async def update_contribution(
         HTTPException: 404 if contribution not found
     """
     service = ContributionService(db)
+    existing = await service.get_by_id(contribution_id)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Contribution not found",
+        )
+    # BOLA: only the owner or a privileged role may update.
+    assert_owner_or_privileged(current_user, [getattr(existing, "member_id", None)])
     contribution = await service.update(contribution_id, contribution_data)
 
     if not contribution:
@@ -188,6 +233,14 @@ async def delete_contribution(
         HTTPException: 404 if contribution not found
     """
     service = ContributionService(db)
+    existing = await service.get_by_id(contribution_id)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Contribution not found",
+        )
+    # BOLA: only the owner or a privileged role may delete.
+    assert_owner_or_privileged(current_user, [getattr(existing, "member_id", None)])
     deleted = await service.delete(contribution_id)
 
     if not deleted:

@@ -49,6 +49,16 @@ interface BackendResolution {
   votes_abstain: number;
 }
 
+/** Raw board-role row as returned by GET /governance/board-roles */
+export interface BackendBoardRole {
+  id: number;
+  member_id: string;
+  role_name: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  is_active?: boolean;
+}
+
 function mapMeetingStatus(status: string): BoardMeetingStatus {
   if (status === 'in_progress' || status === 'completed' || status === 'cancelled') {
     return status;
@@ -128,8 +138,10 @@ export const governanceApi = {
     });
   },
 
-  listBoardRoles(skip = 0, limit = 100) {
-    return apiClient.get('/governance/board-roles', { params: { skip, limit } });
+  listBoardRoles(skip = 0, limit = 100): Promise<BackendBoardRole[]> {
+    return apiClient.get<BackendBoardRole[]>('/governance/board-roles', {
+      params: { skip, limit },
+    });
   },
 };
 

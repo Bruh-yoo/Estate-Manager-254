@@ -16,9 +16,7 @@ import uuid
 import structlog
 from fastapi import status
 from fastapi.responses import JSONResponse
-from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
 from starlette.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -130,11 +128,25 @@ def setup_middleware(app):
     # Rate Limiting Configuration
     # =========================================================================
 
-    # Create rate limiter instance
-    # Uses client IP address as the key for rate limiting
-    limiter = Limiter(key_func=get_remote_address)
+    # Single shared limiter instance for the whole application (Redis-backed
+    # when reachable). Endpoint decorators import the same object from
+    # app.core.limiter, so counters are consistent across the app.
+    from app.core.limiter import limiter
 
-    # Store limiter in app state for use in route decorators
+    # Register with the app so slowapi can resolve limits per-request.
+    # slowapi.Limiter.init_app was removed in some installed versions, so
+    # guard with hasattr to avoid AttributeError on startup.
+    if hasattr(limiter, "init_app"):
+        try:
+            limiter.init_app(app)
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.warning("rate_limiter_init_failed", error=str(exc))
+    else:
+        logger.warning(
+            "rate_limiter_init_app_missing",
+            message="slowapi.Limiter.init_app not available in installed version; rate limiting via decorators may be limited",
+        )
+
     app.state.limiter = limiter
 
     # =========================================================================
@@ -172,13 +184,14 @@ def setup_middleware(app):
     # =========================================================================
 
     # Add CORS middleware to handle cross-origin requests
-    # This allows the frontend to make requests to the API
+    # Restricted to trusted origins with explicit methods and headers.
+    # Credentials (cookies) are enabled, so wildcard origins are forbidden.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.BACKEND_CORS_ORIGINS,
         allow_credentials=True,
-        allow_methods=["*"],  # Allow all HTTP methods
-        allow_headers=["*"],  # Allow all headers
+        allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Request-ID"],
     )
 
     # =========================================================================

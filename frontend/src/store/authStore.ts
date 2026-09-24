@@ -165,11 +165,10 @@ export const useAuthStore = create<AuthState>()(
         } finally {
           tokenStorage.clearTokens();
 
-          // ✅ NEW: Clear the auth_token cookie
-          if (typeof window !== 'undefined') {
-            document.cookie = 'auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
-          }
-
+          // Access/refresh tokens live in HttpOnly cookies that only the
+          // backend can set and clear (POST /auth/logout). No JS cookie
+          // write is possible or needed here; the edge middleware reads the
+          // backend-managed `access_token` cookie.
           set({
             user: null,
             accessToken: null,
@@ -226,11 +225,11 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'silverbirch-auth',
-      storage: createJSONStorage(() => sessionStorage),
+      // F-14: tokens are HttpOnly cookies set by the backend; the persisted
+      // slice deliberately excludes accessToken/refreshToken so no JWT ever
+      // lands in web storage.
       partialize: state => ({
         user: state.user,
-        accessToken: state.accessToken,
-        refreshToken: state.refreshToken,
         isAuthenticated: state.isAuthenticated,
       }),
     }

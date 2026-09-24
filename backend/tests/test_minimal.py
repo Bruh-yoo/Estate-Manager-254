@@ -49,6 +49,9 @@ async def test_create_incident_minimal(client: AsyncClient, db: AsyncSession):
     """
     user = await _create_role_user(db, "security")
     token = create_access_token(subject=str(user.id), mfa_authenticated=True)
+    from tests.conftest import register_mfa_state_for
+
+    await register_mfa_state_for(token)
     headers = {"Authorization": f"Bearer {token}"}
     data = {
         "incident_type": "theft",

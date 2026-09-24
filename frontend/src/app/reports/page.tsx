@@ -13,108 +13,19 @@ import {
   Area,
   BarChart,
   Bar,
-  PieChart as RePieChart,
-  Pie,
-  Cell,
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
 } from 'recharts';
+import EmptyState from '@/components/ui/EmptyState';
+import { membersApi } from '@/lib/api/members';
+import { securityApi } from '@/lib/api/security';
+import { TrendingUp, ShieldCheck } from 'lucide-react';
 
 const TABS = ['Financial', 'Members', 'Governance', 'Security', 'AI Reports'] as const;
 type Tab = (typeof TABS)[number];
-
-const MONTHLY_DATA = [
-  { month: 'Jan', collected: 7800, billed: 9200, expenses: 3200 },
-  { month: 'Feb', collected: 8100, billed: 9200, expenses: 2900 },
-  { month: 'Mar', collected: 7600, billed: 9400, expenses: 4100 },
-  { month: 'Apr', collected: 8400, billed: 9400, expenses: 3500 },
-  { month: 'May', collected: 8900, billed: 9600, expenses: 3800 },
-  { month: 'Jun', collected: 7950, billed: 9600, expenses: 3200 },
-  { month: 'Jul', collected: 8214, billed: 9745, expenses: 3600 },
-];
-
-const PAYMENT_METHODS = [
-  { name: 'M-Pesa', value: 68, color: '#45D15A' },
-  { name: 'Bank Transfer', value: 24, color: '#2DB7FF' },
-  { name: 'Cash', value: 8, color: '#F9B233' },
-];
-
-const ARREARS_AGING = [
-  { range: '1 Month', count: 18, amount: 485000 },
-  { range: '2 Months', count: 12, amount: 648000 },
-  { range: '3+ Months', count: 8, amount: 398000 },
-];
-
-const MEMBER_GROWTH = [
-  { month: 'Jan', active: 230, new: 4, churned: 1 },
-  { month: 'Feb', active: 233, new: 5, churned: 2 },
-  { month: 'Mar', active: 236, new: 4, churned: 1 },
-  { month: 'Apr', active: 239, new: 6, churned: 3 },
-  { month: 'May', active: 242, new: 5, churned: 2 },
-  { month: 'Jun', active: 245, new: 4, churned: 1 },
-  { month: 'Jul', active: 247, new: 3, churned: 1 },
-];
-
-const INCIDENT_DATA = [
-  { month: 'Jan', incidents: 8, resolved: 7 },
-  { month: 'Feb', incidents: 5, resolved: 5 },
-  { month: 'Mar', incidents: 12, resolved: 10 },
-  { month: 'Apr', incidents: 6, resolved: 6 },
-  { month: 'May', incidents: 9, resolved: 8 },
-  { month: 'Jun', incidents: 7, resolved: 7 },
-  { month: 'Jul', incidents: 4, resolved: 2 },
-];
-
-const REPORT_TEMPLATES = [
-  {
-    id: 1,
-    name: 'Monthly Financial Statement',
-    category: 'Financial',
-    lastRun: '2026-07-01',
-    format: 'PDF',
-  },
-  {
-    id: 2,
-    name: 'Arrears Aging Report',
-    category: 'Financial',
-    lastRun: '2026-07-15',
-    format: 'Excel',
-  },
-  {
-    id: 3,
-    name: 'Member Status Report',
-    category: 'Members',
-    lastRun: '2026-07-10',
-    format: 'PDF',
-  },
-  {
-    id: 4,
-    name: 'Security Incident Summary',
-    category: 'Security',
-    lastRun: '2026-07-18',
-    format: 'PDF',
-  },
-  {
-    id: 5,
-    name: 'Governance Compliance Report',
-    category: 'Governance',
-    lastRun: '2026-06-30',
-    format: 'PDF',
-  },
-  {
-    id: 6,
-    name: 'AI Collections Forecast',
-    category: 'AI',
-    lastRun: '2026-07-19',
-    format: 'Excel',
-  },
-];
 
 const tooltipStyle = {
   backgroundColor: '#10291D',
@@ -129,11 +40,19 @@ function FinancialTab() {
     queryFn: () => financeApi.getLevyMetrics(),
   });
 
-  const monthlyData = (metrics?.monthlyRevenueExpenses ?? MONTHLY_DATA).map(row => ({
+  // Live data only — no fabricated fallback series.
+  const monthlyData = (metrics?.monthlyRevenueExpenses ?? []).map(row => ({
     month: row.month,
     collected: 'collected' in row ? row.collected : row.revenue,
     billed: 'billed' in row ? row.billed : row.revenue,
     expenses: row.expenses,
+  }));
+
+  // Backend provides real arrears aging buckets via /finance metrics.
+  const arrearsAging = (metrics?.arrearsAging ?? []).map(bucket => ({
+    range: bucket.label,
+    count: bucket.units,
+    amount: bucket.amount,
   }));
 
   const totalBilled = metrics?.totalBilled ?? 0;
@@ -250,43 +169,15 @@ function FinancialTab() {
                 Payment Methods Breakdown
               </CardTitle>
             </CardHeader>
-            <CardContent className="flex items-center gap-6">
-              <ResponsiveContainer width="50%" height={180}>
-                <RePieChart>
-                  <Pie
-                    data={PAYMENT_METHODS}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={75}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {PAYMENT_METHODS.map((entry, i) => (
-                      <Cell key={i} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => [`${v}%`]} />
-                </RePieChart>
-              </ResponsiveContainer>
-              <div className="space-y-3 flex-1">
-                {PAYMENT_METHODS.map(m => (
-                  <div key={m.name}>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-white/60">{m.name}</span>
-                      <span className="font-bold" style={{ color: m.color }}>
-                        {m.value}%
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-white/10">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: `${m.value}%`, backgroundColor: m.color }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
+            <CardContent>
+              {/* Backend gap: /finance/transactions does not carry the payment
+                  method (method lives on the payment record), and no aggregate
+                  endpoint exists, so no real breakdown can be shown. */}
+              <EmptyState
+                icon={BarChart3}
+                title="No payment-method breakdown API yet"
+                description="Payment methods are stored on individual payment records, but the backend does not expose a per-method aggregate endpoint, so this breakdown cannot be computed reliably yet."
+              />
             </CardContent>
           </Card>
         </motion.div>
@@ -303,7 +194,7 @@ function FinancialTab() {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={180}>
-                <BarChart data={ARREARS_AGING} layout="vertical">
+                <BarChart data={arrearsAging} layout="vertical">
                   <CartesianGrid
                     strokeDasharray="3 3"
                     stroke="rgba(255,255,255,0.05)"
@@ -340,6 +231,18 @@ function FinancialTab() {
 }
 
 function MembersTab() {
+  // Backend gap: membersApi.list provides the current roster (from which
+  // total/active/inactive are derived), but there is no member-growth or
+  // join-history endpoint, so the growth trend chart cannot be drawn.
+  const { data: members, isLoading } = useQuery({
+    queryKey: ['reports-members'],
+    queryFn: () => membersApi.list({ skip: 0, limit: 500 }),
+  });
+
+  const list = members ?? [];
+  const activeCount = list.filter(m => m.status.toLowerCase() === 'active').length;
+  const inactiveCount = list.filter(m => m.status.toLowerCase() !== 'active').length;
+
   return (
     <motion.div
       className="space-y-6"
@@ -349,10 +252,10 @@ function MembersTab() {
     >
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'Total Members', value: '247', color: '#45D15A' },
-          { label: 'Active', value: '231', color: '#2DB7FF' },
-          { label: 'New This Month', value: '3', color: '#6CFF74' },
-          { label: 'Inactive', value: '16', color: '#F9B233' },
+          { label: 'Total Members', value: String(list.length), color: '#45D15A' },
+          { label: 'Active', value: String(activeCount), color: '#2DB7FF' },
+          { label: 'Inactive', value: String(inactiveCount), color: '#F9B233' },
+          { label: 'New This Month', value: '—', color: '#6CFF74' },
         ].map(kpi => (
           <motion.div
             key={kpi.label}
@@ -361,7 +264,7 @@ function MembersTab() {
             <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D' }}>
               <CardContent className="p-4">
                 <p className="text-xl font-bold" style={{ color: kpi.color }}>
-                  {kpi.value}
+                  {isLoading ? '…' : kpi.value}
                 </p>
                 <p className="text-xs text-white/40 mt-1">{kpi.label}</p>
               </CardContent>
@@ -377,41 +280,11 @@ function MembersTab() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={240}>
-              <LineChart data={MEMBER_GROWTH}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  domain={[220, 260]}
-                />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }} />
-                <Line
-                  type="monotone"
-                  dataKey="active"
-                  stroke="#45D15A"
-                  strokeWidth={2.5}
-                  dot={{ fill: '#45D15A', r: 4 }}
-                  name="Active Members"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="new"
-                  stroke="#2DB7FF"
-                  strokeWidth={2}
-                  dot={{ fill: '#2DB7FF', r: 3 }}
-                  name="New Members"
-                />
-              </LineChart>
-            </ResponsiveContainer>
+            <EmptyState
+              icon={TrendingUp}
+              title="No member-growth history API yet"
+              description="The backend stores the current member roster but no join/churn history endpoint, so a growth-over-time trend cannot be computed yet."
+            />
           </CardContent>
         </Card>
       </motion.div>
@@ -420,6 +293,28 @@ function MembersTab() {
 }
 
 function SecurityTab() {
+  // KPIs derive from live security data. Backend gap: there is no
+  // month-by-month incident history or camera-uptime endpoint, so the
+  // previous fabricated trend chart was removed.
+  const incidentsQuery = useQuery({
+    queryKey: ['reports-incidents'],
+    queryFn: () => securityApi.listIncidents(0, 500),
+  });
+  const visitorsQuery = useQuery({
+    queryKey: ['reports-visitors'],
+    queryFn: () => securityApi.listVisitors(0, 500),
+  });
+
+  const incidents = incidentsQuery.data ?? [];
+  const visitors = visitorsQuery.data ?? [];
+  const resolvedCount = incidents.filter(i => i.status.toLowerCase() === 'resolved').length;
+  const now = new Date();
+  const visitorsThisMonth = visitors.filter(v => {
+    const d = new Date(v.check_in);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  }).length;
+  const isLoading = incidentsQuery.isLoading || visitorsQuery.isLoading;
+
   return (
     <motion.div
       className="space-y-6"
@@ -429,10 +324,10 @@ function SecurityTab() {
     >
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'Total Incidents (Jul)', value: '4', color: '#FF5252' },
-          { label: 'Resolved', value: '2', color: '#45D15A' },
-          { label: 'Visitors This Month', value: '312', color: '#2DB7FF' },
-          { label: 'Camera Uptime', value: '94%', color: '#6CFF74' },
+          { label: 'Total Incidents', value: String(incidents.length), color: '#FF5252' },
+          { label: 'Resolved', value: String(resolvedCount), color: '#45D15A' },
+          { label: 'Visitors This Month', value: String(visitorsThisMonth), color: '#2DB7FF' },
+          { label: 'Camera Uptime', value: '—', color: '#6CFF74' },
         ].map(kpi => (
           <motion.div
             key={kpi.label}
@@ -441,7 +336,7 @@ function SecurityTab() {
             <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D' }}>
               <CardContent className="p-4">
                 <p className="text-xl font-bold" style={{ color: kpi.color }}>
-                  {kpi.value}
+                  {isLoading ? '…' : kpi.value}
                 </p>
                 <p className="text-xs text-white/40 mt-1">{kpi.label}</p>
               </CardContent>
@@ -457,31 +352,11 @@ function SecurityTab() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={240}>
-              <BarChart data={INCIDENT_DATA}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }} />
-                <Bar
-                  dataKey="incidents"
-                  fill="#FF5252"
-                  radius={[4, 4, 0, 0]}
-                  name="Total Incidents"
-                />
-                <Bar dataKey="resolved" fill="#45D15A" radius={[4, 4, 0, 0]} name="Resolved" />
-              </BarChart>
-            </ResponsiveContainer>
+            <EmptyState
+              icon={ShieldCheck}
+              title="No incident-history API yet"
+              description="Incidents can be listed individually, but the backend has no month-aggregated incident-history or camera-uptime endpoint, so these trend charts cannot be drawn yet."
+            />
           </CardContent>
         </Card>
       </motion.div>
@@ -490,13 +365,7 @@ function SecurityTab() {
 }
 
 function ReportTemplatesTab() {
-  const catColor: Record<string, string> = {
-    Financial: '#45D15A',
-    Members: '#2DB7FF',
-    Security: '#FF5252',
-    Governance: '#F9B233',
-    AI: '#6CFF74',
-  };
+  // Backend gap: no report-templates or report-generation endpoint exists.
   return (
     <motion.div
       className="space-y-4"
@@ -504,69 +373,14 @@ function ReportTemplatesTab() {
       animate="visible"
       variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.07 } } }}
     >
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-white/50">{REPORT_TEMPLATES.length} report templates</p>
-        <Button
-          size="sm"
-          className="gap-2"
-          style={{ backgroundColor: '#45D15A', color: '#07140D' }}
-        >
-          <FileText size={14} /> New Report
-        </Button>
-      </div>
-      {REPORT_TEMPLATES.map(r => (
-        <motion.div
-          key={r.id}
-          variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}
-        >
-          <Card className="border-0 shadow-sm card-hover" style={{ backgroundColor: '#10291D' }}>
-            <CardContent className="p-4 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-9 h-9 rounded-xl flex items-center justify-center"
-                  style={{ backgroundColor: `${catColor[r.category] ?? '#C9CED6'}20` }}
-                >
-                  <FileText size={16} style={{ color: catColor[r.category] ?? '#C9CED6' }} />
-                </div>
-                <div>
-                  <p className="font-semibold text-white text-sm">{r.name}</p>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span
-                      className="text-xs px-2 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: `${catColor[r.category] ?? '#C9CED6'}20`,
-                        color: catColor[r.category] ?? '#C9CED6',
-                      }}
-                    >
-                      {r.category}
-                    </span>
-                    <span className="text-xs text-white/30">Last run: {r.lastRun}</span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span
-                  className="text-xs px-2 py-0.5 rounded-full"
-                  style={{ backgroundColor: 'rgba(45,183,255,0.1)', color: '#2DB7FF' }}
-                >
-                  {r.format}
-                </span>
-                <Button
-                  size="sm"
-                  className="gap-1.5 h-8"
-                  style={{ backgroundColor: '#45D15A', color: '#07140D' }}
-                >
-                  <Download size={12} /> Generate
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      ))}
+      <EmptyState
+        icon={FileText}
+        title="No reports API yet"
+        description="The backend does not expose report templates or a report-generation endpoint, so saved templates and run history cannot be shown yet."
+      />
     </motion.div>
   );
 }
-
 export default function ReportsPage() {
   const [activeTab, setActiveTab] = useState<Tab>('Financial');
 

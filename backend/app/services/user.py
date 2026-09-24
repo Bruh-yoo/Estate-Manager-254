@@ -130,7 +130,16 @@ class UserService:
 
                 # Validate permissions is a dict
                 if isinstance(user_role.role.permissions, dict):
-                    permissions.update(user_role.role.permissions.keys())
+                    for key, value in user_role.role.permissions.items():
+                        # Key-as-permission: "members:read" (flattened colon format)
+                        permissions.add(key)
+                        # Legacy map: {"members": "manage"} -> also emit "members:manage"
+                        if ":" not in key and value:
+                            permissions.add(f"{key}:{value}")
+                            # "all" implies read+write+manage for the resource
+                            if value == "all":
+                                for action in ("read", "write", "manage", "view", "access"):
+                                    permissions.add(f"{key}:{action}")
                 else:
                     logger.warning(
                         "invalid_role_permissions",

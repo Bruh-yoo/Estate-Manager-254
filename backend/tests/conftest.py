@@ -89,6 +89,72 @@ else:
     # Fallback to in-memory SQLite only if explicitly allowed AND not in CI
     test_url = "sqlite+aiosqlite:///:memory:"
 
+def _ensure_test_database(db_url: str) -> None:
+    """Create the test database if it doesn't exist (local dev only)."""
+    try:
+        from urllib.parse import urlparse
+        parsed = urlparse(db_url)
+        db_name = parsed.path.lstrip("/")
+        host = parsed.hostname or "localhost"
+        port = parsed.port or 5432
+        user = parsed.username or "postgres"
+        password = parsed.password or ""
+
+        import subprocess
+        import os
+
+        env = os.environ.copy()
+        env["PGPASSWORD"] = password
+
+        # Check if database exists
+        result = subprocess.run(
+            ["psql", "-h", host, "-p", str(port), "-U", user, "-d", "postgres",
+             "-tAc", f"SELECT 1 FROM pg_database WHERE datname = '{db_name}'"],
+            capture_output=True, text=True, env=env, timeout=10
+        )
+
+        if "1" not in result.stdout:
+            # Create the database
+            subprocess.run(
+                ["psql", "-h", host, "-p", str(port), "-U", user, "-d", "postgres",
+                 "-c", f"CREATE DATABASE {db_name}"],
+                capture_output=True, text=True, env=env, timeout=10
+            )
+    except Exception:
+        pass  # Best-effort; tests will fail with a clear error if DB is missing
+
+_ensure_test_database(test_url)
+
+# Engine and sessionmaker are initialized in setup_database fixture to ensure
+def _ensure_test_database(db_url: str) -> None:
+    """Create the test database if it doesn't exist (local dev only)."""
+    try:
+        from urllib.parse import urlparse
+        import asyncpg
+
+        parsed = urlparse(db_url)
+        db_name = parsed.path.lstrip("/")
+        # Connect to 'postgres' maintenance database to create test db
+        maint_dsn = db_url.rsplit("/", 1)[0] + "/postgres"
+
+        import asyncio
+        async def _create():
+            conn = await asyncpg.connect(datestr=maint_dsn.replace("postgresql+asyncpg://", "postgresql://"))
+            try:
+                exists = await conn.fetchval(
+                    "SELECT 1 FROM pg_database WHERE datname = $1", db_name
+                )
+                if not exists:
+                    await conn.execute(f'CREATE DATABASE "{db_name}"')
+            finally:
+                await conn.close()
+        asyncio.get_event_loop().run_until_complete(_create())
+    except Exception:
+        pass  # Database creation is best-effort; tests will fail with a clear error if DB missing
+
+_ensure_test_database(test_url)
+
+# Engine and sessionmaker are initialized in setup_database fixture to ensure
 # Engine and sessionmaker are initialized in setup_database fixture to ensure
 # they are created in the correct event loop.
 test_engine = None
@@ -242,10 +308,12 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
 @pytest_asyncio.fixture
 async def test_user(db: AsyncSession) -> dict:
     """
-    Create test user.
+    Create test user with 'member' role assigned.
 
     Creates a test user in the database for use in tests.
-    The user is created with a known password for testing.
+    The user is created with a known password for testing and
+    assigned the 'member' role so DB-backed permission checks
+    resolve correctly.
 
     Args:
         db: Database session
@@ -253,8 +321,9 @@ async def test_user(db: AsyncSession) -> dict:
     Returns:
         dict with user id and email
     """
-    from app.models.user import User
+    from app.models.user import User, Role, UserRole
     from app.core.security import get_password_hash
+    from sqlalchemy import select
     import uuid
 
     email = f"test_{uuid.uuid4().hex[:8]}@example.com"
@@ -266,6 +335,17 @@ async def test_user(db: AsyncSession) -> dict:
         is_active=True,
     )
     db.add(user)
+    await db.flush()
+
+    # Assign 'member' role so DB-backed permission checks work
+    result = await db.execute(select(Role).where(Role.name == "member"))
+    role = result.scalar_one_or_none()
+    if role is None:
+        role = Role(name="member", description="Regular member", is_system_role=True)
+        db.add(role)
+        await db.flush()
+    user_role = UserRole(user_id=user.id, role_id=role.id)
+    db.add(user_role)
     await db.commit()
     await db.refresh(user)
     return {"id": user.id, "email": user.email}
@@ -274,6 +354,24 @@ async def test_user(db: AsyncSession) -> dict:
 # =========================================================================
 # Token Fixtures
 # =========================================================================
+
+async def register_mfa_state_for(token: str) -> None:
+    """Register server-side MFA verification state for a privileged token.
+
+    Production MFA enforcement requires the token JTI to exist in the
+    server-side MFA state store (populated by a successful
+    POST /auth/mfa/login or /auth/mfa/verify). Tests which issue privileged
+    tokens directly must simulate that completed verification, otherwise
+    get_current_user correctly rejects the token with 403.
+    """
+    from app.core.security import decode_token
+    from app.services.mfa_state import mfa_state_service
+
+    payload = decode_token(token)
+    jti = payload.get("jti")
+    if jti:
+        await mfa_state_service.set_mfa_state(jti, str(payload.get("sub", "")))
+
 
 @pytest_asyncio.fixture
 async def test_token(test_user: dict) -> str:
@@ -318,12 +416,58 @@ async def admin_token(test_user: dict, db: AsyncSession) -> str:
     from app.core.security import create_access_token
     from datetime import timedelta
 
+    from app.models.user import Role, UserRole
+    from sqlalchemy import select
+
+    # Zero-Trust: require_roles resolves roles from the DATABASE, not from
+    # JWT claims. Assign the admin role to this function-scoped test user so
+    # DB-backed role checks resolve. (test_user is function-scoped, so this
+    # grant does not leak into other tests.)
+    result = await db.execute(select(Role).where(Role.name == "admin"))
+    role = result.scalar_one_or_none()
+    if role is None:
+        role = Role(
+            name="admin",
+            description="Administrator",
+            is_system_role=True,
+            permissions={
+                "admin": True,
+                "members:read": True,
+                "members:manage": True,
+                "properties:read": True,
+                "properties:manage": True,
+                "contributions:read": True,
+                "contributions:manage": True,
+                "payments:read": True,
+                "payments:manage": True,
+                "finance:read": True,
+                "reports:view": True,
+                "settings:edit": True,
+                "governance:access": True,
+                "security:view": True,
+                "profile:view": True,
+            },
+        )
+        db.add(role)
+        await db.flush()
+
+    existing = await db.execute(
+        select(UserRole).where(
+            UserRole.user_id == test_user["id"], UserRole.role_id == role.id
+        )
+    )
+    if existing.scalar_one_or_none() is None:
+        db.add(UserRole(user_id=test_user["id"], role_id=role.id))
+    await db.commit()
+
     token = create_access_token(
         subject=str(test_user["id"]),
         expires_delta=timedelta(hours=1),
         permissions=["read", "write", "delete"],
         roles=["admin"],
+        mfa_authenticated=True,
     )
+    await register_mfa_state_for(token)
     return token
 
 
@@ -349,7 +493,9 @@ async def security_user_token(test_user: dict, db: AsyncSession) -> str:
         expires_delta=timedelta(hours=1),
         permissions=["read", "write"],
         roles=["security"],
+        mfa_authenticated=True,
     )
+    await register_mfa_state_for(token)
     return token
 
 
@@ -361,11 +507,15 @@ async def test_token_with_permissions(db: AsyncSession) -> str:
     A real DB row is required so get_current_user's user lookup succeeds, and
     the token carries the read permissions needed by the members, properties,
     contributions, and payments list endpoints.
+
+    The user is assigned roles with the appropriate permissions so that
+    DB-backed permission checks (require_permissions) resolve correctly.
     """
     import uuid
 
-    from app.models.user import User
+    from app.models.user import User, Role, UserRole
     from app.core.security import get_password_hash, create_access_token
+    from sqlalchemy import select
 
     email = f"perm_{uuid.uuid4().hex[:8]}@example.com"
     user = User(
@@ -376,9 +526,58 @@ async def test_token_with_permissions(db: AsyncSession) -> str:
         is_active=True,
     )
     db.add(user)
+    await db.flush()
+
+    # Assign roles with required permissions for DB-backed checks.
+    # We assign 'admin' role which has all permissions (see seed data).
+    # This ensures tests pass both with JWT-claim checks AND DB-backed checks.
+    result = await db.execute(select(Role).where(Role.name == "admin"))
+    role = result.scalar_one_or_none()
+    if role is None:
+        role = Role(
+            name="admin",
+            description="Administrator",
+            is_system_role=True,
+            permissions={
+                "admin": True,
+                "members:read": True,
+                "members:manage": True,
+                "properties:read": True,
+                "properties:manage": True,
+                "contributions:read": True,
+                "contributions:manage": True,
+                "payments:read": True,
+                "payments:manage": True,
+                "finance:read": True,
+                "reports:view": True,
+                "settings:edit": True,
+                "governance:access": True,
+                "security:view": True,
+                "profile:view": True,
+            },
+        )
+        db.add(role)
+        await db.flush()
+
+    user_role = UserRole(user_id=user.id, role_id=role.id)
+    db.add(user_role)
     await db.commit()
     await db.refresh(user)
-    return create_access_token(
+
+    # Token carries permissions for backward compatibility with JWT-claim checks.
+    # DB-backed checks will resolve from roles/permissions table.
+    #
+    # The user holds the 'admin' role, which is a PRIVILEGED role subject to
+    # Zero-Trust MFA enforcement in get_current_user: the token must carry
+    # mfa_auth=True AND its JTI must be registered server-side by a completed
+    # MFA verification. Register that state here (mirroring the admin_token
+    # fixture) to simulate a successful MFA login; without it the API
+    # correctly answers 403 for every request.
+    token = create_access_token(
         subject=str(user.id),
-        permissions=["members:read", "properties:read", "contributions:read", "payments:read"],
+        permissions=["members:read", "properties:read",
+                     "contributions:read", "payments:read"],
+        mfa_authenticated=True,
     )
+    await register_mfa_state_for(token)
+    return token

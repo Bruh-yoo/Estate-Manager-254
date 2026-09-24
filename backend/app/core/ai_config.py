@@ -35,6 +35,10 @@ class AISettings(BaseSettings):
     AI_PROVIDER_RETRIES: int = Field(default=3, description="Maximum provider retries")
 
     # Vector Database Configuration
+    VECTOR_STORE_PROVIDER: str = Field(default="weaviate", description="Vector store provider (weaviate or chroma)")
+    VECTOR_STORE_URL: str = Field(default="http://localhost:8080", description="Vector store URL")
+    VECTOR_STORE_API_KEY: Optional[str] = Field(default=None, description="Vector store API key")
+    
     PINECONE_API_KEY: Optional[str] = Field(default=None, description="Pinecone API key")
     PINECONE_ENVIRONMENT: str = Field(default="us-west2-aws", description="Pinecone environment")
     PINECONE_INDEX: str = Field(default="estate-documents", description="Pinecone index name")

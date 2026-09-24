@@ -13,7 +13,8 @@ import { useAuthStore } from '@/store/authStore';
  */
 export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
-    // Re-hydrate auth state from sessionStorage on app mount
+    // Re-hydrate auth session (user + isAuthenticated) from the persisted
+    // zustand slice on app mount. Tokens stay in backend HttpOnly cookies.
     useAuthStore.getState().initFromStorage();
   }, []);
 

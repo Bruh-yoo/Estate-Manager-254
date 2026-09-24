@@ -42,6 +42,9 @@ async def test_mfa_totp_flow(client: AsyncClient, db: AsyncSession, test_user: d
     access_token = create_access_token(
         subject=str(test_user["id"]), permissions=["admin"], mfa_authenticated=True
     )
+    from tests.conftest import register_mfa_state_for
+
+    await register_mfa_state_for(access_token)
     headers = {"Authorization": f"Bearer {access_token}"}
 
     response = await client.post("/api/v1/auth/mfa/setup", headers=headers)

@@ -10,15 +10,15 @@ These dependencies are used in route handlers to secure endpoints.
 They automatically validate tokens and load user information.
 """
 
-from typing import List, Union, Any
+from typing import List, Optional, Union, Any
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import decode_token, oauth2_scheme
+from app.core.security import assert_token_type, decode_token, oauth2_scheme
 from app.db.session import get_db
 from app.models.user import User, UserRole
 
@@ -76,11 +76,22 @@ async def get_current_user(
             detail="Token has been revoked (JTI)",
         )
 
-    if user_id and await blacklist_service.is_user_revoked(user_id):
+    # Timestamp-based session revocation: reject tokens issued at or before
+    # the revocation marker (logout/all, RTR reuse). A fresh login after the
+    # marker carries a newer iat and is accepted; tokens with no iat claim
+    # fail closed while a revocation is active.
+    issued_at = payload.get("iat")
+    if user_id and await blacklist_service.is_user_revoked(
+        user_id, issued_at=issued_at
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User sessions have been revoked",
         )
+
+    # Enforce access-token type on access-only APIs: reject other token types
+    # (refresh, mfa, password_reset) that must never be used as Bearer here.
+    assert_token_type(payload, "access")
 
     if not user_id:
         raise HTTPException(
@@ -110,19 +121,27 @@ async def get_current_user(
             detail="User account is disabled",
         )
 
-    # Zero Trust MFA Enforcement for Privileged Roles
+    # Zero Trust MFA Enforcement for Privileged Roles (JWT claim + server-side state)
     # A privileged user MUST have completed MFA (mfa_auth=True in token) regardless
-    # of whether they have enrolled yet. An unenrolled privileged user must complete
-    # enrollment via POST /auth/mfa/setup + /auth/mfa/verify before receiving
-    # full-access tokens. The login endpoint handles the enrollment redirect.
+    # of whether they have enrolled yet. On top of the claim, the token JTI must
+    # also be recorded server-side by a successful MFA verification
+    # (mfa_state_service). A forged JWT carrying mfa_auth=true alone is NOT enough.
     privileged_roles = {"superadmin", "admin", "finance", "board", "security"}
     user_roles = {r.role.name for r in user.roles}
 
-    if (user_roles & privileged_roles) and not payload.get("mfa_auth", False):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="MFA authentication required for privileged accounts",
-        )
+    if user_roles & privileged_roles:
+        if not payload.get("mfa_auth", False):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="MFA authentication required for privileged accounts",
+            )
+        from app.services.mfa_state import mfa_state_service
+
+        if jti and not await mfa_state_service.is_mfa_authenticated(jti):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="MFA session expired or not verified for this token",
+            )
 
     return user
 
@@ -131,45 +150,47 @@ def require_permissions(*required_permissions: str):
     """
     Dependency factory that checks if user has required permissions.
 
-    This creates a dependency that validates the JWT token contains
-    all the required permissions. If any permission is missing,
-    a 403 Forbidden error is raised.
-
-    Permissions are stored in the JWT token payload and represent
-    the user's capabilities (e.g., "members:read", "payments:create").
+    Permissions are resolved **server-side from the current database state**,
+    not from a JWT permission claim. This prevents the "stale JWT permissions"
+    problem where a user retains elevated access until token expiry after a
+    permission or role has been revoked.
 
     Usage in route handlers:
-        @app.get("/admin")
-        async def admin_route(
-            _ = Depends(require_permissions("admin:all"))
+        @app.post("/finance/gl-accounts")
+        async def create_gl(
+            _ = Depends(require_permissions("finance:write")),
+            db: AsyncSession = Depends(get_db),
         ):
-            return {"message": "Admin access granted"}
+            ...
 
     Args:
         *required_permissions: Variable list of required permission strings
 
     Returns:
-        A FastAPI dependency that validates permissions
+        A FastAPI dependency that validates DB-backed permissions
     """
     async def permission_checker(
-        token: str = Depends(oauth2_scheme),
+        current_user: User = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
     ) -> List[str]:
         """
-        Check that the user has all required permissions.
+        Check that the user has all required permissions **from the DB**.
 
         Args:
-            token: JWT token from OAuth2PasswordBearer
+            current_user: Authenticated user (already loaded by get_current_user)
+            db: Database session
 
         Returns:
-            List of user permissions (for potential use in handler)
+            List of DB-resolved user permissions
 
         Raises:
             HTTPException: 403 if any required permission is missing
         """
-        payload = decode_token(token)
-        user_permissions: List[str] = payload.get("permissions", [])
+        from app.services.user import UserService
 
-        # Check if user has all required permissions
+        user_service = UserService(db)
+        user_permissions = await user_service.get_user_permissions(current_user.id)
+
         missing_permissions = [
             perm for perm in required_permissions
             if perm not in user_permissions
@@ -249,15 +270,152 @@ async def check_ownership(
     )
 
 
+def assert_owner_or_privileged(user: User, owner_ids: list) -> None:
+    """Sync ownership assertion for use inside endpoints after loading a row.
+
+    Raises 403 unless the user owns the resource (id match against any of
+    ``owner_ids``) or holds a privileged role. ``None`` owners never match.
+    """
+    user_id = str(getattr(user, "id", ""))
+    for owner in owner_ids:
+        if owner is not None and str(owner) == user_id:
+            return
+    # Only consult role assignments that are ALREADY loaded. This helper is
+    # synchronous and may run against an async session, where triggering a
+    # lazy load raises MissingGreenlet instead of the documented 403.
+    # Fail closed: a user whose roles cannot be read is treated as
+    # non-privileged (deny), never as privileged.
+    role_names: set = set()
+    try:
+        from sqlalchemy import inspect as _sa_inspect
+
+        _loaded_roles = _sa_inspect(user).dict.get("roles")
+        if _loaded_roles is not None:
+            role_names = {
+                getattr(ur.role, "name", None)
+                for ur in _loaded_roles
+                if getattr(ur, "role", None) is not None
+            }
+    except Exception:
+        role_names = set()
+    if role_names & {"superadmin", "admin", "finance"}:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Access denied: You do not own this resource",
+    )
+
+
 async def check_resource_ownership(
-    resource_id: int,
+    resource_id: Any,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-    # model: Any = ...
-) -> None:
+    model: Any = None,
+    owner_field: str = "member_id",
+    allow_admin: bool = True,
+) -> Any:
+    """Validate that the current user owns the resource or has admin privileges.
+
+    Generic BOLA/IDOR guard used by Maintenance, Payments and Contributions
+    detail/update/delete endpoints.
+
+    Resolution order for ``owner_field``:
+    1. Direct ``member_id``/``requested_by``/``user_id`` column on the row.
+    2. ``member_id`` reached via a linked ``member`` relationship is NOT
+       loaded here; instead callers may pass an explicit owner id through
+       the legacy :func:`check_ownership` helper after loading the row.
+
+    Admin bypass: users with ``superadmin``/``admin``/``finance`` roles pass.
+
+    Args:
+        resource_id: Primary key of the row to authorize.
+        user: Authenticated user (from JWT).
+        db: Database session.
+        model: SQLAlchemy model class. Required — when omitted a 500 is
+            raised so mis-wiring fails closed instead of open.
+        owner_field: Column name holding the owner's id (UUID or member UUID).
+        allow_admin: Whether privileged roles bypass the ownership check.
+
+    Returns:
+        The loaded ORM row when authorized.
+
+    Raises:
+        HTTPException: 404 when the row does not exist, 403 on cross-user
+            access, 500 when no model was supplied.
     """
-    Validate that the current user owns the resource or has admin privileges.
-    This is a skeleton for fine-grained authorization.
+    if model is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Authorization misconfiguration: model required",
+        )
+    result = await db.execute(select(model).where(model.id == resource_id))
+    resource = result.scalar_one_or_none()
+    if resource is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Resource not found",
+        )
+    if allow_admin:
+        try:
+            await db.refresh(user, attribute_names=["roles"])
+        except Exception:
+            pass
+        role_names = {
+            getattr(ur.role, "name", None)
+            for ur in (getattr(user, "roles", None) or [])
+            if getattr(ur, "role", None) is not None
+        }
+        if role_names & {"superadmin", "admin", "finance"}:
+            return resource
+    owner_value = getattr(resource, owner_field, None)
+    # MaintenanceRequest rows carry both member_id and requested_by; accept either.
+    candidates = [owner_value]
+    for alt in ("member_id", "requested_by", "user_id"):
+        if alt != owner_field:
+            val = getattr(resource, alt, None)
+            if val is not None:
+                candidates.append(val)
+    user_id = str(getattr(user, "id", ""))
+    # A row linked to the caller's own member profile (members.id == users.id)
+    # authorizes access even when member_id != user id column naming differs.
+    if any(str(c) == user_id for c in candidates if c is not None):
+        return resource
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Access denied: You do not own this resource",
+    )
+
+
+def get_request_estate_id(request: Any, current_user: User) -> Optional[int]:
+    """Resolve the tenant scope for list endpoints.
+
+    Precedence: explicit ``?estate_id=`` query param, else the caller's own
+    ``estate_id`` (User row, then linked Member row via ``user.member``).
+    Returns ``None`` when no scope is known (legacy unscoped rows).
     """
-    # Logic depends on the specific resource model
-    pass
+    estate_id: Optional[int] = None
+    try:
+        qp = request.query_params.get("estate_id") if request is not None else None
+        if qp is not None and str(qp) != "":
+            estate_id = int(qp)
+    except (ValueError, TypeError, AttributeError):
+        estate_id = None
+    if estate_id is None:
+        estate_id = getattr(current_user, "estate_id", None)
+    if estate_id is None:
+        member = getattr(current_user, "member", None)
+        estate_id = getattr(member, "estate_id", None) if member is not None else None
+    return estate_id
+
+
+def is_privileged(user: User) -> bool:
+    """Return True when the user holds an estate-wide privileged role."""
+    role_names = {ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)}
+    return bool(role_names & {"superadmin", "admin", "finance"})
+
+
+def apply_estate_filter(query: Any, model: Any, estate_id: Optional[int]) -> Any:
+    """Apply tenant isolation to a SELECT query when the model is scoped."""
+    if estate_id is None or not hasattr(model, "estate_id"):
+        return query
+    return query.where(model.estate_id == estate_id)

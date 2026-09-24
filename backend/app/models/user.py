@@ -74,10 +74,21 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
 
+    # Tenant scope (nullable for legacy rows)
+    estate_id: Mapped[Optional[int]] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    # Account lockout (brute-force protection)
+    failed_login_attempts: Mapped[int] = mapped_column(default=0, nullable=False)
+    locked_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
     # Multi-factor authentication
     mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     mfa_type: Mapped[Optional[str]] = mapped_column(String(20))  # totp, webauthn
     mfa_secret: Mapped[Optional[str]] = mapped_column(String(255))
+    # Temporary secret held between POST /auth/mfa/setup and /auth/mfa/verify;
+    # promoted to mfa_secret and cleared once enrollment is confirmed.
+    # Added to the DB by alembic revision 009_pending_mfa_secret.
+    pending_mfa_secret: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     backup_codes: Mapped[Optional[dict]] = mapped_column(JSON, default={})
     webauthn_credentials: Mapped[Optional[list]] = mapped_column(JSON, default=[])
     trusted_devices: Mapped[Optional[list]] = mapped_column(JSON, default=[])
@@ -189,4 +200,7 @@ class UserRole(Base):
 
     # Relationships
     user: Mapped["User"] = relationship(back_populates="roles")
-    role: Mapped["Role"] = relationship(back_populates="users")
+    role: Mapped["Role"] = relationship(
+        back_populates="users",
+        lazy="selectin",  # MUST be selectin for async compatibility
+    )

@@ -1,0 +1,71 @@
+# Audit Diff Summary
+
+Generated: 2026-09-22
+Branch: remediation/verify-complete
+Base: master (origin/master)
+
+## Modified Files (Working Directory)
+
+### Documentation
+- README.md - Updated with current status, recent changes, new documentation files
+- CHANGELOG.md - Created with release history
+- notifications/README.md - Updated with status date
+- reporting/README.md - Updated with status date
+- security/README.md - Updated with audit references
+- terraform/README.md - Updated with current state
+- tests/README.md - Updated with test results
+
+### Backend
+- backend/Dockerfile - DHI migration to dhi.io/python:3.11.16-debian13
+- backend/app/ai/vector_stores/ - New Weaviate abstraction layer
+- backend/app/api/v1/endpoints/health_ai.py - New AI health endpoints
+- backend/app/core/limiter.py - New rate limiter module
+- backend/app/models/estate.py - New estate model
+- backend/app/services/mfa_state.py - New MFA state service
+- backend/alembic/versions/008_estate_tenant_lockout.py - New migration
+- backend/alembic/versions/009_pending_mfa_secret.py - New migration
+
+### Frontend
+- Multiple page and component updates for portals and authentication
+
+### Configuration
+- docker-compose.yml - Updated with Weaviate service
+- pyproject.toml - Updated dependencies
+
+## New Files
+
+### Reports & Audits
+- RED_TEAM_STATIC_AUDIT_REPORT.md (24KB) - Red-team security audit
+- DHI_MIGRATION_REPORT.md (5KB) - Container migration summary
+- WEAVIATE_IMPLEMENTATION_COMPLETE.md (12KB) - AI implementation summary
+- docs/FINAL_AI_PRODUCTION_READINESS_REPORT.md - AI readiness report
+- docs/FINAL_RELEASE_ACCEPTANCE_REPORT.md - Release acceptance with test evidence
+
+### Tests
+- backend/baseline_test_results.txt - Full test suite results
+- backend/bandit_audit.json - Bandit security analysis
+- backend/tests/test_bola_tenant_lockout.py - BOLA/IDOR tests
+- frontend/src/__tests__/auth-store.test.tsx - Auth store tests
+- frontend/src/__tests__/portals.test.tsx - Portal tests
+
+### Infrastructure
+- Makefile - Development workflow automation
+- scripts/migrate_chroma_to_weaviate.py - Migration utility
+- backend/celerybeat-schedule - Celery beat database
+
+## Test Summary
+
+- Backend: 186/193 passing (96.4%)
+- Security: 125/125 passing (100%)
+- Remaining failures: 7 (BOLA/IDOR and RBAC tests)
+
+## Security Audit Highlights
+
+From RED_TEAM_STATIC_AUDIT_REPORT.md:
+- CRITICAL: Logout does not invalidate refresh tokens
+- CRITICAL: Password-reset token is valid access token
+- CRITICAL: Excel import has no server-side role check
+- HIGH: JWT private key material in working tree
+- HIGH: Frontend CSP includes unsafe-inline/unsafe-eval
+
+See full report for detailed findings and remediation steps.
