@@ -24,6 +24,7 @@ from app.db.base import Base
 
 # TYPE_CHECKING imports prevent circular dependencies
 if TYPE_CHECKING:
+    from app.models.estate import Estate
     from app.models.user import User
     from app.models.property import PlotOwner, Tenant
     from app.models.finance import Contribution, Payment
@@ -103,6 +104,11 @@ class Member(Base):
     membership_start: Mapped[Optional[date]] = mapped_column(Date)
     membership_end: Mapped[Optional[date]] = mapped_column(Date)
 
+    # Estate/tenant scoping (nullable for legacy rows)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
     # Status: active, inactive, suspended
     status: Mapped[str] = mapped_column(
         String(20),
@@ -122,6 +128,7 @@ class Member(Base):
 
     # Relationships
     user: Mapped["User"] = relationship(back_populates="member", lazy="selectin")
+    estate: Mapped[Optional["Estate"]] = relationship("Estate", back_populates="members", lazy="selectin")
 
     # Property relationships
     plot_ownerships: Mapped[list["PlotOwner"]] = relationship(

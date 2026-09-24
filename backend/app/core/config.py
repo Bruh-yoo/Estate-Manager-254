@@ -150,8 +150,8 @@ class Settings(BaseSettings):
         Returns:
             Complete Redis connection URL
         """
-        if isinstance(v, str):
-            return v
+        if v is not None:
+            return str(v)
         return str(
             RedisDsn.build(
                 scheme="redis",
@@ -559,8 +559,9 @@ class Settings(BaseSettings):
             if not self.JWT_PRIVATE_KEY or self.JWT_PRIVATE_KEY == "":
                 raise ValueError(
                     "JWT_PRIVATE_KEY is required in production. "
-                    "Provide via JWT_PRIVATE_KEY env var, JWT_PRIVATE_KEY_FILE, "
-                    "or mount PEM file at known locations (certs/private_key.pem, jwt_private.key)."
+                    "Provide via secure environment/secret injection "
+                    "(JWT_PRIVATE_KEY env var). Key files are NOT "
+                    "auto-discovered from the filesystem."
                 )
             if not self.JWT_PUBLIC_KEY or self.JWT_PUBLIC_KEY == "":
                 raise ValueError(

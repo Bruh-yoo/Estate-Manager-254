@@ -39,6 +39,7 @@ class MemberBase(BaseModel):
     """
 
     member_number: str = Field(..., max_length=50)
+    estate_id: Optional[int] = None
     id_number: Optional[str] = Field(None, max_length=50)
     kra_pin: Optional[str] = Field(None, max_length=50)
     address: Optional[str] = None
@@ -75,6 +76,7 @@ class MemberUpdate(BaseModel):
     """
 
     member_number: Optional[str] = Field(None, max_length=50)
+    estate_id: Optional[int] = None
     id_number: Optional[str] = Field(None, max_length=50)
     kra_pin: Optional[str] = Field(None, max_length=50)
     address: Optional[str] = None
@@ -108,6 +110,7 @@ class MemberResponse(BaseModel):
 
     id: UUID
     member_number: str
+    estate_id: Optional[int] = None
     id_number: Optional[str] = None
     kra_pin: Optional[str] = None
     address: Optional[str] = None

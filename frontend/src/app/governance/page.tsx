@@ -23,264 +23,58 @@ import {
   Eye,
 } from 'lucide-react';
 import { governanceApi, type BoardMeeting, type Resolution } from '@/lib/api/governance';
+import EmptyState from '@/components/ui/EmptyState';
 
 const TABS = ['Board', 'Committees', 'Voting', 'Meetings', 'Resolutions'] as const;
 type Tab = (typeof TABS)[number];
+// Row shapes rendered by the tabs. Data comes exclusively from
+// governanceApi; there are no hardcoded demo values in this page.
+// Backend gaps: attendance-per-member and committees have no backend
+// endpoints yet, so those figures render as null / an explicit EmptyState.
+interface BoardMemberRow {
+  id: number;
+  name: string;
+  role: string;
+  since: string;
+  term: string;
+  status: string;
+  avatar: string;
+  attendance: number | null;
+}
 
-const BOARD_MEMBERS = [
-  {
-    id: 1,
-    name: 'Dr. James Kariuki',
-    role: 'Chairperson',
-    since: '2023-01',
-    term: '2025-12',
-    status: 'active',
-    avatar: 'JK',
-    attendance: 95,
-  },
-  {
-    id: 2,
-    name: 'Mrs. Grace Wanjiku',
-    role: 'Vice Chairperson',
-    since: '2023-01',
-    term: '2025-12',
-    status: 'active',
-    avatar: 'GW',
-    attendance: 88,
-  },
-  {
-    id: 3,
-    name: 'Mr. Peter Mwangi',
-    role: 'Secretary',
-    since: '2023-01',
-    term: '2025-12',
-    status: 'active',
-    avatar: 'PM',
-    attendance: 92,
-  },
-  {
-    id: 4,
-    name: 'Ms. Amina Hassan',
-    role: 'Treasurer',
-    since: '2023-01',
-    term: '2025-12',
-    status: 'active',
-    avatar: 'AH',
-    attendance: 85,
-  },
-  {
-    id: 5,
-    name: 'Mr. David Ochieng',
-    role: 'Member',
-    since: '2023-01',
-    term: '2025-12',
-    status: 'active',
-    avatar: 'DO',
-    attendance: 78,
-  },
-  {
-    id: 6,
-    name: 'Mrs. Priya Patel',
-    role: 'Member',
-    since: '2023-01',
-    term: '2025-12',
-    status: 'active',
-    avatar: 'PP',
-    attendance: 90,
-  },
-];
+interface VoteRow {
+  id: number;
+  title: string;
+  status: string;
+  deadline: string;
+  yes: number;
+  no: number;
+  abstain: number;
+  total: number;
+  quorum: number;
+}
 
-const COMMITTEES = [
-  {
-    id: 1,
-    name: 'Finance Committee',
-    chair: 'Mrs. Grace Wanjiku',
-    members: 4,
-    status: 'active',
-    nextMeeting: '2026-07-25',
-    tasks: 3,
-  },
-  {
-    id: 2,
-    name: 'Security Committee',
-    chair: 'Mr. David Ochieng',
-    members: 3,
-    status: 'active',
-    nextMeeting: '2026-07-22',
-    tasks: 5,
-  },
-  {
-    id: 3,
-    name: 'Maintenance Committee',
-    chair: 'Mr. Peter Mwangi',
-    members: 5,
-    status: 'active',
-    nextMeeting: '2026-07-28',
-    tasks: 7,
-  },
-  {
-    id: 4,
-    name: 'Social Committee',
-    chair: 'Ms. Amina Hassan',
-    members: 6,
-    status: 'active',
-    nextMeeting: '2026-08-01',
-    tasks: 2,
-  },
-];
+interface MeetingRow {
+  id: number;
+  title: string;
+  type: string;
+  date: string;
+  time: string;
+  venue: string;
+  status: string;
+  attendees: number;
+  quorum: number;
+}
 
-const VOTES = [
-  {
-    id: 1,
-    title: 'Approve 2026/27 Annual Budget — KES 12.4M',
-    status: 'active',
-    deadline: '2026-07-25',
-    yes: 67,
-    no: 18,
-    abstain: 5,
-    total: 90,
-    quorum: 60,
-  },
-  {
-    id: 2,
-    title: 'Increase Monthly Service Charge by 8%',
-    status: 'active',
-    deadline: '2026-07-30',
-    yes: 42,
-    no: 38,
-    abstain: 10,
-    total: 90,
-    quorum: 60,
-  },
-  {
-    id: 3,
-    title: 'Appoint New Security Firm — SecureGuard Ltd',
-    status: 'closed',
-    deadline: '2026-07-10',
-    yes: 72,
-    no: 12,
-    abstain: 6,
-    total: 90,
-    quorum: 60,
-  },
-  {
-    id: 4,
-    title: 'Approve Borehole Drilling Project',
-    status: 'closed',
-    deadline: '2026-06-30',
-    yes: 81,
-    no: 5,
-    abstain: 4,
-    total: 90,
-    quorum: 60,
-  },
-];
-
-const MEETINGS = [
-  {
-    id: 1,
-    title: 'AGM 2026 — Annual General Meeting',
-    type: 'AGM',
-    date: '2026-08-15',
-    time: '10:00 AM',
-    venue: 'Community Hall',
-    status: 'upcoming',
-    attendees: 0,
-    quorum: 45,
-  },
-  {
-    id: 2,
-    title: 'Board Meeting — July 2026',
-    type: 'Board',
-    date: '2026-07-22',
-    time: '6:00 PM',
-    venue: 'Boardroom',
-    status: 'upcoming',
-    attendees: 0,
-    quorum: 4,
-  },
-  {
-    id: 3,
-    title: 'Finance Committee Review',
-    type: 'Committee',
-    date: '2026-07-25',
-    time: '4:00 PM',
-    venue: 'Zoom',
-    status: 'upcoming',
-    attendees: 0,
-    quorum: 3,
-  },
-  {
-    id: 4,
-    title: 'Board Meeting — June 2026',
-    type: 'Board',
-    date: '2026-06-24',
-    time: '6:00 PM',
-    venue: 'Boardroom',
-    status: 'completed',
-    attendees: 6,
-    quorum: 4,
-  },
-  {
-    id: 5,
-    title: 'EGM — Security Upgrade',
-    type: 'EGM',
-    date: '2026-06-10',
-    time: '7:00 PM',
-    venue: 'Community Hall',
-    status: 'completed',
-    attendees: 58,
-    quorum: 45,
-  },
-];
-
-const RESOLUTIONS = [
-  {
-    id: 1,
-    ref: 'RES-2026-001',
-    title: 'Approval of 2025/26 Audited Accounts',
-    date: '2026-06-24',
-    status: 'passed',
-    votes: '6-0',
-    category: 'Finance',
-  },
-  {
-    id: 2,
-    ref: 'RES-2026-002',
-    title: 'Appointment of SecureGuard Ltd as Security Provider',
-    date: '2026-07-10',
-    status: 'passed',
-    votes: '72-12',
-    category: 'Security',
-  },
-  {
-    id: 3,
-    ref: 'RES-2026-003',
-    title: 'Approval of Borehole Drilling — Block C',
-    date: '2026-06-30',
-    status: 'passed',
-    votes: '81-5',
-    category: 'Infrastructure',
-  },
-  {
-    id: 4,
-    ref: 'RES-2026-004',
-    title: 'Amendment to Visitor Policy — Night Access',
-    date: '2026-05-15',
-    status: 'passed',
-    votes: '5-1',
-    category: 'Policy',
-  },
-  {
-    id: 5,
-    ref: 'RES-2026-005',
-    title: 'Increase Penalty Rate for Late Payments',
-    date: '2026-04-20',
-    status: 'deferred',
-    votes: '3-3',
-    category: 'Finance',
-  },
-];
+interface ResolutionRow {
+  id: number;
+  ref: string;
+  title: string;
+  date: string;
+  status: string;
+  votes: string;
+  category: string;
+}
 
 const containerVariants = { hidden: {}, visible: { transition: { staggerChildren: 0.07 } } };
 const itemVariants = {
@@ -309,7 +103,8 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function BoardTab({ members }: { members: typeof BOARD_MEMBERS }) {
+function BoardTab({ members }: { members: BoardMemberRow[] }) {
+  const activeMembers = members.filter(m => m.status === 'active').length;
   return (
     <motion.div
       variants={containerVariants}
@@ -320,9 +115,7 @@ function BoardTab({ members }: { members: typeof BOARD_MEMBERS }) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
           { label: 'Board Members', value: String(members.length), icon: Users, color: '#45D15A' },
-          { label: 'Committees', value: '4', icon: Award, color: '#2DB7FF' },
-          { label: 'Avg Attendance', value: '88%', icon: TrendingUp, color: '#F9B233' },
-          { label: 'Open Tasks', value: '17', icon: AlertCircle, color: '#FF5252' },
+          { label: 'Active', value: String(activeMembers), icon: Award, color: '#2DB7FF' },
         ].map(kpi => (
           <motion.div key={kpi.label} variants={itemVariants}>
             <Card className="border-0 shadow-sm" style={{ backgroundColor: '#10291D' }}>
@@ -364,20 +157,22 @@ function BoardTab({ members }: { members: typeof BOARD_MEMBERS }) {
                       <StatusBadge status={m.status} />
                       <span className="text-xs text-white/40">Term: {m.term}</span>
                     </div>
-                    <div className="mt-3">
-                      <div className="flex justify-between text-xs text-white/50 mb-1">
-                        <span>Attendance</span>
-                        <span className="font-semibold" style={{ color: '#45D15A' }}>
-                          {m.attendance}%
-                        </span>
+                    {m.attendance != null && (
+                      <div className="mt-3">
+                        <div className="flex justify-between text-xs text-white/50 mb-1">
+                          <span>Attendance</span>
+                          <span className="font-semibold" style={{ color: '#45D15A' }}>
+                            {m.attendance}%
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full"
+                            style={{ width: `${m.attendance}%`, backgroundColor: '#45D15A' }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-1.5 rounded-full bg-white/10">
-                        <div
-                          className="h-full rounded-full"
-                          style={{ width: `${m.attendance}%`, backgroundColor: '#45D15A' }}
-                        />
-                      </div>
-                    </div>
+                    )}
                   </div>
                 </div>
               </CardContent>
@@ -390,58 +185,20 @@ function BoardTab({ members }: { members: typeof BOARD_MEMBERS }) {
 }
 
 function CommitteesTab() {
+  // Backend gap: /api/v1/governance exposes only meetings, resolutions,
+  // and board roles. There is no committees endpoint, so no committee
+  // data can be shown and none is fabricated.
   return (
-    <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
-      className="space-y-4"
-    >
-      {COMMITTEES.map(c => (
-        <motion.div key={c.id} variants={itemVariants}>
-          <Card className="border-0 shadow-sm card-hover" style={{ backgroundColor: '#10291D' }}>
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between flex-wrap gap-3">
-                <div className="flex items-center gap-4">
-                  <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center"
-                    style={{ backgroundColor: 'rgba(69,209,90,0.15)' }}
-                  >
-                    <Users size={18} style={{ color: '#45D15A' }} />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-white">{c.name}</p>
-                    <p className="text-xs text-white/50 mt-0.5">
-                      Chair: {c.chair} · {c.members} members
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-4">
-                  <div className="text-right">
-                    <p className="text-xs text-white/40">Next Meeting</p>
-                    <p className="text-sm font-semibold text-white">{c.nextMeeting}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-white/40">Open Tasks</p>
-                    <p className="text-sm font-bold" style={{ color: '#F9B233' }}>
-                      {c.tasks}
-                    </p>
-                  </div>
-                  <StatusBadge status={c.status} />
-                  <Button size="sm" variant="ghost" className="text-white/60 hover:text-white">
-                    <ChevronRight size={16} />
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      ))}
+    <motion.div variants={containerVariants} initial="hidden" animate="visible">
+      <EmptyState
+        icon={Users}
+        title="No committees API yet"
+        description="The backend governance service exposes meetings, resolutions, and board roles only; there is no committees endpoint, so committees cannot be listed here yet."
+      />
     </motion.div>
   );
 }
-
-function VotingTab({ votes }: { votes: typeof VOTES }) {
+function VotingTab({ votes }: { votes: VoteRow[] }) {
   return (
     <motion.div
       variants={containerVariants}
@@ -535,7 +292,7 @@ function VotingTab({ votes }: { votes: typeof VOTES }) {
   );
 }
 
-function MeetingsTab({ meetings }: { meetings: typeof MEETINGS }) {
+function MeetingsTab({ meetings }: { meetings: MeetingRow[] }) {
   return (
     <motion.div
       variants={containerVariants}
@@ -616,7 +373,7 @@ function MeetingsTab({ meetings }: { meetings: typeof MEETINGS }) {
   );
 }
 
-function ResolutionsTab({ resolutions }: { resolutions: typeof RESOLUTIONS }) {
+function ResolutionsTab({ resolutions }: { resolutions: ResolutionRow[] }) {
   return (
     <motion.div
       variants={containerVariants}
@@ -689,10 +446,10 @@ function ResolutionsTab({ resolutions }: { resolutions: typeof RESOLUTIONS }) {
 
 export default function GovernancePage() {
   const [activeTab, setActiveTab] = useState<Tab>('Board');
-  const [boardMembers, setBoardMembers] = useState(BOARD_MEMBERS);
-  const [meetings, setMeetings] = useState(MEETINGS);
-  const [votes, setVotes] = useState(VOTES);
-  const [resolutions, setResolutions] = useState(RESOLUTIONS);
+  const [boardMembers, setBoardMembers] = useState<BoardMemberRow[]>([]);
+  const [meetings, setMeetings] = useState<MeetingRow[]>([]);
+  const [votes, setVotes] = useState<VoteRow[]>([]);
+  const [resolutions, setResolutions] = useState<ResolutionRow[]>([]);
   const [usingMock, setUsingMock] = useState(false);
 
   useEffect(() => {
@@ -702,76 +459,63 @@ export default function GovernancePage() {
       governanceApi.listBoardRoles(),
     ])
       .then(([liveMeetings, liveResolutions, boardRoles]) => {
-        if (liveMeetings.length > 0) {
-          setMeetings(
-            liveMeetings.map((m: BoardMeeting) => {
-              const date = m.date.slice(0, 10);
-              const time = new Date(m.date).toLocaleTimeString('en-KE', {
-                hour: '2-digit',
-                minute: '2-digit',
-              });
-              return {
-                id: m.id,
-                title: m.title,
-                type: m.meeting_type.toUpperCase(),
-                date,
-                time,
-                venue: m.location ?? 'TBD',
-                status: m.status === 'completed' ? 'completed' : 'upcoming',
-                attendees: 0,
-                quorum: 4,
-              };
-            })
-          );
-        }
+        setMeetings(
+          liveMeetings.map((m: BoardMeeting) => {
+            const date = m.date.slice(0, 10);
+            const time = new Date(m.date).toLocaleTimeString('en-KE', {
+              hour: '2-digit',
+              minute: '2-digit',
+            });
+            return {
+              id: m.id,
+              title: m.title,
+              type: m.meeting_type.toUpperCase(),
+              date,
+              time,
+              venue: m.location ?? 'TBD',
+              status: m.status === 'completed' ? 'completed' : 'upcoming',
+              attendees: 0,
+              quorum: 4,
+            };
+          })
+        );
 
-        if (liveResolutions.length > 0) {
-          setVotes(
-            liveResolutions.map((r: Resolution) => ({
-              id: r.id,
-              title: r.title,
-              status: r.status === 'voting' || r.status === 'draft' ? 'active' : 'closed',
-              deadline: '—',
-              yes: r.votesFor,
-              no: r.votesAgainst,
-              abstain: r.votesAbstain,
-              total: r.votesFor + r.votesAgainst + r.votesAbstain,
-              quorum: 60,
-            }))
-          );
+        setVotes(
+          liveResolutions.map((r: Resolution) => ({
+            id: r.id,
+            title: r.title,
+            status: r.status === 'voting' || r.status === 'draft' ? 'active' : 'closed',
+            deadline: '—',
+            yes: r.votesFor,
+            no: r.votesAgainst,
+            abstain: r.votesAbstain,
+            total: r.votesFor + r.votesAgainst + r.votesAbstain,
+            quorum: 60,
+          }))
+        );
 
-          setResolutions(
-            liveResolutions.map((r: Resolution) => ({
-              id: r.id,
-              ref: `RES-${new Date().getFullYear()}-${String(r.id).padStart(3, '0')}`,
-              title: r.title,
-              date: '—',
-              status:
-                r.status === 'approved'
-                  ? 'passed'
-                  : r.status === 'rejected'
-                    ? 'failed'
-                    : r.status === 'voting'
-                      ? 'active'
-                      : 'deferred',
-              votes: `${r.votesFor}-${r.votesAgainst}`,
-              category: 'Governance',
-            }))
-          );
-        }
+        setResolutions(
+          liveResolutions.map((r: Resolution) => ({
+            id: r.id,
+            ref: `RES-${new Date().getFullYear()}-${String(r.id).padStart(3, '0')}`,
+            title: r.title,
+            date: '—',
+            status:
+              r.status === 'approved'
+                ? 'passed'
+                : r.status === 'rejected'
+                  ? 'failed'
+                  : r.status === 'voting'
+                    ? 'active'
+                    : 'deferred',
+            votes: `${r.votesFor}-${r.votesAgainst}`,
+            category: 'Governance',
+          }))
+        );
 
-        const roles = boardRoles as Array<{
-          id: number;
-          member_id: string;
-          role_name: string;
-          start_date: string;
-          end_date?: string | null;
-          is_active?: boolean;
-        }>;
-
-        if (roles.length > 0) {
+        if (boardRoles.length > 0) {
           setBoardMembers(
-            roles.map(role => ({
+            boardRoles.map(role => ({
               id: role.id,
               name: `Member ${role.member_id.slice(0, 8)}`,
               role: role.role_name,
@@ -779,7 +523,7 @@ export default function GovernancePage() {
               term: role.end_date?.slice(0, 7) ?? '—',
               status: role.is_active === false ? 'inactive' : 'active',
               avatar: role.role_name.slice(0, 2).toUpperCase(),
-              attendance: 85,
+              attendance: null,
             }))
           );
         }

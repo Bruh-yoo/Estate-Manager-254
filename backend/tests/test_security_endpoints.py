@@ -55,7 +55,11 @@ async def security_user_token(db: AsyncSession) -> str:
     await db.commit()
     await db.refresh(user)
 
-    return create_access_token(subject=str(user.id), mfa_authenticated=True)
+    token = create_access_token(subject=str(user.id), mfa_authenticated=True)
+    from tests.conftest import register_mfa_state_for
+
+    await register_mfa_state_for(token)
+    return token
 
 
 @pytest.fixture
@@ -86,7 +90,11 @@ async def admin_user_token(db: AsyncSession) -> str:
     await db.commit()
     await db.refresh(user)
 
-    return create_access_token(subject=str(user.id), mfa_authenticated=True)
+    token = create_access_token(subject=str(user.id), mfa_authenticated=True)
+    from tests.conftest import register_mfa_state_for
+
+    await register_mfa_state_for(token)
+    return token
 
 
 # ---------------------------------------------------------------------------

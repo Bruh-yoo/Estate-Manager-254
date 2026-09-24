@@ -10,11 +10,18 @@ This module provides the maintenance API endpoints:
 
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user
+from app.core.deps import (
+    apply_estate_filter,
+    assert_owner_or_privileged,
+    check_resource_ownership,
+    get_current_user,
+    get_request_estate_id,
+    is_privileged,
+)
 from app.db.session import get_db
 from app.models.maintenance import Asset, MaintenanceRequest, MaintenanceWorkOrder, Vendor
 from app.models.user import User
@@ -43,15 +50,21 @@ router = APIRouter()
 
 @router.get("/requests", response_model=List[MaintenanceRequestResponse])
 async def list_maintenance_requests(
+    request: Request,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     skip: int = 0,
     limit: int = 100,
     status: Optional[str] = None,
     member_id: Optional[str] = None,
+    estate_id: Optional[int] = None,
 ) -> Any:
     """
     List maintenance requests.
+
+    Tenant isolation: scoped to ``?estate_id=`` when given, else to the
+    caller's own estate. Non-privileged callers additionally only see their
+    own requests (``member_id``/``requested_by`` match).
 
     Args:
         db: Database session
@@ -61,12 +74,19 @@ async def list_maintenance_requests(
     Returns:
         List of MaintenanceRequestResponse objects
     """
+    scope = estate_id if estate_id is not None else get_request_estate_id(request, current_user)
     query = select(MaintenanceRequest)
+    query = apply_estate_filter(query, MaintenanceRequest, scope)
 
     if status:
         query = query.where(MaintenanceRequest.status == status)
     if member_id:
         query = query.where(MaintenanceRequest.member_id == member_id)
+    if not is_privileged(current_user):
+        query = query.where(
+            (MaintenanceRequest.requested_by == current_user.id)
+            | (MaintenanceRequest.member_id == current_user.id)
+        )
 
     query = query.order_by(MaintenanceRequest.created_at.desc()).offset(skip).limit(limit)
 
@@ -105,6 +125,14 @@ async def create_maintenance_request(
         UUID(str(current_user.id)) if isinstance(current_user.id, str) else current_user.id
     )
     data["requested_at"] = datetime.utcnow()
+    # Tenant scope follows the caller's estate (User row, then linked member).
+    if not data.get("estate_id"):
+        scope = getattr(current_user, "estate_id", None)
+        if scope is None:
+            member = getattr(current_user, "member", None)
+            scope = getattr(member, "estate_id", None) if member is not None else None
+        if scope is not None:
+            data["estate_id"] = scope
 
     if isinstance(data.get("member_id"), str):
         data["member_id"] = UUID(data["member_id"])
@@ -120,10 +148,12 @@ async def create_maintenance_request(
 async def get_maintenance_request(
     request_id: int,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> Any:
     """
     Get a specific maintenance request.
+
+    BOLA: non-privileged callers may only read their own requests.
 
     Args:
         request_id: Request ID
@@ -141,6 +171,9 @@ async def get_maintenance_request(
             detail="Maintenance request not found",
         )
 
+    assert_owner_or_privileged(
+        current_user, [getattr(request, "member_id", None), getattr(request, "requested_by", None)]
+    )
     return request
 
 
@@ -149,10 +182,12 @@ async def update_maintenance_request(
     request_id: int,
     request_data: MaintenanceRequestUpdate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> Any:
     """
     Update a maintenance request.
+
+    BOLA: non-privileged callers may only update their own requests.
 
     Args:
         request_id: Request ID
@@ -170,6 +205,10 @@ async def update_maintenance_request(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Maintenance request not found",
         )
+
+    assert_owner_or_privileged(
+        current_user, [getattr(request, "member_id", None), getattr(request, "requested_by", None)]
+    )
 
     for field, value in request_data.model_dump(exclude_unset=True).items():
         setattr(request, field, value)

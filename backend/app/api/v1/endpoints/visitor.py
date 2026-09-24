@@ -9,12 +9,14 @@ This module provides visitor management endpoints:
 
 from typing import Any, List
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, require_roles
 from app.db.session import get_db
 from app.models.user import User
+from app.models.visitor import VisitorRegistration
 from app.schemas.combined_modules import (
     VisitorRegistrationCreate,
     VisitorRegistrationResponse,
@@ -62,6 +64,16 @@ async def check_in_visitor(
     Requires security, admin, or superadmin role — only security personnel
     should be able to mark visitors as arrived at the gate.
     """
+    # Verify the visitor registration exists before creating a log
+    result = await db.execute(
+        select(VisitorRegistration).where(VisitorRegistration.id == registration_id)
+    )
+    registration = result.scalar_one_or_none()
+    if registration is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Visitor registration not found",
+        )
     service = DomainServicesHub(db)
     log = await service.check_in_visitor(registration_id, current_user.id)
     await db.commit()
@@ -80,6 +92,16 @@ async def check_out_visitor(
     Requires security, admin, or superadmin role — only security personnel
     should be able to close out visitor logs.
     """
+    # Verify the visitor registration exists before creating a log
+    result = await db.execute(
+        select(VisitorRegistration).where(VisitorRegistration.id == registration_id)
+    )
+    registration = result.scalar_one_or_none()
+    if registration is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Visitor registration not found",
+        )
     service = DomainServicesHub(db)
     log = await service.check_out_visitor(registration_id, current_user.id)
     await db.commit()

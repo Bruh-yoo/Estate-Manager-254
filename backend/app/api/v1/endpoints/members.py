@@ -11,13 +11,18 @@ This module provides the Member API endpoints:
 All endpoints require authentication via JWT token and appropriate permissions.
 """
 
-from typing import Any, List
+from typing import Any, List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, require_permissions
+from app.core.deps import (
+    apply_estate_filter,
+    get_current_user,
+    get_request_estate_id,
+    require_permissions,
+)
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.member import (
@@ -58,8 +63,10 @@ def _member_detail_response(member) -> MemberDetailResponse:
 
 @router.get("", response_model=List[MemberResponse])
 async def get_members(
+    request: Request,
     skip: int = 0,
     limit: int = 100,
+    estate_id: Optional[int] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_permissions("members:read")),
@@ -67,8 +74,10 @@ async def get_members(
     """
     Get all members.
 
-    Returns a paginated list of all members in the system.
-    Uses offset/limit pagination for simple implementation.
+    Tenant isolation: scoped to ``?estate_id=`` when given, else to the
+    caller's own estate (User.estate_id, then linked Member.estate_id).
+
+    Returns a paginated list of members in the caller's estate.
     Requires 'members:read' permission.
 
     Args:
@@ -80,8 +89,16 @@ async def get_members(
     Returns:
         List of MemberResponse objects
     """
-    service = MemberService(db)
-    members = await service.get_all(skip=skip, limit=limit)
+    from sqlalchemy import select as _select
+
+    from app.models.member import Member as _Member
+
+    scope = estate_id if estate_id is not None else get_request_estate_id(request, current_user)
+    query = _select(_Member)
+    query = apply_estate_filter(query, _Member, scope)
+    query = query.offset(skip).limit(limit)
+    result = await db.execute(query)
+    members = list(result.scalars().all())
     return [_member_response(m) for m in members]
 
 

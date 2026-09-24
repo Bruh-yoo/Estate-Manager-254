@@ -11,6 +11,23 @@ This module tests the maintenance API endpoints including:
 import pytest
 from datetime import datetime
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.property import Plot
+from app.models.estate import Estate
+
+
+async def _ensure_plot(db: AsyncSession) -> int:
+    """Create an estate and plot, return the plot id (FK target for maintenance)."""
+    estate = Estate(name="Maintenance Test Estate", code=f"MT-{__import__('uuid').uuid4().hex[:8]}")
+    db.add(estate)
+    await db.commit()
+    await db.refresh(estate)
+    plot = Plot(plot_number=f"P-{__import__('uuid').uuid4().hex[:8]}", category="residential", status="occupied")
+    db.add(plot)
+    await db.commit()
+    await db.refresh(plot)
+    return plot.id
 
 
 @pytest.mark.asyncio
@@ -22,11 +39,12 @@ async def test_list_maintenance_requests(client: AsyncClient, test_token: str):
 
 
 @pytest.mark.asyncio
-async def test_create_maintenance_request(client: AsyncClient, test_token: str):
+async def test_create_maintenance_request(client: AsyncClient, test_token: str, db: AsyncSession):
     """Test creating a maintenance request."""
+    plot_id = await _ensure_plot(db)
     headers = {"Authorization": f"Bearer {test_token}"}
     request_data = {
-        "plot_id": 1,
+        "plot_id": plot_id,
         "category": "plumbing",
         "title": "Leaky faucet in kitchen",
         "description": "Need to fix leaking faucet",
@@ -49,11 +67,12 @@ async def test_list_work_orders(client: AsyncClient, test_token: str):
 
 
 @pytest.mark.asyncio
-async def test_create_work_order(client: AsyncClient, test_token: str):
+async def test_create_work_order(client: AsyncClient, test_token: str, db: AsyncSession):
     """Test creating a work order."""
+    plot_id = await _ensure_plot(db)
     headers = {"Authorization": f"Bearer {test_token}"}
     order_data = {
-        "plot_id": 1,
+        "plot_id": plot_id,
         "title": "Replace water pipe",
         "description": "Replace old water pipe in kitchen",
     }

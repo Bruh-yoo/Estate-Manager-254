@@ -5,11 +5,13 @@ Gate Control API endpoints.
 from typing import Any, List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, require_roles
 from app.db.session import get_db
+from app.models.gate import GateAccess
 from app.models.user import User
 from app.schemas.combined_modules import (
     GateAccessCreate,
@@ -69,6 +71,16 @@ async def validate_access(
     Requires security, admin, or superadmin role — gate validation writes
     an access log record and must not be callable by unauthenticated callers.
     """
+    # Verify the access record exists before logging
+    result = await db.execute(
+        select(GateAccess).where(GateAccess.id == data.access_id)
+    )
+    access = result.scalar_one_or_none()
+    if access is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Access record not found",
+        )
     service = DomainServicesHub(db)
     is_valid, reason = await service.validate_access(data.access_id)
 

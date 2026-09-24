@@ -5,9 +5,18 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import AppLayout from '@/components/AppLayout';
-import { Gavel, Calendar, CheckCircle, XCircle, Users, FileText, TrendingUp } from 'lucide-react';
+import {
+  Gavel,
+  Calendar,
+  CheckCircle,
+  XCircle,
+  Users,
+  FileText,
+  TrendingUp,
+  type LucideIcon,
+} from 'lucide-react';
 import { governanceApi, type BoardMeeting, type Resolution } from '@/lib/api/governance';
-import { financeApi } from '@/lib/api/finance';
+import { financeApi, type LevyMetrics } from '@/lib/api/finance';
 import {
   AreaChart,
   Area,
@@ -26,26 +35,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import PageTransition from '@/components/ui/PageTransition';
-import Icon from '@/components/ui/AppIcon';
-
-const KPI_CARDS = [
-  {
-    label: 'Collection Rate',
-    value: '72.6%',
-    sub: 'July 2026',
-    icon: TrendingUp,
-    color: '#FFC107',
-  },
-  {
-    label: 'Total Arrears',
-    value: 'KES 323K',
-    sub: '4 plots overdue',
-    icon: FileText,
-    color: '#E53935',
-  },
-  { label: 'Open Resolutions', value: '2', sub: 'Pending vote', icon: Gavel, color: '#013220' },
-  { label: 'Next Meeting', value: '5 Aug', sub: 'AGM 18:30', icon: Calendar, color: '#35A839' },
-];
 
 const containerVariants = {
   hidden: {},
@@ -99,6 +88,7 @@ function ResolutionStatusBadge({ status }: { status: Resolution['status'] }) {
 export default function BoardPortalPage() {
   const [meetings, setMeetings] = useState<BoardMeeting[]>([]);
   const [resolutions, setResolutions] = useState<Resolution[]>([]);
+  const [metrics, setMetrics] = useState<LevyMetrics | null>(null);
   const [financeCharts, setFinanceCharts] = useState<{
     monthly: { month: string; revenue: number; expenses: number }[];
     levy: { week: string; billed: number; collected: number; rate: number }[];
@@ -112,12 +102,13 @@ export default function BoardPortalPage() {
       governanceApi.listResolutions(),
       financeApi.getLevyMetrics(),
     ])
-      .then(([m, r, metrics]) => {
+      .then(([m, r, levyMetrics]) => {
         setMeetings(m);
         setResolutions(r);
+        setMetrics(levyMetrics);
         setFinanceCharts({
-          monthly: metrics.monthlyRevenueExpenses,
-          levy: metrics.levyTrend,
+          monthly: levyMetrics.monthlyRevenueExpenses,
+          levy: levyMetrics.levyTrend,
         });
         setLoadError(null);
         setLoading(false);
@@ -125,11 +116,59 @@ export default function BoardPortalPage() {
       .catch(() => {
         setMeetings([]);
         setResolutions([]);
+        setMetrics(null);
         setFinanceCharts({ monthly: [], levy: [] });
         setLoadError('Unable to load board portal data from the backend.');
         setLoading(false);
       });
   }, []);
+
+  // KPI values derive from the live backend data loaded above — not the old
+  // hardcoded figures. Backend gap: no dedicated summary endpoint exists, so
+  // open-resolution and next-meeting figures aggregate from the loaded lists.
+  const openResolutions = resolutions.filter(r => r.status === 'voting' || r.status === 'proposed');
+  const upcomingMeetings = [...meetings]
+    .filter(m => m.status === 'scheduled')
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const nextMeeting = upcomingMeetings[0] ?? null;
+  const money = new Intl.NumberFormat('en-KE', { notation: 'compact', maximumFractionDigits: 1 });
+
+  const kpiCards = [
+    {
+      label: 'Collection Rate',
+      value: metrics ? `${metrics.collectionRate.toFixed(1)}%` : '—',
+      sub: metrics
+        ? `KES ${money.format(metrics.totalCollected)} collected`
+        : 'Waiting for finance data',
+      icon: TrendingUp,
+      color: '#FFC107',
+    },
+    {
+      label: 'Total Arrears',
+      value: metrics ? `KES ${money.format(metrics.totalArrears)}` : '—',
+      sub: metrics ? `${metrics.overduePlotCount} plots overdue` : 'Waiting for finance data',
+      icon: FileText,
+      color: '#E53935',
+    },
+    {
+      label: 'Open Resolutions',
+      value: String(openResolutions.length),
+      sub: 'Pending vote',
+      icon: Gavel,
+      color: '#013220',
+    },
+    {
+      label: 'Next Meeting',
+      value: nextMeeting
+        ? new Date(nextMeeting.date).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })
+        : '—',
+      sub: nextMeeting ? nextMeeting.title : 'No meeting scheduled',
+      icon: Calendar,
+      color: '#35A839',
+    },
+  ];
+
+  const kpiSource: typeof kpiCards = kpiCards;
 
   return (
     <AppLayout activeRoute="/board-portal">
@@ -155,7 +194,7 @@ export default function BoardPortalPage() {
             initial="hidden"
             animate="visible"
           >
-            {KPI_CARDS.map(card => {
+            {kpiSource.map(card => {
               const Icon = card.icon;
               return (
                 <motion.div key={card.label} variants={cardVariants} whileHover={{ y: -2 }}>

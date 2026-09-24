@@ -5,11 +5,24 @@ When a user logs out, their access token is added to a Redis blacklist
 so that subsequent requests with that token are rejected.
 """
 
+import time
+
 import structlog
 from redis.asyncio import Redis
 from app.core.config import settings
 
 logger = structlog.get_logger()
+
+# In-process fallback used when Redis is unavailable (e.g. SQLite test runs).
+# Server-side revocation state (token/JTI/user) must still work in that case.
+_FALLBACK_BLACKLIST: set[str] = set()
+_FALLBACK_JTI: set[str] = set()
+# user_id -> (revoked_at_epoch_seconds, expires_at_epoch_seconds).
+# Revocation stores a TIMESTAMP (not a bare flag): every token issued at or
+# before the marker stays dead (including stolen refresh tokens), while a
+# fresh login AFTER the marker gets a newer iat and remains valid. Entries
+# expire after the same 24h TTL as the Redis key.
+_FALLBACK_USER: dict[str, tuple[float, float]] = {}
 
 
 class TokenBlacklistService:
@@ -34,6 +47,7 @@ class TokenBlacklistService:
         """
         Add a token (or its JTI) to the blacklist.
         """
+        _FALLBACK_BLACKLIST.add(token)
         if not self.redis:
             return False
 
@@ -50,6 +64,7 @@ class TokenBlacklistService:
         """
         Add a JTI to the blacklist for RTR.
         """
+        _FALLBACK_JTI.add(jti)
         if not self.redis:
             return False
         try:
@@ -64,6 +79,8 @@ class TokenBlacklistService:
         """
         Check if a token or its JTI is blacklisted.
         """
+        if token in _FALLBACK_BLACKLIST:
+            return True
         if not self.redis:
             return False
 
@@ -81,6 +98,8 @@ class TokenBlacklistService:
 
     async def is_jti_blacklisted(self, jti: str) -> bool:
         """Check if JTI is blacklisted."""
+        if jti in _FALLBACK_JTI:
+            return True
         if not self.redis:
             return False
         try:
@@ -89,25 +108,78 @@ class TokenBlacklistService:
             return False
 
     async def revoke_user_sessions(self, user_id: str) -> bool:
-        """Revoke all sessions for a user (e.g., after security breach)."""
+        """Revoke all sessions issued at or before *now* for a user.
+
+        Stores a revocation timestamp (epoch seconds, 24h TTL) both in the
+        in-process fallback and in Redis. Fail-closed for tokens without an
+        ``iat`` claim while a revocation is active.
+        """
+        now = time.time()
+        _FALLBACK_USER[user_id] = (now, now + 86400)
         if not self.redis:
             return False
         try:
             key = f"user_revoked:{user_id}"
-            # Revoke for 24 hours
-            await self.redis.setex(key, 86400, "1")
+            # Revoke for 24 hours; value = revocation epoch seconds.
+            await self.redis.setex(key, 86400, str(now))
             return True
         except Exception as e:
             return False
 
-    async def is_user_revoked(self, user_id: str) -> bool:
-        """Check if user sessions are revoked."""
-        if not self.redis:
-            return False
+    async def is_user_revoked(
+        self, user_id: str, issued_at: float | int | None = None
+    ) -> bool:
+        """Check whether a token for *user_id* predates its session revocation.
+
+        Args:
+            user_id: Subject (token ``sub`` claim) to check.
+            issued_at: The ``iat`` claim of the presented token. ``None`` means
+                the token carries no usable issuance time; while a revocation
+                marker exists that fails CLOSED (treated as revoked).
+
+        Returns:
+            True when the presented token must be rejected.
+
+        Note:
+            Infrastructure errors on the Redis read fail OPEN (revocation
+            unknown) to stay consistent with the JTI/token blacklist checks
+            in this module — revocations recorded in the in-process fallback
+            are still enforced. Cross-worker revocation during a Redis outage
+            is a documented residual limitation.
+        """
+        now = time.time()
+        revoked_at: float | None = None
+
+        entry = _FALLBACK_USER.get(user_id)
+        if entry is not None:
+            revoked_at_value, expires_at = entry
+            if expires_at > now:
+                revoked_at = revoked_at_value
+            else:
+                del _FALLBACK_USER[user_id]  # TTL elapsed -> no longer revoked
+
+        if revoked_at is None and self.redis is not None:
+            try:
+                raw = await self.redis.get(f"user_revoked:{user_id}")
+            except Exception:
+                # Redis unavailable: fail open like is_jti_blacklisted() above.
+                return False
+            if raw is not None:
+                try:
+                    revoked_at = float(raw)
+                except (TypeError, ValueError):
+                    # Legacy non-numeric marker (e.g. "1"): fail closed until
+                    # the key's TTL expires rather than honouring old tokens.
+                    revoked_at = float("inf")
+
+        if revoked_at is None:
+            return False  # no active revocation for this user
+        if issued_at is None:
+            return True  # token cannot prove it was issued after the revocation
         try:
-            return await self.redis.exists(f"user_revoked:{user_id}") > 0
-        except Exception as e:
-            return False
+            return float(issued_at) < revoked_at
+        except (TypeError, ValueError):
+            return True
 
 
 # Global instance

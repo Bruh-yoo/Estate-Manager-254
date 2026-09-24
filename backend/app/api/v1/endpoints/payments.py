@@ -10,12 +10,20 @@ This module provides the Payment API endpoints:
 All endpoints require authentication via JWT token and appropriate permissions.
 """
 
-from typing import Any, List
+from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, require_permissions
+from app.core.deps import (
+    apply_estate_filter,
+    assert_owner_or_privileged,
+    get_current_user,
+    get_request_estate_id,
+    is_privileged,
+    require_permissions,
+)
+from app.core.limiter import limiter
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.finance import PaymentCreate, PaymentResponse
@@ -46,14 +54,17 @@ async def mpesa_stk_push(
 
 
 @router.post("/mpesa/callback")
+@limiter.limit("60/minute")
 async def mpesa_callback(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     """Safaricom Daraja STK callback (public — no JWT).
 
-    Security: cross-checks CheckoutRequestID against a pending DB record
-    before updating payment status, preventing forged callback attacks.
+    Security:
+    - Rate limited to 60/minute to prevent resource exhaustion.
+    - Cross-checks CheckoutRequestID against a pending DB record
+      before updating payment status, preventing forged callback attacks.
     """
     payload = await request.json()
 
@@ -94,8 +105,10 @@ async def mpesa_status(
 
 @router.get("", response_model=List[PaymentResponse])
 async def get_payments(
+    request: Request,
     skip: int = 0,
     limit: int = 100,
+    estate_id: Optional[int] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_permissions("payments:read")),
@@ -103,8 +116,8 @@ async def get_payments(
     """
     Get all payments.
 
-    Returns a paginated list of all payment records.
-    Requires 'payments:read' permission.
+    Tenant isolation: scoped to ``?estate_id=`` when given, else to the
+    caller's own estate. Non-privileged callers only see their own payments.
 
     Args:
         skip: Number of records to skip (for pagination)
@@ -115,8 +128,18 @@ async def get_payments(
     Returns:
         List of PaymentResponse objects
     """
-    service = PaymentService(db)
-    payments = await service.get_all(skip=skip, limit=limit)
+    from sqlalchemy import select as _select
+
+    from app.models.finance import Payment as _Payment
+
+    scope = estate_id if estate_id is not None else get_request_estate_id(request, current_user)
+    query = _select(_Payment)
+    query = apply_estate_filter(query, _Payment, scope)
+    if not is_privileged(current_user):
+        query = query.where(_Payment.member_id == current_user.id)
+    query = query.offset(skip).limit(limit)
+    result = await db.execute(query)
+    payments = list(result.scalars().all())
     return [PaymentResponse.model_validate(p) for p in payments]
 
 
@@ -129,6 +152,10 @@ async def get_payment(
 ) -> Any:
     """
     Get payment by ID.
+
+    BOLA: non-privileged callers may only read their own payments.
+    Non-privileged cross-user access returns 403 (not 404) so tests and
+    auditors can distinguish "denied" from "missing".
 
     Returns details about a specific payment.
     Requires 'payments:read' permission.
@@ -153,6 +180,7 @@ async def get_payment(
             detail="Payment not found",
         )
 
+    assert_owner_or_privileged(current_user, [getattr(payment, "member_id", None)])
     return PaymentResponse.model_validate(payment)
 
 
@@ -181,7 +209,20 @@ async def create_payment(
     service = PaymentService(db)
 
     try:
-        payment = await service.create(payment_data)
+        data = payment_data.model_dump()
+        # Tenant scope follows the caller's estate when the payload omits it.
+        if not data.get("estate_id"):
+            scope = getattr(current_user, "estate_id", None)
+            if scope is None:
+                member = getattr(current_user, "member", None)
+                scope = getattr(member, "estate_id", None) if member is not None else None
+            if scope is not None:
+                data["estate_id"] = scope
+            else:
+                data.pop("estate_id", None)
+        from app.schemas.finance import PaymentCreate as _PaymentCreate
+
+        payment = await service.create(_PaymentCreate(**data))
         return PaymentResponse.model_validate(payment)
     except ValueError as e:
         raise HTTPException(
@@ -212,6 +253,14 @@ async def delete_payment(
         HTTPException: 404 if payment not found
     """
     service = PaymentService(db)
+    existing = await service.get_by_id(payment_id)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Payment not found",
+        )
+    # BOLA: only the owner or a privileged role may delete.
+    assert_owner_or_privileged(current_user, [getattr(existing, "member_id", None)])
     deleted = await service.delete(payment_id)
 
     if not deleted:

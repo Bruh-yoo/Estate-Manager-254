@@ -1,10 +1,9 @@
+'use client';
+import RouteRedirect from '@/components/RouteRedirect';
+
 export default function Home() {
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-24">
-      <h1 className="text-4xl font-bold">Estate Manager</h1>
-      <p className="mt-4 text-lg">
-        Enterprise estate management platform for Kenyan gated communities
-      </p>
-    </main>
-  );
+  // Root route forwards into the application. Middleware governs the flow:
+  // unauthenticated users land on /sign-up-login-screen (guest-only),
+  // authenticated users are bounced by middleware to their role portal.
+  return <RouteRedirect to="/sign-up-login-screen" />;
 }

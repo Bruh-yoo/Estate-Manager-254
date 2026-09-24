@@ -1,5 +1,6 @@
 """Models module - exports all database models."""
 
+from app.models.estate import Estate
 from app.models.user import User, Role, UserRole
 from app.models.member import Member
 from app.models.property import Plot, PlotOwner, Tenant
@@ -21,6 +22,7 @@ from app.models.maintenance import MaintenanceRequest, MaintenanceWorkOrder, Mai
 from app.models.ai import AIFinding, AIConversation, AIMessage, AIModel, AIUsageLog
 
 __all__ = [
+    "Estate",
     # User models
     "User",
     "Role",

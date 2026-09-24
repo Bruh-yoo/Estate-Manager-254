@@ -1,18 +1,25 @@
 """
-RAG (Retrieval-Augmented Generation) service with Chroma vector store.
+RAG (Retrieval-Augmented Generation) service with vector store abstraction.
+
+Production path: API -> RAGImplementation -> VectorStore -> WeaviateVectorStore -> Weaviate
+ChromaDB is only available as an explicitly selected test/local provider.
 """
 
 from __future__ import annotations
 
-import asyncio
-from pathlib import Path
+import json
+import re
+import uuid
 from typing import Any, Optional
 
 import structlog
 from openai import AsyncOpenAI
 
-from app.core.ai_config import openai_client
+from app.core.ai_config import openai_client, ai_settings
 from app.core.config import settings
+from app.ai.vector_stores.base import VectorStoreConfig
+from app.ai.vector_stores.factory import get_vector_store
+from app.ai.vector_stores.weaviate_store import DEFAULT_COLLECTION
 
 logger = structlog.get_logger()
 
@@ -55,186 +62,191 @@ DEFAULT_KNOWLEDGE = [
 
 
 class RAGImplementation:
-    """RAG service with OpenAI embeddings and Chroma persistence."""
+    """RAG service with OpenAI embeddings and vector store abstraction.
 
-    def __init__(self) -> None:
+    Production path: API -> RAGImplementation -> VectorStore -> WeaviateVectorStore -> Weaviate
+    ChromaDB is only available as an explicitly selected test/local provider.
+    """
+
+    def __init__(
+        self, vector_store_config: Optional[VectorStoreConfig] = None, collection_name: str = DEFAULT_COLLECTION
+    ) -> None:
         self.model = settings.OPENAI_MODEL
         self.embedding_model = settings.EMBEDDING_MODEL
-        self.persist_dir = Path("./data/chroma_db")
-        self._client: Optional[AsyncOpenAI] = None
-        self._chroma = None
-        self._collection = None
+        self._llm: Optional[AsyncOpenAI] = None
+        self._vector_store: Optional[Any] = None
+        self._vector_store_config = vector_store_config or VectorStoreConfig(provider=ai_settings.VECTOR_STORE_PROVIDER)
+        self._collection_name = collection_name
         self._seeded = False
 
     @property
     def client(self) -> AsyncOpenAI:
-        if self._client is None:
-            self._client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
-        return self._client
+        if self._llm is None:
+            self._llm = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+        return self._llm
 
-    def _get_collection(self):
-        if self._collection is not None:
-            return self._collection
-
-        import chromadb
-
-        self.persist_dir.mkdir(parents=True, exist_ok=True)
-        self._chroma = chromadb.PersistentClient(path=str(self.persist_dir))
-        self._collection = self._chroma.get_or_create_collection(
-            name="estate_documents",
-            metadata={"hnsw:space": "cosine"},
+    def _build_vector_store(self):
+        if self._vector_store_config:
+            return get_vector_store(self._vector_store_config)
+        provider = ai_settings.VECTOR_STORE_PROVIDER.lower()
+        if provider not in ("weaviate", "chroma"):
+            raise ValueError(f"Unsupported vector store provider: {provider}")
+        config = VectorStoreConfig(
+            provider=provider,
+            url=ai_settings.VECTOR_STORE_URL,
+            api_key=ai_settings.VECTOR_STORE_API_KEY,
+            timeout=ai_settings.AI_PROVIDER_TIMEOUT,
+            batch_size=ai_settings.AI_BATCH_SIZE,
+            embedding_dim=1536,
         )
-        return self._collection
+        return get_vector_store(config)
+
+    @property
+    def vector_store(self):
+        if self._vector_store is None:
+            self._vector_store = self._build_vector_store()
+        return self._vector_store
+
+    async def initialize(self) -> None:
+        """Initialize the RAG service: connect to vector store and seed default knowledge."""
+        await self.vector_store.initialize()
+        await self._ensure_seeded()
+
+    async def health_check(self) -> dict[str, Any]:
+        """Check RAG service health including vector store connectivity."""
+        result: dict[str, Any] = {
+            "status": "healthy",
+            "service": "rag",
+            "vector_store": ai_settings.VECTOR_STORE_PROVIDER,
+            "vector_store_ready": False,
+            "collection_exists": False,
+        }
+        try:
+            vs = self.vector_store
+            ready = await vs.health_check()
+            result["vector_store_ready"] = ready
+            if ready:
+                result["collection_exists"] = await vs.collection_exists(self._collection_name)
+            if not ready:
+                result["status"] = "unhealthy"
+        except Exception as e:
+            result["status"] = "unhealthy"
+            result["error"] = str(e)
+        return result
 
     async def _embed(self, text: str) -> list[float]:
+        """Create an embedding via the configured OpenAI client."""
         return await openai_client.create_embedding(text)
 
     async def _ensure_seeded(self) -> None:
         if self._seeded:
             return
-
-        collection = self._get_collection()
-        if collection.count() == 0:
+        vs = self.vector_store
+        count = await vs.count(self._collection_name)
+        if count == 0:
             for item in DEFAULT_KNOWLEDGE:
                 text = item["text"]
                 if isinstance(text, str):
                     embedding = await self._embed(text)
-                    collection.add(
-                        ids=[item["id"]],
-                        embeddings=[embedding],
-                        documents=[text],
-                        metadatas=[item["metadata"]],
+                    raw_meta = item.get("metadata")
+                    metadata: dict[str, Any] = dict(raw_meta) if isinstance(raw_meta, dict) else {}
+                    metadata["content"] = text
+                    await vs.upsert(
+                        self._collection_name,
+                        [{"id": item["id"], "vector": embedding, "metadata": metadata}],
                     )
-            logger.info("rag_seed_complete", documents=len(DEFAULT_KNOWLEDGE))
-
+            logger.info("Seeded %d default knowledge documents", len(DEFAULT_KNOWLEDGE))
         self._seeded = True
 
-    async def ingest(
-        self,
-        text: str,
-        doc_id: str,
-        metadata: Optional[dict[str, Any]] = None,
-    ) -> dict[str, Any]:
-        """Add a document chunk to the vector store."""
-        await self._ensure_seeded()
-        embedding = await self._embed(text)
-        collection = self._get_collection()
-        collection.upsert(
-            ids=[doc_id],
-            embeddings=[embedding],
-            documents=[text],
-            metadatas=[metadata or {}],
-        )
-        return {"doc_id": doc_id, "indexed": True}
-
     async def ingest_document(
-        self,
-        title: str,
-        content: str,
-        category: str = "general",
-        source: str = "upload",
+        self, title: str, content: str, category: str = "general",
+        source: str = "upload", organization_id: str = "",
     ) -> dict[str, Any]:
-        """Ingest a full document, splitting into chunks when needed."""
-        import hashlib
-        import re
-        from datetime import datetime
+        if not title or not content:
+            raise ValueError("Title and content are required")
+        if len(content) < 10:
+            raise ValueError("Content must be at least 10 characters")
+        if len(content) > 50000:
+            raise ValueError("Content exceeds maximum length of 50000 characters")
+        doc_id = str(uuid.uuid4())
+        embedding = await self._embed(content)
+        metadata = {
+            "title": title, "content": content, "category": category,
+            "source": source, "organizationId": organization_id,
+        }
+        await self.vector_store.upsert(
+            self._collection_name,
+            [{"id": doc_id, "vector": embedding, "metadata": metadata}],
+        )
+        logger.info("Ingested document: %s", doc_id)
+        return {"id": doc_id, "title": title, "chunks": 1}
 
-        base_id = hashlib.sha256(f"{title}-{datetime.utcnow().isoformat()}".encode()).hexdigest()[
-            :12
-        ]
-        normalized = re.sub(r"\s+", " ", content.strip())
-        if not normalized:
-            raise ValueError("Document content cannot be empty")
+    async def index_document(
+        self, text: str, document_id: str, organization_id: str,
+        title: str = "", source_type: str = "",
+    ) -> dict[str, Any]:
+        """Chunk, embed, and index a document with tenant metadata.
 
-        chunk_size = 1000
-        chunks = [normalized[i : i + chunk_size] for i in range(0, len(normalized), chunk_size)]
+        Every chunk carries the organizationId so vector-layer searches are
+        tenant-scoped.
+        """
+        if not organization_id:
+            raise ValueError("organization_id is required")
+        if not text or not text.strip():
+            raise ValueError("text is required")
 
-        for index, chunk in enumerate(chunks):
-            await self.ingest(
-                chunk,
-                f"{base_id}-chunk-{index}",
-                {
-                    "title": title,
-                    "category": category,
-                    "source": source,
-                    "chunk_index": index,
-                    "chunk_total": len(chunks),
+        chunks = [c.strip() for c in re.split(r"(?<=[.!?])\s+", text.strip()) if c.strip()]
+        if not chunks:
+            chunks = [text.strip()]
+
+        vectors = []
+        for i, chunk in enumerate(chunks):
+            embedding = await self._embed(chunk)
+            vectors.append({
+                "id": f"{document_id}_{i}",
+                "vector": embedding,
+                "metadata": {
+                    "title": title or document_id,
+                    "content": chunk,
+                    "category": "",
+                    "source": source_type,
+                    "organizationId": organization_id,
                 },
-            )
+            })
 
+        inserted = await self.vector_store.upsert(self._collection_name, vectors)
+        logger.info("Indexed document %s with %d chunks", document_id, len(inserted))
         return {
-            "doc_id": base_id,
-            "title": title,
-            "category": category,
-            "chunks_indexed": len(chunks),
-            "indexed": True,
+            "status": "success",
+            "document_id": document_id,
+            "chunks_indexed": len(inserted),
+            "vector_ids": inserted,
         }
 
-    async def list_documents(self) -> list[dict[str, Any]]:
-        """List indexed knowledge documents grouped by base document id."""
-        await self._ensure_seeded()
-        collection = self._get_collection()
-        if collection.count() == 0:
-            return []
-
-        data = collection.get(include=["documents", "metadatas"])
-        grouped: dict[str, dict[str, Any]] = {}
-
-        for doc_id, document, metadata in zip(
-            data.get("ids", []),
-            data.get("documents", []),
-            data.get("metadatas", []),
-        ):
-            meta = metadata or {}
-            base_id = doc_id.split("-chunk-")[0] if "-chunk-" in doc_id else doc_id
-            entry = grouped.setdefault(
-                base_id,
-                {
-                    "doc_id": base_id,
-                    "title": meta.get("title", base_id),
-                    "category": meta.get("category", "general"),
-                    "source": meta.get("source", "system"),
-                    "chunks": 0,
-                    "preview": document[:160] if document else "",
-                },
-            )
-            entry["chunks"] += 1
-            if document and len(document) > len(entry.get("preview", "")):
-                entry["preview"] = document[:160]
-
-        return sorted(grouped.values(), key=lambda item: item["title"])
-
-    async def retrieve(self, question: str, k: int = 5) -> tuple[list[str], list[dict[str, Any]]]:
-        """Retrieve relevant document chunks for a query."""
-        await self._ensure_seeded()
-        collection = self._get_collection()
-        count = collection.count()
-        if count == 0:
-            return [], []
-
-        query_embedding = await self._embed(question)
-        results = await asyncio.to_thread(
-            collection.query,
-            query_embeddings=[query_embedding],
-            n_results=min(k, count),
+    async def retrieve(
+        self, question: str, k: int = 5, organization_id: str = ""
+    ) -> tuple[list[str], list[dict[str, Any]]]:
+        """Retrieve relevant documents from the knowledge base."""
+        if not organization_id:
+            raise ValueError("organization_id is required")
+        embedding = await self._embed(question)
+        filters = {"organizationId": organization_id} if organization_id else None
+        results = await self.vector_store.search(
+            self._collection_name, embedding, k=k, filters=filters
         )
-
-        documents = results.get("documents", [[]])[0] or []
-        metadatas = results.get("metadatas", [[]])[0] or []
-        sources = [{"content": doc, "metadata": meta} for doc, meta in zip(documents, metadatas)]
-        return documents, sources
+        documents = [r.get("content", "") for r in results if r.get("content")]
+        return documents, results
 
     async def query(
-        self,
-        question: str,
-        context: Optional[str] = None,
-        k: int = 5,
+        self, question: str, context: Optional[str] = None, k: int = 5,
+        organization_id: str = "",
     ) -> dict[str, Any]:
         """Query knowledge base with retrieval-augmented generation."""
+        if not organization_id:
+            raise ValueError("organization_id is required")
         try:
-            documents, sources = await self.retrieve(question, k=k)
+            documents, sources = await self.retrieve(question, k=k, organization_id=organization_id)
             retrieved_context = "\n\n".join(documents)
-
             system_prompt = (
                 "You are EstateGPT, a helpful AI assistant for Estate Manager — "
                 "an enterprise platform for Kenyan gated communities. "
@@ -242,7 +254,6 @@ class RAGImplementation:
                 "security, maintenance, and governance. Be concise and accurate. "
                 "Use the provided context when relevant; say if information is not available."
             )
-
             user_parts = []
             if retrieved_context:
                 user_parts.append(f"CONTEXT:\n{retrieved_context}")
@@ -250,26 +261,18 @@ class RAGImplementation:
                 user_parts.append(f"ADDITIONAL CONTEXT:\n{context}")
             user_parts.append(f"QUESTION:\n{question}")
             user_message = "\n\n".join(user_parts)
-
             response = await self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_message},
                 ],
-                temperature=0.7,
-                max_tokens=800,
+                temperature=0.7, max_tokens=800,
             )
-
             answer = response.choices[0].message.content or ""
             confidence = 0.95 if documents else 0.75
-
             logger.info("rag_query_success", question=question, sources=len(sources))
-            return {
-                "response": answer,
-                "confidence": confidence,
-                "sources": sources,
-            }
+            return {"response": answer, "confidence": confidence, "sources": sources}
         except Exception as e:
             logger.error("rag_query_error", error=str(e))
             raise
@@ -280,14 +283,10 @@ class RAGImplementation:
             response = await self.client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {
-                        "role": "system",
-                        "content": f"Summarize the following text in {max_length} characters or less.",
-                    },
+                    {"role": "system", "content": f"Summarize the following text in {max_length} characters or less."},
                     {"role": "user", "content": text},
                 ],
-                temperature=0.5,
-                max_tokens=max(100, int(max_length / 4)),
+                temperature=0.5, max_tokens=max(100, int(max_length / 4)),
             )
             summary = response.choices[0].message.content or text[:max_length]
             logger.info("summarization_success")
@@ -295,6 +294,28 @@ class RAGImplementation:
         except Exception as e:
             logger.error("summarization_error", error=str(e))
             raise
+
+    async def list_documents(self, organization_id: str = "") -> list[dict[str, Any]]:
+        """List documents in the knowledge base."""
+        vs = self.vector_store
+        count = await vs.count(self._collection_name)
+        if count == 0:
+            return []
+        # Use a zero vector to fetch all documents (limited)
+        zero_vector = [0.0] * 1536
+        filters = {"organizationId": organization_id} if organization_id else None
+        results = await vs.search(self._collection_name, zero_vector, k=min(count, 100), filters=filters)
+        return [{"id": r.get("id"), "title": r.get("title", ""), "category": r.get("metadata", {}).get("category", "")} for r in results]
+
+    async def delete_document(self, doc_id: str) -> bool:
+        """Delete a document from the knowledge base."""
+        try:
+            await self.vector_store.delete(self._collection_name, [doc_id])
+            logger.info("Deleted document: %s", doc_id)
+            return True
+        except Exception as e:
+            logger.error("delete_document_error", error=str(e))
+            return False
 
 
 rag_service = RAGImplementation()

@@ -106,6 +106,11 @@ async def test_privileged_user_with_mfa_flag_is_allowed(
         mfa_authenticated=True,
     )
 
+    # Simulate the completed MFA verification that records server-side state
+    from tests.conftest import register_mfa_state_for
+
+    await register_mfa_state_for(token_with_mfa)
+
     # Should not be blocked by MFA check (may get 403 for missing permissions, not MFA)
     response = await client.get(
         "/api/v1/members",

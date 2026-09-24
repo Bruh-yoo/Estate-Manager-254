@@ -237,6 +237,7 @@ class ContributionBase(BaseModel):
     member_id: UUID
     plot_id: int
     plan_id: Optional[int] = None
+    estate_id: Optional[int] = None
     due_date: date
     amount_due: Decimal = Field(..., gt=0)
     amount_paid: Decimal = Field(default=Decimal("0"), ge=0)
@@ -267,6 +268,7 @@ class ContributionResponse(BaseModel):
     plan_id: Optional[int] = None
     plot_id: int
     member_id: UUID
+    estate_id: Optional[int] = None
     due_date: date
     amount_due: Decimal
     amount_paid: Decimal
@@ -288,6 +290,7 @@ class PaymentBase(BaseModel):
     """Base payment schema with common fields."""
     member_id: UUID
     contribution_id: Optional[int] = None
+    estate_id: Optional[int] = None
     amount: Decimal = Field(..., gt=0)
     payment_date: date
     payment_method: str = Field(..., description="mpesa, bank, cash, quickbooks")
@@ -313,6 +316,7 @@ class PaymentResponse(BaseModel):
     id: int
     member_id: UUID
     contribution_id: Optional[int] = None
+    estate_id: Optional[int] = None
     amount: Decimal
     payment_date: date
     payment_method: str

@@ -124,6 +124,9 @@ class Contribution(Base):
     plot_id: Mapped[int] = mapped_column(ForeignKey("plots.id"))
     member_id: Mapped[UUID] = mapped_column(ForeignKey("members.id"))
 
+    # Tenant scope (nullable for legacy rows)
+    estate_id: Mapped[Optional[int]] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)
+
     # Financial details
     due_date: Mapped[date] = mapped_column(Date, nullable=False)
     amount_due: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
@@ -199,6 +202,9 @@ class Payment(Base):
     # References
     member_id: Mapped[UUID] = mapped_column(ForeignKey("members.id"))
     contribution_id: Mapped[Optional[int]] = mapped_column(ForeignKey("contributions.id"))
+
+    # Tenant scope (nullable for legacy rows)
+    estate_id: Mapped[Optional[int]] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Financial details
     amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)

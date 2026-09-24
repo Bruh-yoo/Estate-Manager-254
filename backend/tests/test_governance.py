@@ -8,10 +8,12 @@ from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import get_password_hash
 from app.models.governance import (
     GovernanceMeeting,
     GovernanceResolution,
 )
+from app.models.user import User
 from app.schemas.governance import (
     GovernanceMeetingCreate,
     GovernanceMeetingUpdate,
@@ -22,6 +24,21 @@ from app.schemas.governance import (
 from app.services.governance import GovernanceService
 
 
+async def _make_user(db: AsyncSession) -> User:
+    """Create a real User and return it (governance FKs require a valid users.id)."""
+    user = User(
+        email=f"gov_{uuid4().hex[:8]}@example.com",
+        password_hash=get_password_hash("testpassword123"),
+        first_name="Governance",
+        last_name="User",
+        is_active=True,
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
 class TestGovernanceMeetings:
     """Meeting tests."""
 
@@ -29,7 +46,7 @@ class TestGovernanceMeetings:
     async def test_create_meeting(self, db: AsyncSession):
         """Test creating a meeting."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         data = GovernanceMeetingCreate(
             title="Board Meeting Q3 2026",
@@ -41,7 +58,7 @@ class TestGovernanceMeetings:
             quorum_required=60,
         )
 
-        meeting = await service.create_meeting(data, user_id)
+        meeting = await service.create_meeting(data, user.id)
 
         assert meeting.id is not None
         assert meeting.title == "Board Meeting Q3 2026"
@@ -53,7 +70,7 @@ class TestGovernanceMeetings:
     async def test_list_meetings(self, db: AsyncSession):
         """Test listing meetings."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         # Create multiple meetings
         for i in range(3):
@@ -62,7 +79,7 @@ class TestGovernanceMeetings:
                 meeting_date=datetime.utcnow() + timedelta(days=i),
                 meeting_type="board" if i % 2 == 0 else "general",
             )
-            await service.create_meeting(data, user_id)
+            await service.create_meeting(data, user.id)
         await db.commit()
 
         # List all
@@ -77,14 +94,14 @@ class TestGovernanceMeetings:
     async def test_update_meeting(self, db: AsyncSession):
         """Test updating a meeting."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         data = GovernanceMeetingCreate(
             title="Original Title",
             meeting_date=datetime.utcnow() + timedelta(days=7),
             meeting_type="board",
         )
-        created = await service.create_meeting(data, user_id)
+        created = await service.create_meeting(data, user.id)
         await db.commit()
 
         update_data = GovernanceMeetingUpdate(
@@ -107,14 +124,14 @@ class TestGovernanceResolutions:
     async def meeting(self, db: AsyncSession):
         """Create a meeting for testing."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         data = GovernanceMeetingCreate(
             title="Test Meeting",
             meeting_date=datetime.utcnow() + timedelta(days=1),
             meeting_type="board",
         )
-        meeting = await service.create_meeting(data, user_id)
+        meeting = await service.create_meeting(data, user.id)
         await db.commit()
         return meeting
 
@@ -122,7 +139,7 @@ class TestGovernanceResolutions:
     async def test_create_resolution(self, db: AsyncSession, meeting: GovernanceMeeting):
         """Test creating a resolution."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         data = GovernanceResolutionCreate(
             meeting_id=meeting.id,
@@ -132,7 +149,7 @@ class TestGovernanceResolutions:
             voting_method="majority",
         )
 
-        resolution = await service.create_resolution(data, user_id)
+        resolution = await service.create_resolution(data, user.id)
 
         assert resolution.id is not None
         assert resolution.title == "Approve Q3 Budget"
@@ -144,7 +161,7 @@ class TestGovernanceResolutions:
     async def test_list_resolutions(self, db: AsyncSession, meeting: GovernanceMeeting):
         """Test listing resolutions."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         # Create resolutions
         for i in range(3):
@@ -153,7 +170,7 @@ class TestGovernanceResolutions:
                 title=f"Resolution {i}",
                 description=f"Test resolution {i}",
             )
-            await service.create_resolution(data, user_id)
+            await service.create_resolution(data, user.id)
         await db.commit()
 
         resolutions, total = await service.list_resolutions(meeting_id=meeting.id)
@@ -167,7 +184,7 @@ class TestGovernanceVoting:
     async def resolution_for_voting(self, db: AsyncSession):
         """Create resolution for voting."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         # Create meeting
         meeting_data = GovernanceMeetingCreate(
@@ -175,7 +192,7 @@ class TestGovernanceVoting:
             meeting_date=datetime.utcnow() + timedelta(days=1),
             meeting_type="board",
         )
-        meeting = await service.create_meeting(meeting_data, user_id)
+        meeting = await service.create_meeting(meeting_data, user.id)
 
         # Create resolution
         res_data = GovernanceResolutionCreate(
@@ -183,7 +200,7 @@ class TestGovernanceVoting:
             title="Test Resolution",
             description="Testing voting",
         )
-        resolution = await service.create_resolution(res_data, user_id)
+        resolution = await service.create_resolution(res_data, user.id)
         await db.commit()
 
         return resolution
@@ -192,7 +209,7 @@ class TestGovernanceVoting:
     async def test_cast_vote(self, db: AsyncSession, resolution_for_voting: GovernanceResolution):
         """Test casting a vote."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         data = GovernanceVoteCreate(
             resolution_id=resolution_for_voting.id,
@@ -200,11 +217,11 @@ class TestGovernanceVoting:
             rationale="I support this resolution",
         )
 
-        vote = await service.cast_vote(data, user_id)
+        vote = await service.cast_vote(data, user.id)
 
         assert vote.id is not None
         assert vote.vote == "yes"
-        assert vote.voter_id == user_id
+        assert vote.voter_id == user.id
         await db.commit()
 
     @pytest.mark.asyncio
@@ -214,12 +231,12 @@ class TestGovernanceVoting:
 
         # Cast multiple votes
         for i in range(3):
-            user_id = uuid4()
+            user = await _make_user(db)
             data = GovernanceVoteCreate(
                 resolution_id=resolution_for_voting.id,
                 vote="yes" if i % 2 == 0 else "no",
             )
-            await service.cast_vote(data, user_id)
+            await service.cast_vote(data, user.id)
         await db.commit()
 
         votes, total = await service.list_votes(resolution_for_voting.id)
@@ -232,13 +249,13 @@ class TestGovernanceVoting:
 
         # Cast votes (2 yes, 1 no)
         for i in range(3):
-            user_id = uuid4()
+            user = await _make_user(db)
             vote_value = "yes" if i < 2 else "no"
             data = GovernanceVoteCreate(
                 resolution_id=resolution_for_voting.id,
                 vote=vote_value,
             )
-            await service.cast_vote(data, user_id)
+            await service.cast_vote(data, user.id)
         await db.commit()
 
         # Conclude voting
@@ -258,14 +275,14 @@ class TestGovernanceMinutes:
     async def meeting_for_minutes(self, db: AsyncSession):
         """Create meeting for minutes."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         data = GovernanceMeetingCreate(
             title="Minutes Test",
             meeting_date=datetime.utcnow(),
             meeting_type="board",
         )
-        meeting = await service.create_meeting(data, user_id)
+        meeting = await service.create_meeting(data, user.id)
         await db.commit()
         return meeting
 
@@ -273,7 +290,7 @@ class TestGovernanceMinutes:
     async def test_create_minutes(self, db: AsyncSession, meeting_for_minutes: GovernanceMeeting):
         """Test creating minutes."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         data = GovernanceMinutesCreate(
             meeting_id=meeting_for_minutes.id,
@@ -282,7 +299,7 @@ class TestGovernanceMinutes:
             attendees='["John", "Jane", "Bob"]',
         )
 
-        minutes = await service.create_minutes(data, user_id)
+        minutes = await service.create_minutes(data, user.id)
 
         assert minutes.id is not None
         assert minutes.title == "Q3 Board Meeting Minutes"
@@ -293,7 +310,7 @@ class TestGovernanceMinutes:
     async def test_approve_minutes(self, db: AsyncSession, meeting_for_minutes: GovernanceMeeting):
         """Test approving minutes."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         # Create minutes
         data = GovernanceMinutesCreate(
@@ -301,23 +318,23 @@ class TestGovernanceMinutes:
             title="Test Minutes",
             content="Content here",
         )
-        created = await service.create_minutes(data, user_id)
+        created = await service.create_minutes(data, user.id)
         await db.commit()
 
         # Approve
-        approved_by = uuid4()
-        approved = await service.approve_minutes(created.id, approved_by)
+        approver = await _make_user(db)
+        approved = await service.approve_minutes(created.id, approver.id)
         await db.commit()
 
         assert approved.approved is True
-        assert approved.approved_by == approved_by
+        assert approved.approved_by == approver.id
         assert approved.approved_at is not None
 
     @pytest.mark.asyncio
     async def test_list_minutes(self, db: AsyncSession, meeting_for_minutes: GovernanceMeeting):
         """Test listing minutes."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         # Create minutes
         for i in range(3):
@@ -326,7 +343,7 @@ class TestGovernanceMinutes:
                 title=f"Minutes {i}",
                 content=f"Content {i}",
             )
-            await service.create_minutes(data, user_id)
+            await service.create_minutes(data, user.id)
         await db.commit()
 
         minutes_list, total = await service.list_minutes(meeting_id=meeting_for_minutes.id)
@@ -340,7 +357,7 @@ class TestGovernanceReporting:
     async def test_get_meeting_summary(self, db: AsyncSession):
         """Test meeting summary."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         # Create meetings
         for i in range(3):
@@ -349,7 +366,7 @@ class TestGovernanceReporting:
                 meeting_date=datetime.utcnow() + timedelta(days=i),
                 meeting_type="board",
             )
-            await service.create_meeting(data, user_id)
+            await service.create_meeting(data, user.id)
         await db.commit()
 
         summary = await service.get_meeting_summary()
@@ -360,7 +377,7 @@ class TestGovernanceReporting:
     async def test_get_resolution_summary(self, db: AsyncSession):
         """Test resolution summary."""
         service = GovernanceService(db)
-        user_id = uuid4()
+        user = await _make_user(db)
 
         # Create meeting and resolutions
         meeting_data = GovernanceMeetingCreate(
@@ -368,7 +385,7 @@ class TestGovernanceReporting:
             meeting_date=datetime.utcnow() + timedelta(days=1),
             meeting_type="board",
         )
-        meeting = await service.create_meeting(meeting_data, user_id)
+        meeting = await service.create_meeting(meeting_data, user.id)
 
         for i in range(2):
             res_data = GovernanceResolutionCreate(
@@ -376,7 +393,7 @@ class TestGovernanceReporting:
                 title=f"Resolution {i}",
                 description="Test",
             )
-            await service.create_resolution(res_data, user_id)
+            await service.create_resolution(res_data, user.id)
         await db.commit()
 
         summary = await service.get_resolution_summary()

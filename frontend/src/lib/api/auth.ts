@@ -32,15 +32,7 @@ export const authApi = {
   },
 
   /**
-   * Get current user profile
-   * GET /api/v1/auth/me
-   */
-  async getCurrentUser(): Promise<any> {
-    return apiClient.get('/auth/me');
-  },
-
-  /**
-   * Logout (revoke tokens)
+   * Logout (clears the backend HttpOnly session cookies).
    * POST /api/v1/auth/logout
    */
   async logout(): Promise<{ success: boolean }> {

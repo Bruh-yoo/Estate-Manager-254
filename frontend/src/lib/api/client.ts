@@ -11,76 +11,43 @@ const API_V1_PREFIX = '/api/v1';
 const FULL_API_URL = `${API_BASE_URL}${API_V1_PREFIX}`;
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Token Storage
+// Token Storage — secure HttpOnly cookie model (F-14)
 // ═══════════════════════════════════════════════════════════════════════════
 
-export interface StoredTokens {
-  accessToken: string;
-  refreshToken: string;
-  expiresAt: number; // timestamp
-}
-
 /**
- * Token storage using sessionStorage (cleared on tab close).
- * Tokens are also sent via HttpOnly cookies by the backend for middleware auth.
- * sessionStorage is preferred over localStorage to limit XSS exposure window.
+ * Token storage is cookie-based: the backend sets HttpOnly ``access_token``
+ * and ``refresh_token`` cookies on login/refresh, and clears them on logout.
+ * No JWT is ever written to web-storage (localStorage/sessionStorage), which
+ * would make it readable by any XSS payload.
+ *
+ * This shim keeps the old ``tokenStorage`` call-sites working as no-ops so
+ * consumers (authStore, refresh logic) do not break.
  */
 export const tokenStorage = {
-  get(): StoredTokens | null {
-    try {
-      if (typeof window === 'undefined') return null;
-      const stored = sessionStorage.getItem('auth_tokens');
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
+  get(): null {
+    return null;
   },
-
-  set(tokens: StoredTokens): void {
-    try {
-      if (typeof window === 'undefined') return;
-      sessionStorage.setItem('auth_tokens', JSON.stringify(tokens));
-    } catch {
-      // Silent fail for SSR
-    }
+  set(_tokens: unknown): void {
+    // Intentionally a no-op — tokens live in HttpOnly cookies.
   },
-
   clear(): void {
-    try {
-      if (typeof window === 'undefined') return;
-      sessionStorage.removeItem('auth_tokens');
-    } catch {
-      // Silent fail
-    }
+    // Intentionally a no-op — the backend clears cookies on logout.
   },
-
   isExpired(): boolean {
-    const stored = this.get();
-    if (!stored) return true;
-    return Date.now() >= stored.expiresAt;
+    // Without a readable token we cannot check expiry client-side; rely on 401.
+    return false;
   },
-
-  getAccess(): string | null {
-    const stored = this.get();
-    return stored?.accessToken ?? null;
+  getAccess(): null {
+    return null;
   },
-
-  getRefresh(): string | null {
-    const stored = this.get();
-    return stored?.refreshToken ?? null;
+  getRefresh(): null {
+    return null;
   },
-
-  setTokens(access: string, refresh: string): void {
-    const existing = this.get();
-    this.set({
-      accessToken: access,
-      refreshToken: refresh,
-      expiresAt: existing?.expiresAt ?? Date.now() + 60 * 60 * 1000,
-    });
+  setTokens(_access: string, _refresh: string): void {
+    // Intentionally a no-op — tokens live in HttpOnly cookies.
   },
-
   clearTokens(): void {
-    this.clear();
+    // Intentionally a no-op — the backend clears cookies on logout.
   },
 };
 
@@ -123,15 +90,10 @@ export class ApiClient {
     }
 
     // Get auth token
-    const tokens = tokenStorage.get();
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...(options.headers as Record<string, string>),
     };
-
-    if (tokens && !this.isTokenExpired(tokens)) {
-      (headers as Record<string, string>)['Authorization'] = `Bearer ${tokens.accessToken}`;
-    }
 
     // Setup abort controller for timeout
     const controller = new AbortController();
@@ -140,8 +102,12 @@ export class ApiClient {
     try {
       const response = await fetch(url.toString(), {
         ...options,
+        method: options.method || 'GET',
         headers,
         signal: controller.signal,
+        // F-14: authentication relies on HttpOnly cookies; include them on
+        // every request so the backend can validate the session cookie.
+        credentials: 'include',
       });
 
       clearTimeout(timeoutId);
@@ -230,8 +196,10 @@ export class ApiClient {
   /**
    * Check if token is expired
    */
-  private isTokenExpired(tokens: StoredTokens): boolean {
-    return Date.now() >= tokens.expiresAt;
+  private isTokenExpired(): boolean {
+    // Tokens are HttpOnly cookies managed by the backend; expiry is
+    // signalled by 401 responses which trigger the refresh flow.
+    return false;
   }
 
   /**

@@ -16,14 +16,13 @@ from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, get_db
 from app.core.cache import CacheService, get_cache
 from app.core.config import settings
+from app.core.limiter import limiter
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -52,9 +51,9 @@ logger = structlog.get_logger()
 
 TOKEN_TYPE_BEARER = "bearer"  # nosec: false positive, this is token metadata
 
-# ✅ NEW: Rate limiter for auth endpoints
-
-limiter = Limiter(key_func=get_remote_address)
+# Rate limiter is the application-wide shared instance (Redis-backed) imported
+# from app.core.limiter above. Do NOT instantiate a second Limiter here — the
+# decorators and app.state.limiter must reference the same object.
 
 # Create router for authentication endpoints
 router = APIRouter()
@@ -62,7 +61,7 @@ logger = structlog.get_logger(__name__)
 
 
 @router.post("/login", response_model=LoginResponse)
-@limiter.limit("5/minute")
+@limiter.limit("30/minute")
 async def login(
     request: Request,
     login_data: LoginRequest,
@@ -106,13 +105,44 @@ async def login(
             detail="Incorrect email or password",
         )
 
+    # Account lockout: deny while locked, then record failed attempts.
+    # 5 failed attempts -> 15-minute lockout. Counters reset on success.
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    locked_until = getattr(user, "locked_until", None)
+    if locked_until is not None:
+        locked = locked_until if locked_until.tzinfo else locked_until.replace(tzinfo=timezone.utc)
+        if locked > now:
+            raise HTTPException(
+                status_code=status.HTTP_423_LOCKED,
+                detail="Account locked due to too many failed login attempts. Try again later.",
+            )
+
     # Verify password using bcrypt
     if not verify_password(login_data.password, user.password_hash):
-        logger.warning("login_failed_invalid_password", user_id=str(user.id))
+        attempts = int(getattr(user, "failed_login_attempts", 0) or 0) + 1
+        user.failed_login_attempts = attempts
+        if attempts >= 5:
+            user.locked_until = now + timedelta(minutes=15)
+            logger.warning("login_account_locked", user_id=str(user.id), attempts=attempts)
+        else:
+            logger.warning("login_failed_invalid_password", user_id=str(user.id))
+        await db.commit()
+        if attempts >= 5:
+            raise HTTPException(
+                status_code=status.HTTP_423_LOCKED,
+                detail="Account locked due to too many failed login attempts. Try again later.",
+            )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
+
+    # Successful login resets the lockout counters.
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    await db.flush()
 
     # Check if account is active
     if not user.is_active:
@@ -311,6 +341,18 @@ async def refresh_token(
             detail="Security violation: Refresh token reused",
         )
 
+    # Session revocation (logout / logout-all / RTR reuse): refresh tokens
+    # issued at or before the revocation marker must fail. A fresh login
+    # after the marker carries a newer iat and may refresh normally.
+    issued_at = payload.get("iat")
+    if user_id and await blacklist_service.is_user_revoked(
+        user_id, issued_at=issued_at
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User sessions have been revoked",
+        )
+
     # Blacklist the used JTI
     if jti:
         await blacklist_service.blacklist_jti(jti, expires_in)
@@ -378,16 +420,26 @@ async def refresh_token(
 @router.post("/logout")
 async def logout(
     token: str = Depends(oauth2_scheme),
-    response: Response = None,  # ✅ NEW: Add Response to clear cookies (FastAPI-injected)
+    logout_data: dict[str, str] | None = None,
+    # FastAPI injects the Request/Response objects; the ``= None`` defaults
+    # exist only to satisfy Python's argument-ordering rules.
+    request: Request = None,  # type: ignore[assignment]
+    response: Response = None,  # type: ignore[assignment]
 ) -> Any:
     """
     Logout user (invalidate token).
 
-    This endpoint adds the token to a Redis blacklist so that
-    subsequent requests with the same token are rejected.
+    This endpoint:
+    1. Decodes the access token to extract its JTI and expiration
+    2. Blacklists the access token JTI
+    3. If a refresh token is provided in the request body, decodes it
+       and blacklists its JTI as well (preventing refresh-after-logout)
+    4. Revokes all user sessions via user_revoked mechanism
+    5. Clears authentication cookies
 
     Args:
-        token: Current access token
+        token: Current access token (from Authorization header)
+        logout_data: Optional dict containing 'refresh_token' for complete invalidation
         response: FastAPI Response object for clearing cookies
 
     Returns:
@@ -395,22 +447,53 @@ async def logout(
     """
     from app.core.security import decode_token
 
+    # Prefer an explicit refresh token in the request body; otherwise read the
+    # HttpOnly cookie server-side (JS cannot read it to include it itself).
+    refresh_token = logout_data.get("refresh_token") if logout_data else None
+    if not refresh_token and request is not None:
+        refresh_token = request.cookies.get("refresh_token")
+
     try:
-        # Decode token to get expiration
+        # Decode token to get expiration and JTI
         payload = decode_token(token)
 
         # Calculate remaining seconds until expiration
         exp = payload.get("exp", 0)
         expires_in = max(0, int(exp - time.time()))
+        jti = payload.get("jti")
+        user_id = payload.get("sub")
 
-        # Add to blacklist with remaining expiration time
+        # Blacklist access token JTI
+        if jti:
+            await blacklist_service.blacklist_jti(jti, expires_in)
+
+        # Blacklist the full token as well for immediate rejection
         await blacklist_service.blacklist_token(token, expires_in)
+
+        # If refresh_token provided in body, decode and blacklist its JTI
+        if refresh_token:
+            try:
+                refresh_payload = decode_token(refresh_token)
+                refresh_jti = refresh_payload.get("jti")
+                refresh_exp = refresh_payload.get("exp", 0)
+                refresh_expires_in = max(0, int(refresh_exp - time.time()))
+
+                if refresh_jti:
+                    await blacklist_service.blacklist_jti(refresh_jti, refresh_expires_in)
+            except Exception:
+                # Refresh token may be invalid/expired; that's ok, access token is already invalidated
+                pass
+
+        # Revoke all user sessions (invalidates all refresh tokens for this user)
+        if user_id:
+            await blacklist_service.revoke_user_sessions(user_id)
+
     except Exception:
         # Still return success even if blacklist fails
         # (prevents infinite logout loops)
         pass
 
-    # ✅ NEW: Clear cookies
+    # Clear cookies
     if response:
         response.delete_cookie(key="access_token", path="/")
         response.delete_cookie(key="refresh_token", path="/")
@@ -419,6 +502,41 @@ async def logout(
         "success": True,
         "data": None,
         "message": "Logged out successfully",
+    }
+
+
+@router.post("/logout/all")
+async def logout_all(
+    current_user: User = Depends(get_current_user),
+    # FastAPI injects the Response object; see logout() above.
+    response: Response = None,  # type: ignore[assignment]
+) -> Any:
+    """
+    Logout all sessions for the current user.
+
+    Revokes all active sessions by marking the user as revoked in Redis.
+    All tokens (access + refresh) for this user will be rejected on
+    subsequent requests.
+
+    Args:
+        current_user: Authenticated user
+        response: FastAPI Response object for clearing cookies
+
+    Returns:
+        Success response
+    """
+    # Revoke all sessions for this user
+    await blacklist_service.revoke_user_sessions(str(current_user.id))
+
+    # Clear cookies
+    if response:
+        response.delete_cookie(key="access_token", path="/")
+        response.delete_cookie(key="refresh_token", path="/")
+
+    return {
+        "success": True,
+        "data": None,
+        "message": "All sessions revoked successfully",
     }
 
 

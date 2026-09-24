@@ -15,6 +15,7 @@ import {
   Clock,
   Wifi,
   WifiOff,
+  type LucideIcon,
 } from 'lucide-react';
 import {
   securityApi,
@@ -30,31 +31,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import PageTransition from '@/components/ui/PageTransition';
 import Icon from '@/components/ui/AppIcon';
 
-const KPI_CARDS = [
-  {
-    label: 'Cameras Online',
-    value: '4/6',
-    sub: '2 offline/maintenance',
-    icon: Camera,
-    color: '#35A839',
-  },
-  {
-    label: 'Open Incidents',
-    value: '2',
-    sub: '1 investigating',
-    icon: AlertTriangle,
-    color: '#E53935',
-  },
-  { label: "Today's Visitors", value: '14', sub: '9 checked in', icon: Users, color: '#013220' },
-  {
-    label: 'Gate Status',
-    value: 'Active',
-    sub: 'Main gate operational',
-    icon: Shield,
-    color: '#4CAF50',
-  },
-];
-
 const containerVariants = {
   hidden: {},
   visible: { transition: { staggerChildren: 0.08 } },
@@ -65,7 +41,7 @@ const cardVariants = {
 };
 
 function CameraCard({ camera }: { camera: CCTVCamera }) {
-  const statusMap: Record<string, { label: string; color: string; Icon: any }> = {
+  const statusMap: Record<string, { label: string; color: string; Icon: LucideIcon }> = {
     online: { label: 'Live', color: '#4CAF50', Icon: Wifi },
     offline: { label: 'Offline', color: '#E53935', Icon: WifiOff },
     maintenance: { label: 'Maintenance', color: '#FFC107', Icon: Clock },
@@ -148,10 +124,9 @@ function IncidentSeverityBadge({ severity }: { severity: SecurityIncident['sever
 }
 
 export default function SecurityPortalPage() {
-  const [incidents, setIncidents] = useState<any[]>([]);
-  const [visitors, setVisitors] = useState<any[]>([]);
-  const [cameras, setCameras] = useState<any[]>([]);
-  const [dashboard, setDashboard] = useState<any>(null);
+  const [incidents, setIncidents] = useState<SecurityIncident[]>([]);
+  const [visitors, setVisitors] = useState<VisitorLog[]>([]);
+  const [cameras, setCameras] = useState<CCTVCamera[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -183,26 +158,44 @@ export default function SecurityPortalPage() {
       });
   }, []);
 
+  // KPI values are derived from the live backend data loaded above.
+  // Backend gap: there is no gate-status endpoint, so the old hardcoded
+  // 'Gate Status: Active' card was replaced with a real "Checked In Now"
+  // figure derived from the visitor gate entries.
+  const onlineCameras = cameras.filter(c => c.status === 'online' || c.status === 'recording');
+  const offlineCameras = cameras.filter(c => c.status === 'offline' || c.status === 'maintenance');
+  const openIncidents = incidents.filter(i => i.status !== 'resolved' && i.status !== 'closed');
+  const investigatingIncidents = incidents.filter(i => i.status === 'investigating');
+  const today = new Date().toDateString();
+  const todayVisitors = visitors.filter(v => new Date(v.check_in).toDateString() === today);
+  const checkedInVisitors = visitors.filter(v => v.status === 'checked_in');
+
   const kpiData = [
     {
       label: 'Cameras Online',
-      value: '4/6',
-      sub: '2 offline/maintenance',
+      value: `${onlineCameras.length}/${cameras.length}`,
+      sub: `${offlineCameras.length} offline/maintenance`,
       icon: Camera,
       color: '#35A839',
     },
     {
       label: 'Open Incidents',
-      value: dashboard?.open_incidents || '0',
-      sub: 'Requires attention',
+      value: String(openIncidents.length),
+      sub: `${investigatingIncidents.length} investigating`,
       icon: AlertTriangle,
       color: '#E53935',
     },
-    { label: "Today's Visitors", value: '14', sub: '9 checked in', icon: Users, color: '#013220' },
     {
-      label: 'Gate Status',
-      value: 'Active',
-      sub: 'Main gate operational',
+      label: "Today's Visitors",
+      value: String(todayVisitors.length),
+      sub: `${checkedInVisitors.length} currently checked in`,
+      icon: Users,
+      color: '#013220',
+    },
+    {
+      label: 'Checked In Now',
+      value: String(checkedInVisitors.length),
+      sub: 'Visitors on the premises',
       icon: Shield,
       color: '#4CAF50',
     },
@@ -346,7 +339,7 @@ export default function SecurityPortalPage() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {visitors.map((v: any) => (
+                    {visitors.map((v: VisitorLog) => (
                       <motion.div
                         key={v.id}
                         initial={{ opacity: 0, x: -10 }}

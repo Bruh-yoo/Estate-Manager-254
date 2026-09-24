@@ -4,14 +4,18 @@ A modern Next.js application built with TypeScript and Tailwind CSS for the Esta
 
 ## Verified Runtime
 
-The frontend dev server was started locally and verified as ready on:
+The frontend is verified running both locally and in Docker:
 
-- `http://localhost:4028`
-
-Fresh runtime evidence from the local session showed:
-
-- `next dev -p 4028`
-- `✓ Ready in 2.0s`
+- **Local dev server**: `npm run dev` → `http://localhost:4028` (`✓ Ready in 2.0s`)
+- **Docker (production pattern)**: `estate-manager-254-frontend` image,
+  `next start` on container port 4028, Compose mapping `4028:4028`.
+  Verified 2026-09-21:
+  - Root route `/` returns HTTP 200 and serves a client-side `RouteRedirect`
+    to `/sign-up-login-screen` (defined in `src/app/page.tsx`).
+  - `/sign-up-login-screen` returns HTTP 200.
+  - The container has **no volume mounts** (`Mounts: []`) — it runs the
+    filesystem baked into the image.
+  - Verified image build ID: `ocuCUVkIv9Jj19ThYqTsH`.
 
 ## 🚀 Features
 
@@ -77,8 +81,8 @@ This project uses Tailwind CSS for styling with the following features:
 
 - `npm run dev` - Start development server on port 4028
 - `npm run build` - Build the application for production
-- `npm run start` - Start the development server
-- `npm run serve` - Start the production server
+- `npm run start` - Start the production server (requires `npm run build` first)
+- `npm run serve` - Start the production server (alias of `npm run start`)
 - `npm run lint` - Run ESLint to check code quality
 - `npm run lint:fix` - Fix ESLint issues automatically
 - `npm run format` - Format code with Prettier
@@ -101,7 +105,24 @@ Build the application for production:
 
 ## 🐳 Docker
 
-The frontend is configured to run in Docker via docker-compose. The service is available on port 4028.
+The frontend runs in Docker via docker-compose:
+
+- **Image**: `estate-manager-254-frontend`, built from `frontend/Dockerfile`
+  (multi-stage: deps → `npm run build` → runner on `node:20-alpine`).
+- **Server**: `next start -p 4028` (production server, not dev mode).
+- **Port mapping**: `4028:4028`.
+- **No volume mounts**: the production container intentionally runs the exact
+  filesystem baked into the image. The previous `./frontend:/app` bind mount
+  and `/app/.next` / `/app/node_modules` anonymous volumes were removed
+  because the anonymous `.next` volume allowed stale build output to shadow
+  a freshly built image (the container kept serving an old build after a
+  rebuild). Do not reintroduce them.
+- **Rebuild flow after source changes**:
+  ```powershell
+  docker compose build frontend
+  docker compose up -d --force-recreate frontend
+  ```
+  No `--renew-anon-volumes` flag is needed anymore (no anonymous volumes exist).
 
 ## 📚 Learn More
 

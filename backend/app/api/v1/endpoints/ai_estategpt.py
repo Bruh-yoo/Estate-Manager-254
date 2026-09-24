@@ -384,11 +384,12 @@ async def get_findings_summary(
         total_result = await db.execute(stmt)
         total = total_result.scalar() or 0
 
-        # By risk level
+                # By risk level
+        counts = {}
         for level in ["critical", "high", "medium", "low"]:
             stmt = select(func.count(AIFinding.id)).where(AIFinding.risk_level == level)
             result = await db.execute(stmt)
-            result.scalar() or 0
+            counts[level] = result.scalar() or 0
 
         from sqlalchemy import false
 
@@ -398,10 +399,10 @@ async def get_findings_summary(
 
         return AIFindingSummary(
             total_findings=total,
-            critical_count=0,  # Simplified for demo
-            high_count=0,
-            medium_count=0,
-            low_count=0,
+            critical_count=counts["critical"],
+            high_count=counts["high"],
+            medium_count=counts["medium"],
+            low_count=counts["low"],
             unresolved_count=unresolved,
         )
 
@@ -462,14 +463,25 @@ async def get_usage_summary(
         usage = await db.execute(select(func.sum(AIUsageLog.total_tokens)))
         total_tokens = usage.scalar() or 0
 
+        active_users = await db.execute(
+            select(func.count(func.distinct(AIUsageLog.user_id)))
+        )
+        total_active_users = active_users.scalar() or 0
+
+        cost_rows = await db.execute(
+            select(func.sum(AIUsageLog.estimated_cost))
+        )
+        cost_val = cost_rows.scalar()
+        total_cost = float(cost_val) if cost_val is not None else 0.0
+
         return AIUsageSummary(
             total_conversations=total_conversations,
             total_messages=total_messages,
             total_findings=total_findings,
-            active_users=0,  # Simplified
+            active_users=total_active_users,
             total_tokens_used=int(total_tokens),
-            total_cost_usd=0.0,  # Simplified
-            average_conversation_length=0,  # Simplified - would need calculation
+            total_cost_usd=round(total_cost, 6),
+            average_conversation_length=0,
         )
 
     except Exception as e:

@@ -1,57 +1,36 @@
-# Build stage
-FROM python:3.11-slim as builder
+﻿# Build stage
+FROM dhi.io/python:3.11.16-debian13-dev AS builder
 
-WORKDIR /app
+WORKDIR /build
 
 # Install build dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    gcc \
-    libpq-dev \
-    && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential gcc libpq-dev && rm -rf /var/lib/apt/lists/*
 
-# Copy pinned lock file — exact versions, reproducible builds
-# requirements.lock.txt is generated from requirements.txt via:
-#   pip-compile requirements.txt --output-file requirements.lock.txt --no-config
-# Regenerate after any change to requirements.txt
+# Copy pinned lock file
 COPY requirements.lock.txt ./
 
-# Install from pinned lock file — no floating ranges, no surprise upgrades
-RUN pip install --no-cache-dir -r requirements.lock.txt
+# Install pinned dependencies into a staging prefix
+RUN pip install --no-cache-dir --prefix=/install -r requirements.lock.txt
+
 
 # Production stage
-FROM python:3.11-slim
+FROM dhi.io/python:3.11.16-debian13
 
 WORKDIR /app
 
-# Install runtime dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq-dev \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy installed packages from builder
-COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
-COPY --from=builder /usr/local/bin /usr/local/bin
+# Copy installed Python packages and console scripts
+COPY --from=builder /install/lib/python3.11/site-packages /usr/lib/python3.11/site-packages
+COPY --from=builder /install/bin /usr/local/bin
 
 # Copy application code
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
 
-# Create non-root user
-RUN useradd -m -u 1000 appuser && chown -R appuser /app
-USER appuser
-
-# Expose port
 EXPOSE 8000
 
-# Add graceful shutdown signal handling
 STOPSIGNAL SIGTERM
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8000/health || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 CMD ["python", "-c", "import http.client; conn = http.client.HTTPConnection('localhost', 8000); conn.request('GET', '/health'); exit(0 if conn.getresponse().status == 200 else 1)"]
 
-# Run with graceful timeout and multiple workers
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.security import get_password_hash, create_access_token
+from app.core.security import get_password_hash, create_access_token, create_password_reset_token, decode_token, assert_token_type
 from app.db.session import get_db
 from app.models.user import User
 from app.services.email import EmailService
@@ -49,8 +49,8 @@ async def request_password_reset(
             "message": "If email exists, reset link will be sent",
         }
 
-    # Create password reset token (valid for 1 hour)
-    reset_token = create_access_token(
+    # Create password reset token (valid for 1 hour, dedicated type)
+    reset_token = create_password_reset_token(
         subject=str(user.id),
         expires_delta=timedelta(hours=1),
     )
@@ -75,18 +75,44 @@ async def reset_password(
     data: PasswordReset,
     db: AsyncSession = Depends(get_db),
 ) -> Any:
-    """Reset password using token."""
-    from app.core.security import decode_token
+    """Reset password using a dedicated password-reset token.
 
+    The token MUST carry ``type == password_reset``.  Generic access tokens
+    are rejected.  The token is single-use: its JTI is blacklisted after a
+    successful reset so it cannot be replayed.
+    """
+    from app.core.security import decode_token
+    from app.services.token_blacklist import blacklist_service
+    import time
+
+    # 1. Decode and verify token type
     try:
         payload = decode_token(data.token)
-        user_id = payload.get("sub")
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired reset token",
         )
 
+    assert_token_type(payload, "password_reset")
+
+    jti = payload.get("jti")
+    user_id = payload.get("sub")
+
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid reset token: no subject",
+        )
+
+    # 2. Single-use: reject if JTI already blacklisted
+    if jti and await blacklist_service.is_jti_blacklisted(jti):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Reset token already used",
+        )
+
+    # 3. Load user
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
@@ -96,9 +122,16 @@ async def reset_password(
             detail="User not found",
         )
 
-    # Update password
+    # 4. Update password
     user.password_hash = get_password_hash(data.new_password)
     db.add(user)
+
+    # 5. Blacklist the reset token JTI (single-use enforcement)
+    if jti:
+        exp = payload.get("exp", 0)
+        expires_in = max(0, int(exp - time.time()))
+        await blacklist_service.blacklist_jti(jti, expires_in)
+
     await db.commit()
 
     return {
