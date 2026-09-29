@@ -9,12 +9,22 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
+from uuid import UUID
 
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException, Request, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.excel import SheetMapping, mapping_engine, tabular_reader
+from app.excel.estate_workbook import parse_estate_workbook
+from app.excel.estate_workbook_importer import EstateWorkbookImporter
+from app.excel.import_audit import (
+    attach_import_sheet,
+    complete_excel_import,
+    file_sha256,
+    log_excel_import_audit,
+    start_excel_import,
+)
 from app.excel.import_writers import TabularImportWriter
 
 
@@ -90,19 +100,40 @@ class TabularImportService:
         file: UploadFile,
         sheet_mappings: str,
         preview_only: bool = True,
+        user_id: Optional[UUID] = None,
+        request: Optional[Request] = None,
     ) -> dict[str, Any]:
         temp_path, filename = self.save_upload(file)
+        file_size = os.path.getsize(temp_path)
+        import_record = None
+        if not preview_only and user_id is not None:
+            import_record = await start_excel_import(
+                db,
+                original_filename=filename,
+                stored_filename=Path(temp_path).name,
+                file_size=file_size,
+                imported_by=user_id,
+            )
         try:
             parsed_mappings = json.loads(sheet_mappings or "[]")
         except json.JSONDecodeError as exc:
+            os.unlink(temp_path)
             raise HTTPException(status_code=400, detail=f"Invalid sheet_mappings JSON: {exc}") from exc
 
         try:
             document = tabular_reader.read(temp_path, filename)
         except (ValueError, FileNotFoundError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        finally:
+            if import_record:
+                await complete_excel_import(
+                    db, import_record, status="failed", error_message=str(exc)
+                )
+                await db.commit()
             os.unlink(temp_path)
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        if not preview_only and import_record is not None:
+            import_record.sheet_count = len(document.sheets)
+            await db.flush()
 
         mapped_rows: list[dict[str, Any]] = []
         errors: list[dict[str, Any]] = []
@@ -154,6 +185,7 @@ class TabularImportService:
                 )
 
         if preview_only:
+            os.unlink(temp_path)
             return {
                 "status": "preview",
                 "imported_rows": 0,
@@ -190,6 +222,33 @@ class TabularImportService:
                     }
                 )
 
+        if import_record:
+            final_status = "completed" if imported_rows and not errors else (
+                "partial" if imported_rows else "failed"
+            )
+            await complete_excel_import(
+                db,
+                import_record,
+                status=final_status,
+                row_count=imported_rows,
+                error_message=f"{len(errors)} row error(s)" if errors else None,
+            )
+            await log_excel_import_audit(
+                db,
+                user_id=user_id,
+                import_id=import_record.id,
+                action="excel_import_tabular",
+                summary={
+                    "filename": filename,
+                    "imported_rows": imported_rows,
+                    "skipped_rows": len(mapped_rows) - imported_rows,
+                    "error_count": len(errors),
+                    "file_type": document.file_type,
+                },
+                request=request,
+            )
+
+        os.unlink(temp_path)
         await db.commit()
 
         return {
@@ -199,8 +258,125 @@ class TabularImportService:
             "errors": errors,
             "preview_only": False,
             "file_type": document.file_type,
+            "import_id": import_record.id if import_record else None,
             "message": f"Imported {imported_rows} row(s) into the database.",
         }
+
+    async def import_estate_workbook(
+        self,
+        db: AsyncSession,
+        file: UploadFile | None = None,
+        *,
+        file_path: Optional[str] = None,
+        user_id: Optional[UUID] = None,
+        request: Optional[Request] = None,
+    ) -> dict[str, Any]:
+        """Import consolidated member/plot/contribution workbook (Excel_files format)."""
+        temp_path: str
+        filename: str
+        owns_temp = False
+
+        if file_path:
+            path = Path(file_path)
+            if not path.is_file():
+                raise HTTPException(status_code=404, detail=f"File not found: {file_path}")
+            temp_path = str(path)
+            filename = path.name
+        elif file:
+            temp_path, filename = self.save_upload(file)
+            owns_temp = True
+        else:
+            raise HTTPException(status_code=400, detail="Provide a file upload or file_path")
+
+        file_size = os.path.getsize(temp_path)
+        import_record = await start_excel_import(
+            db,
+            original_filename=filename,
+            stored_filename=Path(temp_path).name,
+            file_size=file_size,
+            imported_by=user_id,
+        )
+
+        try:
+            parsed = parse_estate_workbook(temp_path)
+            await attach_import_sheet(
+                db,
+                import_record.id,
+                parsed.sheet_name,
+                len(parsed.rows),
+            )
+            import_record.sheet_count = 1
+            import_record.row_count = len(parsed.rows)
+
+            importer = EstateWorkbookImporter(db)
+            stats = await importer.import_parsed(parsed)
+            digest = file_sha256(temp_path)
+
+            error_count = len(stats.get("errors", []))
+            if stats.get("rows_processed", 0) == 0:
+                status = "failed"
+            elif error_count:
+                status = "partial"
+            else:
+                status = "completed"
+
+            await complete_excel_import(
+                db,
+                import_record,
+                status=status,
+                row_count=stats.get("rows_processed", 0),
+                error_message=f"{error_count} row error(s)" if error_count else None,
+            )
+            await log_excel_import_audit(
+                db,
+                user_id=user_id,
+                import_id=import_record.id,
+                action="excel_import_estate_workbook",
+                summary={
+                    "filename": filename,
+                    "sha256": digest,
+                    "sheet_name": parsed.sheet_name,
+                    **stats,
+                },
+                request=request,
+                risk_score=0.35,
+            )
+            await db.commit()
+
+            return {
+                "status": status,
+                "import_id": import_record.id,
+                "message": (
+                    f"Estate workbook import {status}: "
+                    f"{stats.get('rows_processed', 0)} plot row(s) processed."
+                ),
+                **stats,
+            }
+        except Exception as exc:
+            await complete_excel_import(
+                db, import_record, status="failed", error_message=str(exc)
+            )
+            await log_excel_import_audit(
+                db,
+                user_id=user_id,
+                import_id=import_record.id,
+                action="excel_import_estate_workbook_failed",
+                summary={"filename": filename, "error": str(exc)},
+                request=request,
+                risk_score=0.5,
+            )
+            await db.commit()
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        finally:
+            if owns_temp:
+                os.unlink(temp_path)
+
+    def is_estate_workbook(self, filename: str) -> bool:
+        """Heuristic: filename or standard consolidated sheets."""
+        lower = (filename or "").lower()
+        if "member contributions" in lower or "contrib status" in lower:
+            return True
+        return False
 
 
 tabular_import_service = TabularImportService()

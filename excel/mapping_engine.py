@@ -52,31 +52,31 @@ class SheetMappingEngine:
             sheet_name="Members",
             target_table="members",
             field_mappings={
-                "Member ID": "member_id",
+                "Member ID": "member_number",
+                "Member Number": "member_number",
                 "First Name": "first_name",
                 "Last Name": "last_name",
-                "Phone": "phone_number",
+                "Phone": "phone",
                 "Email": "email",
-                "Unit Number": "unit_number",
                 "KRA PIN": "kra_pin",
-                "National ID": "national_id",
-                "Family Size": "family_size",
+                "National ID": "id_number",
             },
-            defaults={"is_active": True, "status": "resident"},
+            defaults={"status": "active"},
         )
 
         # Property data mapping
         self.mappings["Properties"] = SheetMapping(
             sheet_name="Properties",
-            target_table="plots",
+            target_table="properties",
             field_mappings={
                 "Plot Number": "plot_number",
-                "Size (sq m)": "size_sqm",
-                "Property Type": "property_type",
-                "Owner Name": "owner_name",
-                "Owner Contact": "owner_phone",
+                "Block": "block",
+                "Size (sq m)": "size_sq_m",
+                "Category": "category",
+                "Type": "type",
+                "Status": "status",
             },
-            defaults={"status": "available"},
+            defaults={"status": "available", "category": "residential"},
         )
 
         # Financial data mapping

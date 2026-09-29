@@ -264,3 +264,6 @@ new_pub*.txt
 secrets*.txt
 
 # ─── End of .gitignore ────────────────────────────────────────────────────
+
+# Local estate workbooks contain member PII — do not commit
+Excel_files/

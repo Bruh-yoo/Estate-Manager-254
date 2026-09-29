@@ -4,7 +4,7 @@
  * Drag-and-drop upload, sheet preview, column mapping, validation,
  * batch import for members / properties / contributions, reconciliation log.
  */
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
 import PageTransition from '@/components/ui/PageTransition';
 import { excelApi } from '@/lib/api/excel';
@@ -163,6 +163,39 @@ export default function ExcelImportPage() {
   const [showReconcile, setShowReconcile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const isEstateWorkbook = (name: string) =>
+    /member contributions|contrib status/i.test(name);
+
+  const refreshImportHistory = useCallback(async () => {
+    try {
+      const history = await excelApi.listImports(30);
+      setReconcileLog(
+        history.map(item => ({
+          id: String(item.id),
+          timestamp: new Date(item.imported_at).toLocaleString(),
+          importType: 'members' as ImportType,
+          fileName: item.original_filename,
+          totalRows: item.row_count ?? 0,
+          imported: item.row_count ?? 0,
+          skipped: 0,
+          errors: item.error_message ? 1 : 0,
+          status:
+            item.status === 'completed'
+              ? 'success'
+              : item.status === 'partial'
+                ? 'partial'
+                : 'failed',
+        }))
+      );
+    } catch {
+      /* history requires admin role — ignore for non-admin sessions */
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshImportHistory();
+  }, [refreshImportHistory]);
+
   const preview = sheetPreviews[activeSheet] ?? sheetPreviews[0] ?? EMPTY_SHEET_PREVIEW;
   const errorCount = validationErrors.filter(e => e.severity === 'error').length;
   const warningCount = validationErrors.filter(e => e.severity === 'warning').length;
@@ -261,33 +294,46 @@ export default function ExcelImportPage() {
     }, 120);
 
     try {
-      const sheetMappings = mappings
-        .filter(m => m.targetField)
-        .map(m => ({
-          sheet_name: preview.name,
-          target_table: importType,
-          field_mappings: { [m.sourceCol]: m.targetField },
-        }));
-
-      const result = await excelApi.import(selectedFile, sheetMappings, false);
+      const estateFile = isEstateWorkbook(selectedFile.name);
+      const result = estateFile
+        ? await excelApi.importEstateWorkbook(selectedFile)
+        : await excelApi.import(
+            selectedFile,
+            mappings
+              .filter(m => m.targetField)
+              .map(m => ({
+                sheet_name: preview.name,
+                target_table: importType,
+                field_mappings: { [m.sourceCol]: m.targetField },
+              })),
+            false
+          );
       setImportMessage(result.message);
       setImportProgress(100);
       setImportDone(true);
-      setReconcileLog(prev => [
-        {
-          id: `imp-${Date.now()}`,
-          timestamp: new Date().toLocaleString(),
-          importType,
-          fileName: selectedFile.name,
-          totalRows: preview.rowCount,
-          imported: result.imported_rows ?? 0,
-          skipped: result.skipped_rows ?? 0,
-          errors: result.errors?.length ?? 0,
-          status:
-            result.status === 'success' ? 'success' : result.errors?.length ? 'partial' : 'failed',
-        },
-        ...prev,
-      ]);
+      const importedCount = result.rows_processed ?? result.imported_rows ?? 0;
+      await refreshImportHistory();
+      if (!estateFile) {
+        setReconcileLog(prev => [
+          {
+            id: `imp-${Date.now()}`,
+            timestamp: new Date().toLocaleString(),
+            importType,
+            fileName: selectedFile.name,
+            totalRows: preview.rowCount,
+            imported: importedCount,
+            skipped: result.skipped_rows ?? 0,
+            errors: result.errors?.length ?? 0,
+            status:
+              result.status === 'success' || result.status === 'completed'
+                ? 'success'
+                : result.errors?.length
+                  ? 'partial'
+                  : 'failed',
+          },
+          ...prev,
+        ]);
+      }
       toast.success(result.message);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Import failed');

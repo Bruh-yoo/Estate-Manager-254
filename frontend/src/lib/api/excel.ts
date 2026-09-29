@@ -38,10 +38,30 @@ export interface ExcelPreviewResult {
 
 export interface ExcelImportResult {
   status: string;
-  imported_rows: number;
+  imported_rows?: number;
+  rows_processed?: number;
   skipped_rows?: number;
-  errors?: Array<{ sheet?: string; row?: number; message: string }>;
+  import_id?: number | null;
+  errors?: Array<{ sheet?: string; row?: number; message: string } | string>;
   message: string;
+  plots_created?: number;
+  plots_updated?: number;
+  members_created?: number;
+  members_updated?: number;
+  contributions_created?: number;
+  contributions_updated?: number;
+}
+
+export interface ExcelImportHistoryItem {
+  id: number;
+  original_filename: string;
+  file_size?: number | null;
+  sheet_count?: number | null;
+  row_count?: number | null;
+  status: string;
+  error_message?: string | null;
+  imported_at: string;
+  completed_at?: string | null;
 }
 
 export interface SheetMappingPayload {
@@ -98,6 +118,28 @@ export const excelApi = {
 
   preview(file: File): Promise<ExcelPreviewResult> {
     return uploadExcel<ExcelPreviewResult>('/excel/preview', file);
+  },
+
+  importEstateWorkbook(file: File): Promise<ExcelImportResult> {
+    return uploadExcel<ExcelImportResult>('/excel/import-estate-workbook', file);
+  },
+
+  listImports(limit = 50): Promise<ExcelImportHistoryItem[]> {
+    const headers: HeadersInit = {};
+    const token = tokenStorage.getAccess();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return fetch(`${FULL_API_URL}/excel/imports?limit=${limit}`, { headers }).then(async response => {
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          (typeof payload.detail === 'string' ? payload.detail : undefined) ||
+            `HTTP ${response.status}`
+        );
+      }
+      return payload as ExcelImportHistoryItem[];
+    });
   },
 
   import(

@@ -14,6 +14,11 @@ from decimal import Decimal
 
 from excel.parser import ExcelParser
 from excel.formula_engine import FormulaEngine
+
+try:
+    from app.excel.estate_workbook import parse_estate_workbook
+except ImportError:
+    parse_estate_workbook = None
 from database.seed.kenyan_estate_data import (
     ZONES_DATA,
     CONTRIBUTION_PLANS_DATA,
@@ -62,13 +67,29 @@ class ExcelImporter:
             self.parser.validate_file(self.excel_path)
             results["validation_errors"].append("Excel file validated")
             
-            # Step 2: Extract data
-            workbook = self.parser.load_workbook(self.excel_path)
-            extracted_data = self.parser.extract_sheet_data(workbook)
-            results["sheets_processed"] = len(extracted_data.get("sheets", {}))
-            
-            # Step 3: Transform each sheet
-            transformed = self._transform_all_sheets(extracted_data)
+            # Step 2: Extract data (prefer consolidated estate workbook parser)
+            if parse_estate_workbook is not None:
+                parsed = parse_estate_workbook(self.excel_path)
+                transformed = {
+                    "plots": [
+                        {
+                            "plot_number": row.plot_number,
+                            "owner_name": row.owner_name,
+                            "zone": row.zone,
+                            "old_160k_balance": row.old_160k_balance,
+                            "service_charge_balance": row.service_charge_balance,
+                            "new_160k_balance": row.new_160k_balance,
+                            "total_amount_owing": row.total_amount_owing,
+                        }
+                        for row in parsed.rows
+                    ]
+                }
+                results["sheets_processed"] = 1
+            else:
+                workbook = self.parser.load_workbook(self.excel_path)
+                extracted_data = self.parser.extract_sheet_data(workbook)
+                results["sheets_processed"] = len(extracted_data.get("sheets", {}))
+                transformed = self._transform_all_sheets(extracted_data)
             
             # Step 4: Save for inspection
             self._save_transformed_data(transformed)
