@@ -2,6 +2,9 @@
 AI Agents package for Estate Manager.
 
 Re-exports specialist agents from the repository root ``ai/agents`` package.
+Resolves the package from (in order):
+1. ``/ai`` (Docker image / compose mount)
+2. Repository-root ``ai/`` relative to this file
 """
 
 from __future__ import annotations
@@ -9,10 +12,17 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-_root_ai = Path(__file__).resolve().parents[4] / "ai"
-_root_ai_str = str(_root_ai)
-if _root_ai.exists() and _root_ai_str not in sys.path:
-    sys.path.insert(0, _root_ai_str)
+_candidates = [
+    Path("/ai"),
+    Path(__file__).resolve().parents[4] / "ai",
+    Path(__file__).resolve().parents[3].parent / "ai",
+]
+
+for _root_ai in _candidates:
+    _root_ai_str = str(_root_ai)
+    if _root_ai.is_dir() and _root_ai_str not in sys.path:
+        sys.path.insert(0, _root_ai_str)
+        break
 
 try:
     from agents import (  # noqa: E402
@@ -42,7 +52,7 @@ try:
 except ImportError as exc:  # pragma: no cover - development fallback
     raise ImportError(
         "Failed to import root ai/agents package. "
-        "Ensure the repository ai/agents directory is present."
+        "Ensure /ai is present in the image or the repository ai/ directory exists."
     ) from exc
 
 __all__ = [

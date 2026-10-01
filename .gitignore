@@ -257,6 +257,22 @@ check_keys.py
 mypy_errors*.txt
 FULLBUILD_REPORT*.md
 
+# Ad-hoc backend audit / scan dumps (do not commit)
+backend/*_run.txt
+backend/full_auth_failure.txt
+backend/fail_detail.txt
+backend/baseline_test_results.txt
+backend/bandit_*.json
+backend/pip_audit_report.json
+backend/celerybeat-schedule*
+backend/fix_all.py
+backend/scan_grep.py
+backend/scan_mock_production.py
+backend/debug_validation.py
+backend/manual_test.py
+backend/fix_pydantic_warnings.py
+backend/apply_phase0_fixes.py
+
 # ─── Key Material (catch .txt copies of keys, .pem/.key already covered) ─
 new_priv*.txt
 new_pub*.txt

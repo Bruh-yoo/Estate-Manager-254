@@ -386,26 +386,56 @@ async def check_resource_ownership(
     )
 
 
-def get_request_estate_id(request: Any, current_user: User) -> Optional[int]:
-    """Resolve the tenant scope for list endpoints.
-
-    Precedence: explicit ``?estate_id=`` query param, else the caller's own
-    ``estate_id`` (User row, then linked Member row via ``user.member``).
-    Returns ``None`` when no scope is known (legacy unscoped rows).
-    """
-    estate_id: Optional[int] = None
-    try:
-        qp = request.query_params.get("estate_id") if request is not None else None
-        if qp is not None and str(qp) != "":
-            estate_id = int(qp)
-    except (ValueError, TypeError, AttributeError):
-        estate_id = None
-    if estate_id is None:
-        estate_id = getattr(current_user, "estate_id", None)
+def get_caller_estate_id(current_user: User) -> Optional[int]:
+    """Return the caller's own estate scope (User, then linked Member)."""
+    estate_id = getattr(current_user, "estate_id", None)
     if estate_id is None:
         member = getattr(current_user, "member", None)
         estate_id = getattr(member, "estate_id", None) if member is not None else None
     return estate_id
+
+
+def is_superadmin(user: User) -> bool:
+    """Return True when the user holds the superadmin role."""
+    role_names = {
+        ur.role.name
+        for ur in (getattr(user, "roles", None) or [])
+        if getattr(ur, "role", None)
+    }
+    return "superadmin" in role_names
+
+
+def get_request_estate_id(request: Any, current_user: User) -> Optional[int]:
+    """Resolve the tenant scope for list endpoints.
+
+    Precedence:
+    - Superadmin may pass ``?estate_id=`` to select any estate.
+    - All other callers are locked to their own estate; a mismatched
+      ``?estate_id=`` raises 403 (cross-tenant read vector closed).
+    - Callers with no estate return ``None`` (fail-closed consumers must
+      treat that as empty results, never as unscoped).
+    """
+    from fastapi import HTTPException
+
+    caller_estate = get_caller_estate_id(current_user)
+    requested: Optional[int] = None
+    try:
+        qp = request.query_params.get("estate_id") if request is not None else None
+        if qp is not None and str(qp) != "":
+            requested = int(qp)
+    except (ValueError, TypeError, AttributeError):
+        requested = None
+
+    if is_superadmin(current_user):
+        return requested if requested is not None else caller_estate
+
+    if requested is not None and caller_estate is not None and requested != caller_estate:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: cannot query another estate",
+        )
+
+    return caller_estate
 
 
 def is_privileged(user: User) -> bool:
@@ -415,7 +445,37 @@ def is_privileged(user: User) -> bool:
 
 
 def apply_estate_filter(query: Any, model: Any, estate_id: Optional[int]) -> Any:
-    """Apply tenant isolation to a SELECT query when the model is scoped."""
-    if estate_id is None or not hasattr(model, "estate_id"):
+    """Apply tenant isolation to a SELECT query when the model is scoped.
+
+    Fail-closed: when ``estate_id`` is ``None``, return no rows rather than
+    leaking every estate's data.
+    """
+    if not hasattr(model, "estate_id"):
         return query
+    if estate_id is None:
+        from sqlalchemy import false
+
+        return query.where(false())
     return query.where(model.estate_id == estate_id)
+
+
+def assert_same_estate(user: User, resource_estate_id: Optional[int]) -> None:
+    """Raise 403 unless the caller shares the resource's estate (or is superadmin)."""
+    if is_superadmin(user):
+        return
+    if resource_estate_id is None:
+        # Legacy unscoped rows: only superadmin may touch them beyond ownership.
+        # Privileged same-estate admins still need a matching estate.
+        caller = get_caller_estate_id(user)
+        if caller is None and is_privileged(user):
+            return
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: resource is not estate-scoped",
+        )
+    caller = get_caller_estate_id(user)
+    if caller is None or caller != resource_estate_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: resource belongs to another estate",
+        )

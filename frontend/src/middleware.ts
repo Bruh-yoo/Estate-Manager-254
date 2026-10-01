@@ -95,13 +95,9 @@ export function middleware(request: NextRequest) {
   const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
   const wsOrigin = apiOrigin.replace(/^http/, 'ws');
 
-  // NOTE: script-src includes 'unsafe-inline' because the Next.js App Router
-  // emits inline bootstrap/flight scripts (self.__next_f.push) that React
-  // requires to hydrate. A 'self'-only script-src blocks them, so pages never
-  // hydrate and client-side redirects (e.g. RouteRedirect on /) never run —
-  // the browser stays on the loading spinner. A nonce-based CSP cannot be
-  // used here because several routes are statically prerendered (cached HTML
-  // contains no per-request nonce).
+  // Next.js App Router needs 'unsafe-inline' for hydration bootstrap scripts.
+  // 'unsafe-eval' is intentionally omitted. Nonce CSP is not viable for
+  // statically prerendered routes.
   const cspHeader = `
     default-src 'self';
     script-src 'self' 'unsafe-inline';

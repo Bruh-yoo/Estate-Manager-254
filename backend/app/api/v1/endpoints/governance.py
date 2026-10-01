@@ -10,7 +10,7 @@ This module provides the governance API endpoints:
 
 from typing import Any, List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import Query, APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,7 +49,7 @@ async def list_meetings(
     db: AsyncSession = Depends(get_db),
     _: dict = Depends(get_current_user),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
     """
     List all meetings.
@@ -224,7 +224,7 @@ async def list_resolutions(
     db: AsyncSession = Depends(get_db),
     _: dict = Depends(get_current_user),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
     """
     List all resolutions.
@@ -358,7 +358,7 @@ async def list_board_roles(
     db: AsyncSession = Depends(get_db),
     _: dict = Depends(get_current_user),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
     """
     List all board roles.

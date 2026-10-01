@@ -973,8 +973,19 @@ async def webauthn_login_verify(
     except Exception as e:
         raise HTTPException(status_code=400, detail=type(e).__name__)
 
-    # Update sign count
-    credential["sign_count"] = verification.new_sign_count
+    # Update sign count on a fresh list so SQLAlchemy persists JSON mutation
+    from sqlalchemy.orm.attributes import flag_modified
+
+    updated_credentials = []
+    for item in user.webauthn_credentials or []:
+        if item.get("id") == credential_id:
+            updated = dict(item)
+            updated["sign_count"] = verification.new_sign_count
+            updated_credentials.append(updated)
+        else:
+            updated_credentials.append(item)
+    user.webauthn_credentials = updated_credentials
+    flag_modified(user, "webauthn_credentials")
 
     # Issue tokens
     if not user:

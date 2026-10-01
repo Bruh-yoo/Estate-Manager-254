@@ -10,13 +10,14 @@ This module provides the maintenance API endpoints:
 
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import (
     apply_estate_filter,
     assert_owner_or_privileged,
+    assert_same_estate,
     check_resource_ownership,
     get_current_user,
     get_request_estate_id,
@@ -54,7 +55,7 @@ async def list_maintenance_requests(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
     status: Optional[str] = None,
     member_id: Optional[str] = None,
     estate_id: Optional[int] = None,
@@ -62,19 +63,11 @@ async def list_maintenance_requests(
     """
     List maintenance requests.
 
-    Tenant isolation: scoped to ``?estate_id=`` when given, else to the
-    caller's own estate. Non-privileged callers additionally only see their
-    own requests (``member_id``/``requested_by`` match).
-
-    Args:
-        db: Database session
-        status: Filter by status
-        member_id: Filter by member ID
-
-    Returns:
-        List of MaintenanceRequestResponse objects
+    Tenant isolation: scoped to the caller's estate. Superadmins may pass
+    ``?estate_id=``; other callers cannot cross estates.
     """
-    scope = estate_id if estate_id is not None else get_request_estate_id(request, current_user)
+    _ = estate_id
+    scope = get_request_estate_id(request, current_user)
     query = select(MaintenanceRequest)
     query = apply_estate_filter(query, MaintenanceRequest, scope)
 
@@ -174,6 +167,7 @@ async def get_maintenance_request(
     assert_owner_or_privileged(
         current_user, [getattr(request, "member_id", None), getattr(request, "requested_by", None)]
     )
+    assert_same_estate(current_user, getattr(request, "estate_id", None))
     return request
 
 
@@ -209,6 +203,7 @@ async def update_maintenance_request(
     assert_owner_or_privileged(
         current_user, [getattr(request, "member_id", None), getattr(request, "requested_by", None)]
     )
+    assert_same_estate(current_user, getattr(request, "estate_id", None))
 
     for field, value in request_data.model_dump(exclude_unset=True).items():
         setattr(request, field, value)
@@ -228,7 +223,7 @@ async def list_work_orders(
     db: AsyncSession = Depends(get_db),
     _: dict = Depends(get_current_user),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
     status: Optional[str] = None,
 ) -> Any:
     """
@@ -359,7 +354,7 @@ async def list_vendors(
     db: AsyncSession = Depends(get_db),
     _: dict = Depends(get_current_user),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
     """
     List vendors.
@@ -473,7 +468,7 @@ async def list_assets(
     db: AsyncSession = Depends(get_db),
     _: dict = Depends(get_current_user),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
     """
     List assets.

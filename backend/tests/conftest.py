@@ -89,57 +89,39 @@ else:
     # Fallback to in-memory SQLite only if explicitly allowed AND not in CI
     test_url = "sqlite+aiosqlite:///:memory:"
 
+
+def _strip_ssl_query(db_url: str) -> str:
+    """Remove ssl/sslmode query params that break asyncpg connect kwargs."""
+    if "://" not in db_url or "?" not in db_url:
+        return db_url
+    base, query = db_url.split("?", 1)
+    kept = []
+    for part in query.split("&"):
+        key = part.split("=", 1)[0].lower()
+        if key in {"ssl", "sslmode", "sslrootcert", "sslcert", "sslkey"}:
+            continue
+        if part:
+            kept.append(part)
+    return f"{base}?{'&'.join(kept)}" if kept else base
+
+
 def _ensure_test_database(db_url: str) -> None:
-    """Create the test database if it doesn't exist (local dev only)."""
+    """Create the test database if it doesn't exist (local/CI best-effort)."""
+    if db_url.startswith("sqlite"):
+        return
     try:
-        from urllib.parse import urlparse
-        parsed = urlparse(db_url)
-        db_name = parsed.path.lstrip("/")
-        host = parsed.hostname or "localhost"
-        port = parsed.port or 5432
-        user = parsed.username or "postgres"
-        password = parsed.password or ""
-
-        import subprocess
-        import os
-
-        env = os.environ.copy()
-        env["PGPASSWORD"] = password
-
-        # Check if database exists
-        result = subprocess.run(
-            ["psql", "-h", host, "-p", str(port), "-U", user, "-d", "postgres",
-             "-tAc", f"SELECT 1 FROM pg_database WHERE datname = '{db_name}'"],
-            capture_output=True, text=True, env=env, timeout=10
-        )
-
-        if "1" not in result.stdout:
-            # Create the database
-            subprocess.run(
-                ["psql", "-h", host, "-p", str(port), "-U", user, "-d", "postgres",
-                 "-c", f"CREATE DATABASE {db_name}"],
-                capture_output=True, text=True, env=env, timeout=10
-            )
-    except Exception:
-        pass  # Best-effort; tests will fail with a clear error if DB is missing
-
-_ensure_test_database(test_url)
-
-# Engine and sessionmaker are initialized in setup_database fixture to ensure
-def _ensure_test_database(db_url: str) -> None:
-    """Create the test database if it doesn't exist (local dev only)."""
-    try:
-        from urllib.parse import urlparse
         import asyncpg
 
         parsed = urlparse(db_url)
         db_name = parsed.path.lstrip("/")
-        # Connect to 'postgres' maintenance database to create test db
-        maint_dsn = db_url.rsplit("/", 1)[0] + "/postgres"
+        if not db_name:
+            return
+        # Connect to maintenance DB; use dsn= (not datestr=)
+        maint = urlunparse(parsed._replace(path="/postgres", query=""))
+        maint = _strip_ssl_query(maint).replace("postgresql+asyncpg://", "postgresql://")
 
-        import asyncio
-        async def _create():
-            conn = await asyncpg.connect(datestr=maint_dsn.replace("postgresql+asyncpg://", "postgresql://"))
+        async def _create() -> None:
+            conn = await asyncpg.connect(dsn=maint)
             try:
                 exists = await conn.fetchval(
                     "SELECT 1 FROM pg_database WHERE datname = $1", db_name
@@ -148,13 +130,23 @@ def _ensure_test_database(db_url: str) -> None:
                     await conn.execute(f'CREATE DATABASE "{db_name}"')
             finally:
                 await conn.close()
-        asyncio.get_event_loop().run_until_complete(_create())
-    except Exception:
-        pass  # Database creation is best-effort; tests will fail with a clear error if DB missing
 
+        try:
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                # Called at import time outside a running loop normally
+                asyncio.run(_create())
+            else:
+                loop.run_until_complete(_create())
+        except RuntimeError:
+            asyncio.run(_create())
+    except Exception:
+        pass  # Best-effort; tests fail clearly if DB is missing
+
+
+test_url = _strip_ssl_query(test_url)
 _ensure_test_database(test_url)
 
-# Engine and sessionmaker are initialized in setup_database fixture to ensure
 # Engine and sessionmaker are initialized in setup_database fixture to ensure
 # they are created in the correct event loop.
 test_engine = None

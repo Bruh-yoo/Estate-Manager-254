@@ -5,6 +5,11 @@ on:
     branches: [ master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
@@ -202,8 +207,12 @@ jobs:
             return 1
           }
 
+          # Capture currently-running image BEFORE replacing it (true rollback target)
+          PREVIOUS_IMAGE=$(ssh -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" \
+            "docker inspect --format='{{.Config.Image}}' estate-backend 2>/dev/null || true")
+
           # Deploy backend container
-          ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
+          ssh -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" "
             umask 077 &&
             printf 'DATABASE_URL=%s\n' '${DATABASE_URL}' > /tmp/estate-backend.env &&
             docker pull ${IMAGE} &&
@@ -218,28 +227,40 @@ jobs:
 
           # Health check the new container using /ready
           if ! health_check "http://${SSH_HOST}:8000/ready"; then
-            echo "::error::Readiness check failed — rolling back to previous image"
-            ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
+            echo "::error::Readiness check failed — rolling back"
+            if [ -n "${PREVIOUS_IMAGE}" ] && [ "${PREVIOUS_IMAGE}" != "${IMAGE}" ]; then
+              ROLLBACK_IMAGE="${PREVIOUS_IMAGE}"
+            else
+              # Prefer prior SHA tag from workflow output when available
+              ROLLBACK_IMAGE="${REGISTRY}/${IMAGE_NAME}-backend:previous"
+            fi
+            echo "Rolling back to ${ROLLBACK_IMAGE}"
+            ssh -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" "
               docker stop estate-backend || true &&
               docker rm estate-backend || true &&
               docker run -d --name estate-backend \
                 -p 8000:8000 \
                 --restart unless-stopped \
                 --env-file /tmp/estate-backend.env \
-                ${REGISTRY}/${IMAGE_NAME}-backend:latest
+                ${ROLLBACK_IMAGE}
             "
             exit 1
           fi
 
+          # Tag successful deploy as :previous for the next rollback
+          ssh -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" "
+            docker tag ${IMAGE} ${REGISTRY}/${IMAGE_NAME}-backend:previous || true
+          "
+
           # Run database migrations
-          ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "
+          ssh -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" "
             docker run --rm \
               --env-file /tmp/estate-backend.env \
               ${IMAGE} \
               alembic upgrade head
           "
 
-          ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "rm -f /tmp/estate-backend.env"
+          ssh -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" "rm -f /tmp/estate-backend.env"
           echo "Deploy complete: ${VERSION}"
           DEPLOY_SCRIPT
           chmod +x /tmp/deploy.sh

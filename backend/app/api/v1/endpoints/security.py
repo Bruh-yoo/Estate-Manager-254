@@ -11,7 +11,7 @@ This module provides the security API endpoints:
 from datetime import datetime, timezone
 from typing import Any, List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import Query, APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,7 +47,7 @@ async def list_cameras(
     db: AsyncSession = Depends(get_db),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
     """
     List all CCTV cameras.
@@ -163,7 +163,7 @@ async def list_incidents(
     db: AsyncSession = Depends(get_db),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
     status: Optional[str] = None,
     severity: Optional[str] = None,
 ) -> Any:
@@ -342,7 +342,7 @@ async def list_gate_entries(
     db: AsyncSession = Depends(get_db),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
     """
     List gate entries.
@@ -430,7 +430,7 @@ async def list_patrols(
     db: AsyncSession = Depends(get_db),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
     """
     List patrol logs.

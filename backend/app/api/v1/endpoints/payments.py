@@ -12,12 +12,13 @@ All endpoints require authentication via JWT token and appropriate permissions.
 
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import (
     apply_estate_filter,
     assert_owner_or_privileged,
+    assert_same_estate,
     get_current_user,
     get_request_estate_id,
     is_privileged,
@@ -107,7 +108,7 @@ async def mpesa_status(
 async def get_payments(
     request: Request,
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
     estate_id: Optional[int] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -116,23 +117,16 @@ async def get_payments(
     """
     Get all payments.
 
-    Tenant isolation: scoped to ``?estate_id=`` when given, else to the
-    caller's own estate. Non-privileged callers only see their own payments.
-
-    Args:
-        skip: Number of records to skip (for pagination)
-        limit: Maximum number of records to return
-        db: Database session
-        current_user: Authenticated user (loaded from JWT token)
-
-    Returns:
-        List of PaymentResponse objects
+    Tenant isolation: scoped to the caller's estate. Superadmins may pass
+    ``?estate_id=``; other callers cannot cross estates. Non-privileged
+    callers only see their own payments.
     """
     from sqlalchemy import select as _select
 
     from app.models.finance import Payment as _Payment
 
-    scope = estate_id if estate_id is not None else get_request_estate_id(request, current_user)
+    _ = estate_id
+    scope = get_request_estate_id(request, current_user)
     query = _select(_Payment)
     query = apply_estate_filter(query, _Payment, scope)
     if not is_privileged(current_user):
@@ -181,6 +175,7 @@ async def get_payment(
         )
 
     assert_owner_or_privileged(current_user, [getattr(payment, "member_id", None)])
+    assert_same_estate(current_user, getattr(payment, "estate_id", None))
     return PaymentResponse.model_validate(payment)
 
 

@@ -14,11 +14,12 @@ All endpoints require authentication via JWT token and appropriate permissions.
 from typing import Any, List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import (
     apply_estate_filter,
+    assert_same_estate,
     get_current_user,
     get_request_estate_id,
     require_permissions,
@@ -65,7 +66,7 @@ def _member_detail_response(member) -> MemberDetailResponse:
 async def get_members(
     request: Request,
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000),
     estate_id: Optional[int] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -74,26 +75,19 @@ async def get_members(
     """
     Get all members.
 
-    Tenant isolation: scoped to ``?estate_id=`` when given, else to the
-    caller's own estate (User.estate_id, then linked Member.estate_id).
+    Tenant isolation: always scoped to the caller's estate. Superadmins may
+    pass ``?estate_id=`` to select another estate; other callers cannot.
 
     Returns a paginated list of members in the caller's estate.
     Requires 'members:read' permission.
-
-    Args:
-        skip: Number of records to skip (for pagination)
-        limit: Maximum number of records to return
-        db: Database session
-        current_user: Authenticated user (loaded from JWT token)
-
-    Returns:
-        List of MemberResponse objects
     """
     from sqlalchemy import select as _select
 
     from app.models.member import Member as _Member
 
-    scope = estate_id if estate_id is not None else get_request_estate_id(request, current_user)
+    # Prefer validated resolver (rejects cross-tenant ?estate_id=)
+    _ = estate_id  # accepted for OpenAPI; scope comes from request + user
+    scope = get_request_estate_id(request, current_user)
     query = _select(_Member)
     query = apply_estate_filter(query, _Member, scope)
     query = query.offset(skip).limit(limit)
@@ -112,7 +106,8 @@ async def get_member(
     Get member by ID.
 
     Returns detailed information about a specific member.
-    Allows users to view their own profile, or admins with 'members:read'.
+    Allows users to view their own profile, or admins with 'members:read'
+    within the same estate.
     """
     service = MemberService(db)
     member = await service.get_by_id(member_id)
@@ -123,16 +118,18 @@ async def get_member(
             detail="Member not found",
         )
 
-    # Authorization: Owner or 'members:read' permission
+    # Authorization: Owner or 'members:read' permission + same estate
     from app.services.user import UserService
     user_service = UserService(db)
     permissions = await user_service.get_user_permissions(current_user.id)
 
-    if str(current_user.id) != str(member_id) and "members:read" not in permissions:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to view this profile",
-        )
+    if str(current_user.id) != str(member_id):
+        if "members:read" not in permissions:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to view this profile",
+            )
+        assert_same_estate(current_user, getattr(member, "estate_id", None))
 
     return _member_detail_response(member)
 
