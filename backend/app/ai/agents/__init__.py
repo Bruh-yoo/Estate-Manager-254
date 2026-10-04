@@ -37,6 +37,7 @@ try:
         MeetingMinutesAgent,
         RiskAgent,
         SecurityAgent,
+        AccountingAgent,
         audit_agent,
         collections_agent,
         compliance_agent,
@@ -48,6 +49,7 @@ try:
         meeting_minutes_agent,
         risk_agent,
         security_agent,
+        accounting_agent,
     )
 except ImportError as exc:  # pragma: no cover - development fallback
     raise ImportError(
@@ -78,4 +80,6 @@ __all__ = [
     "meeting_minutes_agent",
     "EstateAssistantAgent",
     "estate_assistant_agent",
+    "AccountingAgent",
+    "accounting_agent",
 ]

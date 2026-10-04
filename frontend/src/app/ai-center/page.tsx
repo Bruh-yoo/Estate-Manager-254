@@ -19,6 +19,7 @@ import {
   Zap,
   Brain,
   FileSpreadsheet,
+  Calculator,
   ChevronRight,
   Sparkles,
   Database,
@@ -36,6 +37,7 @@ const AGENT_ICONS: Record<
   React.ComponentType<{ size?: number; style?: React.CSSProperties }>
 > = {
   finance: DollarSign,
+  accounting: Calculator,
   security: Shield,
   maintenance: Wrench,
   compliance: CheckCircle,

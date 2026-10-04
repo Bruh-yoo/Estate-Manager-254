@@ -14,13 +14,18 @@ This module provides the AI API endpoints:
 """
 
 import structlog
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Optional
 from pydantic import BaseModel, Field, field_validator
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.deps import get_current_user
+from app.db.session import get_db
+from app.models.user import User
 from app.ai.agents import (
+    accounting_agent,
     data_quality_agent,
     collections_agent,
     finance_agent,
@@ -30,6 +35,7 @@ from app.ai.agents import (
     forecast_agent,
     knowledge_agent,
 )
+from app.services.accounting_agent_context import build_accounting_snapshot
 from app.ai.agents.advanced_agents import (
     advanced_collections_agent,
     advanced_compliance_agent,
@@ -124,6 +130,28 @@ class AgentRunRequest(BaseModel):
     params: Optional[dict] = Field(default_factory=dict)
 
 
+class AccountingReviewRequest(BaseModel):
+    """Books review as of a reporting date."""
+
+    as_of_date: Optional[date] = None
+
+
+class JournalEntryLine(BaseModel):
+    account_code: Optional[str] = None
+    debit: float = 0
+    credit: float = 0
+
+
+class JournalEntryReviewRequest(BaseModel):
+    description: Optional[str] = None
+    lines: list[JournalEntryLine] = Field(default_factory=list, min_length=1)
+
+
+class PeriodCloseRequest(BaseModel):
+    period_label: str = Field(..., min_length=1, max_length=120)
+    as_of_date: Optional[date] = None
+
+
 AGENT_REGISTRY = [
     {
         "id": "finance",
@@ -131,6 +159,13 @@ AGENT_REGISTRY = [
         "description": "Collections, arrears, forecasting",
         "category": "finance",
         "color": "#45D15A",
+    },
+    {
+        "id": "accounting",
+        "name": "Accounting Agent",
+        "description": "CPA-style GL review, controls, period close",
+        "category": "finance",
+        "color": "#35A839",
     },
     {
         "id": "security",
@@ -283,6 +318,104 @@ async def analyze_financial_health(
         }
     except Exception as e:
         logger.exception("ai_analysis_failed"); raise HTTPException(status_code=500, detail="Analysis operation failed")
+
+
+# ============================================================================
+# Accounting Agent (certified accountant principles)
+# ============================================================================
+
+@router.get("/accounting/principles")
+async def list_accounting_principles(_: Any = Depends(get_current_user)) -> Any:
+    """Reference list of professional accounting principles used by the agent."""
+    return {
+        "status": "success",
+        "principles": accounting_agent.list_principles(),
+    }
+
+
+@router.post("/accounting/controls")
+async def run_accounting_controls(
+    request: AccountingReviewRequest = AccountingReviewRequest(),
+    db: AsyncSession = Depends(get_db),
+    _: Any = Depends(get_current_user),
+) -> Any:
+    """Deterministic control tests on live GL data (no LLM)."""
+    as_of = request.as_of_date or date.today()
+    try:
+        snapshot = await build_accounting_snapshot(db, as_of)
+        controls = accounting_agent.run_control_tests(snapshot)
+        return {
+            "status": "success",
+            "as_of_date": as_of.isoformat(),
+            "controls": controls,
+        }
+    except Exception:
+        logger.exception("accounting_controls_failed")
+        raise HTTPException(status_code=500, detail="Control tests failed")
+
+
+@router.post("/accounting/review")
+async def review_accounting_books(
+    request: AccountingReviewRequest = AccountingReviewRequest(),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Any:
+    """Full books review: control tests plus CPA-style narrative."""
+    as_of = request.as_of_date or date.today()
+    try:
+        snapshot = await build_accounting_snapshot(db, as_of, user_id=user.id)
+        review = await accounting_agent.review_books(snapshot)
+        return {
+            "status": "success",
+            "as_of_date": as_of.isoformat(),
+            "review": review,
+        }
+    except Exception:
+        logger.exception("accounting_review_failed")
+        raise HTTPException(status_code=500, detail="Books review failed")
+
+
+@router.post("/accounting/journal-entry")
+async def review_journal_entry(
+    request: JournalEntryReviewRequest,
+    _: Any = Depends(get_current_user),
+) -> Any:
+    """Validate a proposed journal entry against double-entry rules."""
+    try:
+        entry = {
+            "description": request.description,
+            "lines": [line.model_dump() for line in request.lines],
+        }
+        result = await accounting_agent.review_journal_entry(entry)
+        return {"status": "success", "review": result}
+    except Exception:
+        logger.exception("journal_entry_review_failed")
+        raise HTTPException(status_code=500, detail="Journal entry review failed")
+
+
+@router.post("/accounting/period-close")
+async def accounting_period_close(
+    request: PeriodCloseRequest,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Any:
+    """Generate period-end close checklist with blockers from live controls."""
+    as_of = request.as_of_date or date.today()
+    try:
+        snapshot = await build_accounting_snapshot(db, as_of, user_id=user.id)
+        checklist = await accounting_agent.period_close_checklist(
+            request.period_label,
+            snapshot,
+        )
+        return {
+            "status": "success",
+            "period_label": request.period_label,
+            "as_of_date": as_of.isoformat(),
+            "close_plan": checklist,
+        }
+    except Exception:
+        logger.exception("period_close_failed")
+        raise HTTPException(status_code=500, detail="Period close planning failed")
 
 
 # ============================================================================
@@ -534,7 +667,8 @@ async def get_agents_status(_: Any = Depends(get_current_user)) -> Any:
 async def run_agent(
     agent_id: str,
     request: AgentRunRequest = AgentRunRequest(),
-    _: Any = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> Any:
     """Execute a specialist agent and return its latest analysis."""
     params = request.params or {}
@@ -569,6 +703,11 @@ async def run_agent(
                 [{"id": 1, "email": "", "phone": "0712345678", "balance": 0}],
             )
             result = await data_quality_agent.analyze_member_data(sample_records)
+        elif agent_id == "accounting":
+            as_of_raw = params.get("as_of_date")
+            as_of = date.fromisoformat(as_of_raw) if as_of_raw else date.today()
+            snapshot = await build_accounting_snapshot(db, as_of, user_id=user.id)
+            result = await accounting_agent.review_books(snapshot)
         else:
             raise HTTPException(status_code=404, detail=f"Unknown agent: {agent_id}")
 

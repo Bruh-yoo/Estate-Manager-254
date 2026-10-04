@@ -142,6 +142,57 @@ export const aiApi = {
     });
   },
 
+  getAccountingPrinciples() {
+    return aiRequest<{ status: string; principles: Array<{ id: string; name: string; summary: string }> }>(
+      '/ai/accounting/principles'
+    );
+  },
+
+  runAccountingControls(asOfDate?: string) {
+    return aiRequest<{ status: string; as_of_date: string; controls: Record<string, unknown> }>(
+      '/ai/accounting/controls',
+      {
+        method: 'POST',
+        body: JSON.stringify({ as_of_date: asOfDate ?? null }),
+      }
+    );
+  },
+
+  reviewAccountingBooks(asOfDate?: string) {
+    return aiRequest<{ status: string; as_of_date: string; review: Record<string, unknown> }>(
+      '/ai/accounting/review',
+      {
+        method: 'POST',
+        body: JSON.stringify({ as_of_date: asOfDate ?? null }),
+      }
+    );
+  },
+
+  reviewJournalEntry(entry: {
+    description?: string;
+    lines: Array<{ account_code?: string; debit?: number; credit?: number }>;
+  }) {
+    return aiRequest<{ status: string; review: Record<string, unknown> }>(
+      '/ai/accounting/journal-entry',
+      {
+        method: 'POST',
+        body: JSON.stringify(entry),
+      }
+    );
+  },
+
+  getPeriodCloseChecklist(periodLabel: string, asOfDate?: string) {
+    return aiRequest<{
+      status: string;
+      period_label: string;
+      as_of_date: string;
+      close_plan: Record<string, unknown>;
+    }>('/ai/accounting/period-close', {
+      method: 'POST',
+      body: JSON.stringify({ period_label: periodLabel, as_of_date: asOfDate ?? null }),
+    });
+  },
+
   getInsights(): Promise<InsightsResponse> {
     return aiRequest<InsightsResponse>('/ai/insights');
   },

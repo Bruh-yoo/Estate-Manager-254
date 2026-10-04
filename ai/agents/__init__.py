@@ -26,6 +26,7 @@ from .forecast_agent import ForecastAgent, forecast_agent
 from .knowledge_agent import KnowledgeAgent, knowledge_agent
 from .meeting_minutes_agent import MeetingMinutesAgent, meeting_minutes_agent
 from .estate_assistant import EstateAssistantAgent, estate_assistant_agent
+from .accounting_agent import AccountingAgent, accounting_agent
 
 __all__ = [
     "DataQualityAgent",
@@ -50,4 +51,6 @@ __all__ = [
     "meeting_minutes_agent",
     "EstateAssistantAgent",
     "estate_assistant_agent",
+    "AccountingAgent",
+    "accounting_agent",
 ]
