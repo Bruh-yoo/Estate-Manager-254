@@ -1,8 +1,9 @@
 """
-Advanced AI Agents API Endpoints.
-Collections, Compliance, Risk, and Forecasting APIs.
+Legacy prefixed AI endpoints (/api/v1/ai/advanced/*).
 
-Wires production endpoints to the real AI agent implementations.
+These routes call the same canonical agents as /api/v1/ai/* (collections, compliance,
+risk, forecast). Prefer the non-advanced paths for new clients; this router remains
+for backward-compatible integrations.
 """
 
 from typing import Any, Optional

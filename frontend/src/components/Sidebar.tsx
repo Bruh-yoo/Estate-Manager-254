@@ -24,12 +24,10 @@ import {
   Settings,
   LogOut,
   Users,
-  Camera,
   FileText,
   Gavel,
   UserCircle,
   UserCheck,
-  PieChart,
   Hammer,
   Brain,
   Mail,
@@ -108,13 +106,6 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Finance',
     href: '/financial-management',
     icon: DollarSign,
-    roles: ['superadmin', 'admin', 'finance'],
-  },
-  {
-    id: 'nav-finance-analytics',
-    label: 'Finance Analytics',
-    href: '/finance-analytics',
-    icon: PieChart,
     roles: ['superadmin', 'admin', 'finance', 'board'],
   },
   // Maintenance
@@ -127,18 +118,11 @@ const NAV_ITEMS: NavItem[] = [
   },
   // Security
   {
-    id: 'nav-security-soc',
-    label: 'Security SOC',
-    href: '/security-soc',
-    icon: Shield,
-    roles: ['superadmin', 'admin', 'security'],
-  },
-  {
     id: 'nav-security',
     label: 'Security Portal',
     href: '/security-portal',
-    icon: Camera,
-    roles: ['superadmin', 'security'],
+    icon: Shield,
+    roles: ['superadmin', 'admin', 'security'],
   },
   // Communications
   {

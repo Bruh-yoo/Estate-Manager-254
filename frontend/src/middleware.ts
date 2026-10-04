@@ -90,6 +90,19 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/estate-manager-dashboard', request.url));
   }
 
+  /** Legacy routes consolidated into canonical pages (see header comment). */
+  const LEGACY_REDIRECTS: Record<string, string> = {
+    '/finance-analytics': '/financial-management',
+    '/security-soc': '/security-portal',
+  };
+  for (const [legacy, canonical] of Object.entries(LEGACY_REDIRECTS)) {
+    if (pathname === legacy || pathname.startsWith(`${legacy}/`)) {
+      const url = new URL(canonical, request.url);
+      url.search = request.nextUrl.search;
+      return NextResponse.redirect(url);
+    }
+  }
+
   const response = NextResponse.next();
 
   const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');

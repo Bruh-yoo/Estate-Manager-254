@@ -36,11 +36,10 @@ from app.ai.agents import (
     knowledge_agent,
 )
 from app.services.accounting_agent_context import build_accounting_snapshot
-from app.ai.agents.advanced_agents import (
-    advanced_collections_agent,
-    advanced_compliance_agent,
-    advanced_risk_agent,
-    advanced_forecast_agent,
+from app.services.agent_dispatch import (
+    REGISTRY_AGENT_IDS,
+    build_control_center_insights,
+    run_registry_agent,
 )
 from app.ai.services import rag_service
 
@@ -156,7 +155,7 @@ AGENT_REGISTRY = [
     {
         "id": "finance",
         "name": "Finance Agent",
-        "description": "Collections, arrears, forecasting",
+        "description": "Cash flow forecast and financial health (GL-backed)",
         "category": "finance",
         "color": "#45D15A",
     },
@@ -673,43 +672,11 @@ async def run_agent(
     """Execute a specialist agent and return its latest analysis."""
     params = request.params or {}
 
+    if agent_id not in REGISTRY_AGENT_IDS:
+        raise HTTPException(status_code=404, detail=f"Unknown agent: {agent_id}")
+
     try:
-        if agent_id == "finance":
-            result = await advanced_forecast_agent.forecast_cash_flow(
-                int(params.get("months", 6))
-            )
-        elif agent_id == "security":
-            result = await risk_agent.assess_security_risk(
-                params.get(
-                    "estate_data",
-                    {"recent_incidents": 2, "security_staff": 4, "cctv_coverage_pct": 75, "members_count": 200},
-                )
-            )
-        elif agent_id == "maintenance":
-            result = await risk_agent.predict_maintenance_risk(
-                params.get(
-                    "asset_data",
-                    {"assets": [{"id": 1, "days_since_last_maintenance": 200}]},
-                )
-            )
-        elif agent_id == "compliance":
-            result = await advanced_compliance_agent.audit_compliance_status()
-        elif agent_id == "collections":
-            member_id = int(params.get("member_id", 1))
-            result = await advanced_collections_agent.execute(member_id=member_id)
-        elif agent_id == "data_quality":
-            sample_records = params.get(
-                "member_records",
-                [{"id": 1, "email": "", "phone": "0712345678", "balance": 0}],
-            )
-            result = await data_quality_agent.analyze_member_data(sample_records)
-        elif agent_id == "accounting":
-            as_of_raw = params.get("as_of_date")
-            as_of = date.fromisoformat(as_of_raw) if as_of_raw else date.today()
-            snapshot = await build_accounting_snapshot(db, as_of, user_id=user.id)
-            result = await accounting_agent.review_books(snapshot)
-        else:
-            raise HTTPException(status_code=404, detail=f"Unknown agent: {agent_id}")
+        result = await run_registry_agent(agent_id, db, user.id, params)
 
         return {
             "status": "success",
@@ -728,78 +695,12 @@ async def run_agent(
 # ============================================================================
 
 @router.get("/insights")
-async def get_ai_insights(_: Any = Depends(get_current_user)) -> Any:
+async def get_ai_insights(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Any:
     """Aggregate AI-generated insights for the control center."""
-    insights: list[dict[str, Any]] = []
-
-    try:
-        violations = await advanced_compliance_agent.identify_violations()
-        for violation in violations[:3]:
-            severity = violation.get("severity", "medium")
-            insights.append(
-                {
-                    "id": f"compliance-{violation.get('id')}",
-                    "type": "warning" if severity in {"high", "critical"} else "info",
-                    "title": violation.get("description", "Compliance issue detected")[:80],
-                    "description": violation.get("description", ""),
-                    "action": "Review Compliance",
-                    "category": "compliance",
-                    "severity": severity,
-                }
-            )
-    except Exception as e:
-        logger.warning("insights_compliance_error", error=type(e).__name__)
-
-    try:
-        scorecard = await advanced_risk_agent.generate_risk_scorecard()
-        insights.append(
-            {
-                "id": "risk-scorecard",
-                "type": "warning" if scorecard.get("risk_level") == "Medium" else "info",
-                "title": f"Overall risk level: {scorecard.get('risk_level', 'Unknown')}",
-                "description": "; ".join(scorecard.get("recommendations", [])[:2])
-                or "Risk scorecard generated from current estate signals.",
-                "action": "View Risk Scorecard",
-                "category": "risk",
-                "severity": scorecard.get("risk_level", "medium").lower(),
-            }
-        )
-    except Exception as e:
-        logger.warning("insights_risk_error", error=type(e).__name__)
-
-    try:
-        forecast = await advanced_forecast_agent.forecast_cash_flow(3)
-        net_values = [
-            month.get("net", 0)
-            for month in forecast.get("forecast_data", {}).values()
-        ]
-        min_net = min(net_values) if net_values else 0
-        if min_net < 0:
-            insights.append(
-                {
-                    "id": "cash-flow-warning",
-                    "type": "danger",
-                    "title": "Cash flow pressure forecast",
-                    "description": "Projected net cash flow turns negative within the next 3 months.",
-                    "action": "Review Budget",
-                    "category": "finance",
-                    "severity": "high",
-                }
-            )
-        else:
-            insights.append(
-                {
-                    "id": "cash-flow-stable",
-                    "type": "success",
-                    "title": "Cash flow forecast stable",
-                    "description": "Three-month cash flow forecast shows positive net inflows.",
-                    "action": "View Forecast",
-                    "category": "finance",
-                    "severity": "low",
-                }
-            )
-    except Exception as e:
-        logger.warning("insights_forecast_error", error=type(e).__name__)
+    insights = await build_control_center_insights(db, user.id)
 
     risk_level = "Medium"
     for item in insights:

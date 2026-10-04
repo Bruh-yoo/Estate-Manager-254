@@ -1,6 +1,10 @@
 """
-Advanced AI Agents Module for Estate Manager
-Implements Collections, Compliance, Risk, and Forecasting AI agents
+ORM models and legacy stub agent classes for Estate Manager.
+
+Production HTTP routes and the AI Control Center use the canonical agents in
+``ai/agents/`` via ``app.services.agent_dispatch``. The stub ``CollectionsAgent``,
+``ComplianceAgent``, etc. below remain for DB table definitions and historical
+references only — do not wire new endpoints to ``advanced_*_agent`` singletons.
 """
 
 import logging

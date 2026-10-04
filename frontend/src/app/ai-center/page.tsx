@@ -507,10 +507,20 @@ function AgentsTab() {
     setRunningId(agentId);
     try {
       const { aiApi } = await import('@/lib/api/ai');
-      const response = await aiApi.runAgent(agentId);
+      let payload: Record<string, unknown>;
+      if (agentId === 'accounting') {
+        const review = await aiApi.reviewAccountingBooks();
+        payload = review.review;
+      } else if (agentId === 'finance') {
+        const response = await aiApi.runAgent(agentId, { months: 6 });
+        payload = response.result;
+      } else {
+        const response = await aiApi.runAgent(agentId);
+        payload = response.result;
+      }
       setResults(prev => ({
         ...prev,
-        [agentId]: JSON.stringify(response.result, null, 2),
+        [agentId]: JSON.stringify(payload, null, 2),
       }));
     } catch (err) {
       setResults(prev => ({
