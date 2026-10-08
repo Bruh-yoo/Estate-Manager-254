@@ -15,7 +15,7 @@ Estate Manager 254 provides complete estate management functionality including:
 
 ## Architecture
 
-```
+```text
 Browser (Next.js 16)
          │
          ▼
@@ -49,7 +49,7 @@ PostgreSQL   Redis
 
 ## Repository Structure
 
-```
+```text
 Estate-Manager-254/
 ├── backend/                  # FastAPI backend
 │   ├── app/                  # Application code
@@ -73,7 +73,14 @@ Estate-Manager-254/
 ├── docker-compose.yml       # Development orchestration
 ├── docker-compose.staging.yml
 ├── kubernetes/              # Kubernetes manifests
-└── README.md               # This file
+├── docs/                    # Product documentation and standards
+├── analytics/               # Analytics module guide
+├── assets/                  # Static assets and templates
+├── README.md                # This file
+├── SECURITY.md              # Security policy
+├── CONTRIBUTING.md          # Contribution guidelines
+├── LICENSE                 # MIT license
+└── .env.example            # Example environment config
 ```
 
 ## Quick Start (Development)
@@ -82,8 +89,10 @@ Estate-Manager-254/
 
 - Docker and Docker Compose
 - Git
+- Python 3.11 for backend work
+- Node.js 20+ for frontend work
 
-### Starting Services
+### Option 1: Docker Compose (recommended)
 
 ```powershell
 # Start all services
@@ -97,6 +106,37 @@ curl http://localhost:8000/health
 curl http://localhost:4028
 ```
 
+### Option 2: Local backend virtual environment
+
+```powershell
+cd backend
+
+# Create and activate virtual environment (PowerShell example)
+$env:VENV_PATH = ".venv"
+python -m venv $env:VENV_PATH
+& $env:VENV_PATH\Scripts\Activate.ps1
+
+# Install pinned dependencies used by CI and Docker
+pip install -r requirements.lock.txt -r requirements-dev.txt
+
+# Copy example env if needed
+copy .env.example .env
+
+# Run tests
+python -m pytest tests/ -q
+
+# Run development server
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 --env-file .env
+```
+
+### Frontend local development
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
 ### Services
 
 | Service | Port | Description |
@@ -106,48 +146,6 @@ curl http://localhost:4028
 | backend | 8000 | FastAPI backend |
 | frontend | 4028 | Next.js frontend |
 | minio | 9000/9001 | Object storage |
-
-### Development Commands
-
-**Frontend:**
-
-```powershell
-cd frontend
-
-# Development server
-npm run dev
-
-# Type checking
-npm run type-check
-
-# Linting
-npm run lint
-
-# Build for production
-npm run build
-```
-
-**Backend:**
-
-```powershell
-cd backend
-
-# Create (and activate) a virtual environment (Windows PowerShell example)
-# Adjust path if you use cmd, bash, or another shell
-$env:VENV_PATH=".venv"
-python -m venv $env:VENV_PATH
-& $env:VENV_PATH\Scripts\Activate.ps1
-
-# Install pinned dependencies (used by CI and Docker)
-pip install -r requirements.lock.txt -r requirements-dev.txt
-
-# Run tests
-python -m pytest tests/ -q
-
-# Run development server (ensure environment variables are set or copy .env)
-copy .env.example .env
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 --env-file .env
-```
 
 ## API Documentation
 
@@ -185,6 +183,9 @@ Required environment variables are documented in `.env.example`. Copy to `.env` 
 # Database
 POSTGRES_USER=estate_admin
 POSTGRES_PASSWORD=<strong-password>
+POSTGRES_DB=estate_db
+APP_DB_USER=estate_app
+APP_DB_PASSWORD=<strong-password>
 DATABASE_URL=postgresql+asyncpg://estate_app:<password>@postgres:5432/estate_db
 
 # Redis
@@ -236,6 +237,8 @@ docker compose ps
 - [API Reference](docs/api.md)
 - [Deployment Guide](docs/deployment.md)
 - [Security Policy](SECURITY.md)
+- [Enterprise Specification](docs/ENTERPRISE_SPECIFICATION.md)
+- [Coding Standards](docs/standards/CODING_STANDARDS.md)
 
 ## License
 
