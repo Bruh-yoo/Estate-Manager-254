@@ -7,6 +7,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-estate_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       POSTGRES_DB: ${POSTGRES_DB:-estate_db}
+      APP_DB_USER: ${APP_DB_USER:-estate_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}
     deploy:
       resources:
         limits:
@@ -76,7 +78,7 @@ services:
       dockerfile: Dockerfile
     container_name: estate-backend
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}?ssl=require
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
@@ -158,46 +160,47 @@ services:
       retries: 5
     restart: unless-stopped
 
-  # MinIO (S3-compatible storage)
-  minio:
-    image: quay.io/minio/minio:latest
-    container_name: estate-minio
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}
-    deploy:
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 512M
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - minio_data:/data
-    command: server /data --console-address ":9001"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 30s
-      timeout: 20s
-      retries: 3
+  # MinIO (S3-compatible storage) - OPTIONAL
+  # Uncomment the following to enable MinIO. Requires authenticated access to quay.io or docker.io
+  # minio:
+  #   image: minio/minio:latest
+  #   container_name: estate-minio
+  #   environment:
+  #     MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+  #     MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "0.5"
+  #         memory: 512M
+  #   ports:
+  #     - "9000:9000"
+  #     - "9001:9001"
+  #   volumes:
+  #     - minio_data:/data
+  #   command: server /data --console-address ":9001"
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+  #     interval: 30s
+  #     timeout: 20s
+  #     retries: 3
 
-  # Mobile Development
-  mobile-dev:
-    build:
-      context: ./mobile
-      dockerfile: Dockerfile.dev
-    container_name: estate-mobile-dev
-    environment:
-      - EXPO_PUBLIC_API_URL=http://backend:8000
-    ports:
-      - "8081:8081"
-      - "8080:8080"
-    volumes:
-      - ./mobile/src:/app/src
-      - ./mobile/app.json:/app/app.json
-    depends_on:
-      - backend
+  # Mobile Development - OPTIONAL (uncomment to enable)
+  # mobile-dev:
+  #   build:
+  #     context: ./mobile
+  #     dockerfile: Dockerfile.dev
+  #   container_name: estate-mobile-dev
+  #   environment:
+  #     - EXPO_PUBLIC_API_URL=http://backend:8000
+  #   ports:
+  #     - "8081:8081"
+  #     - "8080:8080"
+  #   volumes:
+  #     - ./mobile/src:/app/src
+  #     - ./mobile/app.json:/app/app.json
+  #   depends_on:
+  #     - backend
 
   # Celery Worker
   worker:
@@ -206,7 +209,7 @@ services:
       dockerfile: Dockerfile
     container_name: estate-worker
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}?ssl=require
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
@@ -242,7 +245,7 @@ services:
       dockerfile: Dockerfile
     container_name: estate-beat
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}?ssl=require
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}

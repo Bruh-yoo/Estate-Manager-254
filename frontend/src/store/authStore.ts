@@ -46,6 +46,7 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   setTokens: (access: string, refresh: string) => void;
+  fetchUserInfo: () => Promise<void>;
   hasPermission: (permission: Permission) => boolean;
   canAccess: (resource: string, action: string) => boolean;
   initFromStorage: () => void;
@@ -143,6 +144,11 @@ export const useAuthStore = create<AuthState>()(
           // The backend sets HttpOnly cookies (access_token, refresh_token).
           // The middleware reads the HttpOnly `access_token` cookie — no JS cookie write needed.
           tokenStorage.setTokens(access_token, refresh_token);
+
+          // Sync user info from backend for accurate role/permissions
+          const { fetchUserInfo } = get();
+          fetchUserInfo().catch(console.warn);
+
           set({
             user,
             accessToken: access_token,
@@ -185,6 +191,46 @@ export const useAuthStore = create<AuthState>()(
         tokenStorage.setTokens(access, refresh);
         const user = buildUserFromJWT(access, refresh);
         set({ accessToken: access, refreshToken: refresh, user, isAuthenticated: true });
+      },
+
+      /**
+       * Fetch user info from /auth/me endpoint for accurate role/permissions.
+       * This ensures the frontend has the same info as the backend.
+       */
+      fetchUserInfo: async () => {
+        const { accessToken } = get();
+        if (!accessToken) return;
+
+        try {
+          const response = await fetch('/api/v1/auth/me', {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          });
+
+          if (response.ok) {
+            const result = await response.json();
+            if (result.success && result.data) {
+              const userInfo = result.data;
+              // Update user with accurate info from backend
+              set({
+                user: {
+                  id: userInfo.id,
+                  email: userInfo.email,
+                  first_name: userInfo.first_name,
+                  last_name: userInfo.last_name,
+                  role: userInfo.roles?.[0] ?? 'member',
+                  permissions: userInfo.permissions ?? [],
+                  avatarInitials:
+                    `${userInfo.first_name?.[0] ?? 'U'}${userInfo.last_name?.[0] ?? ''}`.toUpperCase(),
+                },
+              });
+            }
+          }
+        } catch (error) {
+          console.warn('[authStore] Failed to fetch user info:', error);
+          // Fall back to JWT-derived info on error
+        }
       },
 
       /**

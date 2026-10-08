@@ -46,6 +46,34 @@ $env:DEBUG="true"
 uvicorn app.main:app --reload
 ```
 
+## Local Development (Windows PowerShell)
+
+If you prefer an isolated virtual environment when working locally, create and activate one before installing packages:
+
+```powershell
+# Create and activate virtualenv
+$env:VENV_PATH=".venv"
+python -m venv $env:VENV_PATH
+& $env:VENV_PATH\Scripts\Activate.ps1
+
+# Install pinned dependencies used by CI/Docker
+pip install -r requirements.lock.txt -r requirements-dev.txt
+
+# Copy example env and run
+copy .env.example .env
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 --env-file .env
+```
+
+## Docker (recommended for parity with CI)
+
+Rebuild images and recreate containers when you change code or dependencies:
+
+```powershell
+docker compose build
+docker compose up -d --force-recreate
+docker compose ps
+```
+
 > Note: `pyproject.toml` and `poetry.lock` are present for tooling compatibility.
 > The canonical install path used by CI and Docker is `pip install -r requirements.lock.txt -r requirements-dev.txt`.
 

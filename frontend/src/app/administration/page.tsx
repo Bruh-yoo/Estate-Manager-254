@@ -10,6 +10,7 @@
  * EmptyState until a backend administration API is implemented.
  */
 import React, { useState } from 'react';
+import { RouteGuard } from '@/components/auth/RouteGuard';
 import AppLayout from '@/components/AppLayout';
 import PageTransition from '@/components/ui/PageTransition';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -50,57 +51,61 @@ export default function AdministrationPage() {
   const [activeTab, setActiveTab] = useState<Tab>('Settings');
   const meta = TAB_META[activeTab];
 
+  const pageContent = (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <div className="flex items-center gap-3">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center"
+            style={{ background: 'linear-gradient(135deg, #C9CED6, #8A9099)' }}
+          >
+            <Settings size={20} className="text-white" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-white">Administration</h1>
+            <p className="text-sm text-white/50">Settings · Users · Roles · Audit Logs</p>
+          </div>
+        </div>
+      </div>
+
+      <div
+        className="flex gap-1 p-1 rounded-xl overflow-x-auto"
+        style={{ backgroundColor: '#10291D' }}
+      >
+        {TABS.map(tab => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className="flex-shrink-0 py-2 px-3 rounded-lg text-sm font-medium transition-all duration-200"
+            style={
+              activeTab === tab
+                ? { backgroundColor: '#45D15A', color: '#07140D' }
+                : { color: 'rgba(255,255,255,0.5)' }
+            }
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.2 }}
+        >
+          <EmptyState icon={meta.icon} title={meta.title} description={meta.description} />
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+
   return (
     <AppLayout activeRoute="/administration">
       <PageTransition>
-        <div className="space-y-6">
-          <div className="flex items-center justify-between flex-wrap gap-4">
-            <div className="flex items-center gap-3">
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center"
-                style={{ background: 'linear-gradient(135deg, #C9CED6, #8A9099)' }}
-              >
-                <Settings size={20} className="text-white" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold text-white">Administration</h1>
-                <p className="text-sm text-white/50">Settings · Users · Roles · Audit Logs</p>
-              </div>
-            </div>
-          </div>
-
-          <div
-            className="flex gap-1 p-1 rounded-xl overflow-x-auto"
-            style={{ backgroundColor: '#10291D' }}
-          >
-            {TABS.map(tab => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className="flex-shrink-0 py-2 px-3 rounded-lg text-sm font-medium transition-all duration-200"
-                style={
-                  activeTab === tab
-                    ? { backgroundColor: '#45D15A', color: '#07140D' }
-                    : { color: 'rgba(255,255,255,0.5)' }
-                }
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-            >
-              <EmptyState icon={meta.icon} title={meta.title} description={meta.description} />
-            </motion.div>
-          </AnimatePresence>
-        </div>
+        <RouteGuard requiredPortal="administration">{pageContent}</RouteGuard>
       </PageTransition>
     </AppLayout>
   );

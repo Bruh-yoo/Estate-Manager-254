@@ -4,7 +4,7 @@
  */
 
 import { apiClient } from './client';
-import { LoginRequest, RegisterRequest, AuthTokens, RegisterResponse } from '@/types';
+import { LoginRequest, RegisterRequest, AuthTokens, RegisterResponseData } from '@/types';
 
 export const authApi = {
   /**
@@ -18,8 +18,11 @@ export const authApi = {
   /**
    * Register new user
    * POST /api/v1/auth/register
+   * NOTE: apiClient unwraps the { success, data, message } envelope, so the
+   * resolved value is RegisterResponseData ({ user_id, email }), not the
+   * full envelope.
    */
-  async register(data: RegisterRequest): Promise<RegisterResponse> {
+  async register(data: RegisterRequest): Promise<RegisterResponseData> {
     return apiClient.post('/auth/register', data);
   },
 
@@ -85,6 +88,14 @@ export const authApi = {
       secret,
       code,
     });
+  },
+
+  /**
+   * Get current user info including roles and permissions
+   * GET /api/v1/auth/me
+   */
+  async getUserInfo(): Promise<any> {
+    return apiClient.get('/auth/me');
   },
 };
 

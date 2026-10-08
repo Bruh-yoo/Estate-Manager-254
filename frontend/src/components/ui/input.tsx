@@ -1,6 +1,6 @@
 /**
- * shadcn/ui Input — SilverBirch themed
- * Full dark mode + accessibility (focus ring, aria attributes)
+ * shadcn/ui Input — Estate Manager themed
+ * Dark mode + accessibility (focus ring, aria attributes)
  */
 import * as React from 'react';
 import { cn } from '@/lib/utils';
@@ -13,10 +13,10 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <input
         type={type}
         className={cn(
-          'flex h-10 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground ring-offset-background',
-          'file:border-0 file:bg-transparent file:text-sm file:font-medium',
-          'placeholder:text-muted-foreground',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          'flex h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)]',
+          'file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-[var(--text-primary)]',
+          'placeholder:text-[var(--text-muted)]',
+          'focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-0 focus:ring-offset-2',
           'disabled:cursor-not-allowed disabled:opacity-50',
           'transition-all duration-150',
           className

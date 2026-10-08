@@ -57,6 +57,7 @@ class LoginResponse(BaseModel):
 
 class MFASetupResponse(BaseModel):
     """Schema for MFA setup response."""
+
     success: bool
     data: dict  # contains secret, qr_code_base64, backup_codes
     message: str
@@ -64,30 +65,35 @@ class MFASetupResponse(BaseModel):
 
 class MFAVerifyRequest(BaseModel):
     """Schema for verifying MFA setup."""
+
     code: str = Field(..., min_length=6, max_length=6)
     secret: str  # The temporary secret from setup
 
 
 class MFALoginRequest(BaseModel):
     """Schema for second-factor login."""
+
     mfa_token: str
     code: str = Field(..., min_length=6, max_length=12)  # Allow for backup codes (8 chars)
 
 
 class MFARecoveryRequest(BaseModel):
     """Schema for account recovery using backup code."""
+
     mfa_token: str
     backup_code: str = Field(..., min_length=8, max_length=12)
 
 
 class WebAuthnRegisterVerifyRequest(BaseModel):
     """Schema for WebAuthn registration verification."""
+
     response: dict
     challenge: str
 
 
 class WebAuthnLoginVerifyRequest(BaseModel):
     """Schema for WebAuthn login verification."""
+
     mfa_token: str
     response: dict
     challenge: str
@@ -183,3 +189,33 @@ class TokenPayload(BaseModel):
     exp: int
     permissions: list[str] = []
     type: str
+
+
+class UserInfoResponse(BaseModel):
+    """
+    User info response schema.
+
+    Returns the current authenticated user's information including roles.
+    Used by frontend for role-based UI decisions.
+
+    Attributes:
+        id: User UUID
+        email: User's email address
+        first_name: User's first name
+        last_name: User's last name
+        roles: List of role names assigned to the user
+        permissions: List of permissions from user's roles
+        is_active: Whether the account is active
+        mfa_enabled: Whether MFA is enabled
+        estate_id: Associated estate ID (if any)
+    """
+
+    id: str
+    email: str
+    first_name: str
+    last_name: str
+    roles: list[str]
+    permissions: list[str]
+    is_active: bool
+    mfa_enabled: bool
+    estate_id: Optional[int] = None

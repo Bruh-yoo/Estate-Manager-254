@@ -204,7 +204,6 @@ async def login(
     # Set secure HttpOnly cookies — settings values are now properly defined
     from typing import Literal
 
-
     samesite: Literal["lax", "strict", "none"] = (
         "lax"
         if settings.COOKIE_SAMESITE.lower() == "lax"
@@ -345,9 +344,7 @@ async def refresh_token(
     # issued at or before the revocation marker must fail. A fresh login
     # after the marker carries a newer iat and may refresh normally.
     issued_at = payload.get("iat")
-    if user_id and await blacklist_service.is_user_revoked(
-        user_id, issued_at=issued_at
-    ):
+    if user_id and await blacklist_service.is_user_revoked(user_id, issued_at=issued_at):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User sessions have been revoked",
@@ -1025,3 +1022,41 @@ async def webauthn_login_verify(
         },
         message="WebAuthn verification successful",
     )
+
+
+@router.get("/me", response_model=dict)
+async def get_current_user_info(
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """
+    Get the current authenticated user's information.
+
+    Returns user details including roles and permissions for frontend
+    role-based UI decisions. This is NOT an authorization endpoint —
+    it only returns information about the authenticated user.
+
+    Returns:
+        User info response with id, email, name, roles, and permissions
+    """
+    from app.schemas.auth import UserInfoResponse
+    from app.services.user import UserService
+
+    user_service = UserService()
+    permissions = await user_service.get_user_permissions(current_user.id)
+    roles = [r.role.name for r in current_user.roles] if current_user.roles else []
+
+    return {
+        "success": True,
+        "data": UserInfoResponse(
+            id=str(current_user.id),
+            email=current_user.email,
+            first_name=current_user.first_name,
+            last_name=current_user.last_name,
+            roles=roles,
+            permissions=permissions,
+            is_active=current_user.is_active,
+            mfa_enabled=current_user.mfa_enabled,
+            estate_id=current_user.estate_id,
+        ).model_dump(),
+        "message": "User information retrieved successfully",
+    }

@@ -2,7 +2,9 @@
 
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import Icon from '@/components/ui/AppIcon';
+import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 
 interface ErrorPageProps {
   error: Error & { digest?: string };
@@ -13,64 +15,69 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
   const router = useRouter();
 
   useEffect(() => {
-    // Log the error to an error reporting service
     console.error('[500 Error]', error);
   }, [error]);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4">
-      <div className="text-center max-w-lg">
-        {/* Icon */}
-        <div className="flex justify-center mb-6">
-          <div className="w-20 h-20 rounded-2xl bg-danger/10 flex items-center justify-center">
-            <Icon name="ExclamationTriangleIcon" size={40} className="text-danger" />
+    <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg-base)] p-4">
+      <Card className="max-w-lg w-full bg-[var(--bg-card)] border-[var(--border-subtle)]">
+        <CardContent className="p-8 text-center">
+          {/* Icon */}
+          <div className="flex justify-center mb-6">
+            <div
+              className="w-20 h-20 rounded-2xl flex items-center justify-center"
+              style={{ backgroundColor: 'var(--danger)/20' }}
+            >
+              <AlertTriangle size={40} style={{ color: 'var(--danger)' }} />
+            </div>
           </div>
-        </div>
 
-        {/* Error code */}
-        <p className="text-sm font-semibold tracking-widest uppercase text-danger mb-2">
-          Error 500
-        </p>
-
-        {/* Heading */}
-        <h1 className="text-2xl font-bold text-foreground mb-3">Something went wrong</h1>
-
-        {/* Description */}
-        <p className="text-muted-foreground mb-2 leading-relaxed">
-          An unexpected error occurred on our end. Our team has been notified and is working to fix
-          it.
-        </p>
-
-        {/* Error digest for support reference */}
-        {error?.digest && (
-          <p className="text-xs text-muted-foreground/60 font-mono mb-6 bg-muted px-3 py-1.5 rounded-lg inline-block">
-            Reference: {error.digest}
+          {/* Error code */}
+          <p className="text-xs font-semibold tracking-widest uppercase text-[var(--danger)] mb-2">
+            Error 500
           </p>
-        )}
 
-        {!error?.digest && <div className="mb-6" />}
+          {/* Heading */}
+          <h1 className="text-2xl font-bold text-[var(--text-primary)] mb-3">
+            Something went wrong
+          </h1>
 
-        {/* Actions */}
-        <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <button onClick={reset} className="btn-primary">
-            <Icon name="ArrowPathIcon" size={16} />
-            Try Again
-          </button>
+          {/* Description */}
+          <p className="text-[var(--text-secondary)] mb-2 leading-relaxed">
+            An unexpected error occurred on our end. Our team has been notified and is working to
+            fix it.
+          </p>
 
-          <button
-            onClick={() => router.push('/estate-manager-dashboard')}
-            className="btn-secondary"
-          >
-            <Icon name="HomeIcon" size={16} />
-            Go to Dashboard
-          </button>
-        </div>
+          {/* Error digest */}
+          {error?.digest && (
+            <p className="text-xs text-[var(--text-muted)] font-mono mb-6 bg-[var(--bg-surface)] px-3 py-1.5 rounded-lg inline-block">
+              Reference: {error.digest}
+            </p>
+          )}
 
-        {/* Support hint */}
-        <p className="mt-8 text-xs text-muted-foreground/60">
-          If this problem persists, please contact your system administrator.
-        </p>
-      </div>
+          {/* Actions */}
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Button onClick={reset} className="gap-2">
+              <RefreshCw size={16} />
+              Try Again
+            </Button>
+
+            <Button
+              onClick={() => router.push('/member-portal')}
+              variant="outline"
+              className="gap-2"
+            >
+              <Home size={16} />
+              Go to Dashboard
+            </Button>
+          </div>
+
+          {/* Support hint */}
+          <p className="mt-8 text-xs text-[var(--text-muted)]">
+            If this problem persists, please contact your system administrator.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

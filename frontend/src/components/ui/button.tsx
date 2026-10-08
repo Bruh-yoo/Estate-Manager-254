@@ -1,7 +1,7 @@
 /**
- * shadcn/ui Button — SilverBirch themed
- * Supports: default (forest green), secondary, ghost, outline, destructive, accent
- * Full dark mode + accessibility (focus-visible ring, aria-disabled)
+ * shadcn/ui Button — Estate Manager themed
+ * Supports: default (accent), secondary, ghost, outline, destructive, accent
+ * Full dark mode + accessibility (focus-visible ring)
  */
 import * as React from 'react';
 import { Slot } from '@radix-ui/react-slot';
@@ -9,18 +9,20 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-95 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-[#025a38] shadow-sm',
-        destructive: 'bg-danger text-white hover:bg-[#c62828] shadow-sm',
+        default: 'bg-[var(--accent)] text-[var(--bg-base)] hover:bg-[var(--accent)]/90 shadow-glow',
+        destructive: 'bg-[var(--danger)] text-white hover:bg-[var(--danger)]/90',
         outline:
-          'border border-border bg-card text-foreground hover:bg-muted hover:text-foreground shadow-sm',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-[#b0b0b0] shadow-sm',
-        ghost: 'text-muted-foreground hover:bg-muted hover:text-foreground',
-        link: 'text-accent underline-offset-4 hover:underline',
-        accent: 'bg-accent text-white hover:bg-[#2d8f31] shadow-sm',
+          'border border-[var(--border-strong)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--accent-soft)]',
+        secondary: 'bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-card)]',
+        ghost:
+          'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--accent-soft)]',
+        link: 'text-[var(--accent)] underline-offset-4 hover:underline',
+        accent:
+          'bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--bg-base)]',
       },
       size: {
         default: 'h-10 px-4 py-2.5',

@@ -1,31 +1,34 @@
 'use client';
 /**
- * SilverBirch Estate Manager — Login / Register Page
- * Updated to use shadcn/ui components + Framer Motion page transitions
+ * Estate Manager — Login / Register Page
+ *
+ * Dark luminous green theme authentication.
+ * Adapts heading based on portal selection from landing page.
  */
-import React, { useState } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, ArrowRight, Loader2, Leaf } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Loader2, Leaf, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/store/authStore';
 import { authApi } from '@/lib/api/auth';
+import { PORTALS, PortalId, usePortal } from '@/context/PortalContext';
 import type { SilverBirchRole } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { MfaChallenge } from '@/components/auth/MfaChallenge';
+import { Skeleton } from '@/components/ui/skeleton';
 
-// ─── Validation Schemas ───────────────────────────────────────────────────────
-
+// Validation Schemas
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
@@ -49,8 +52,7 @@ const registerSchema = z
 type LoginFormData = z.infer<typeof loginSchema>;
 type RegisterFormData = z.infer<typeof registerSchema>;
 
-// ─── Role → Portal Route Mapping ─────────────────────────────────────────────
-
+// Role → Portal Route Mapping
 const ROLE_ROUTES: Record<SilverBirchRole, string> = {
   superadmin: '/estate-manager-dashboard',
   admin: '/estate-manager-dashboard',
@@ -60,12 +62,12 @@ const ROLE_ROUTES: Record<SilverBirchRole, string> = {
   member: '/member-portal',
 };
 
-// ─── Login Form ───────────────────────────────────────────────────────────────
-
-function LoginForm() {
+// Login Form
+function LoginForm({ portalId }: { portalId: PortalId | null }) {
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
   const { login, isLoading, user, mfaRequired, mfaToken, resetMfaState } = useAuthStore();
+  const { clearSelection } = usePortal();
 
   const {
     register,
@@ -75,18 +77,44 @@ function LoginForm() {
     resolver: zodResolver(loginSchema),
   });
 
+  const portalInfo = portalId ? PORTALS[portalId] : null;
+
   const onSubmit = async (data: LoginFormData) => {
     try {
       await login(data.email, data.password);
       const state = useAuthStore.getState();
 
       if (state.mfaRequired) {
-        return; // MfaChallenge will take over
+        return;
       }
 
-      const role = (state.user?.role ?? 'member') as SilverBirchRole;
+      const userRole = (state.user?.role ?? 'member') as SilverBirchRole;
+
+      // Check if user has access to selected portal
+      if (portalId) {
+        const hasAccess = checkPortalAccess(userRole, portalId);
+
+        if (!hasAccess) {
+          // User doesn't have access - show error and options
+          toast.error(`Your account doesn't have access to the ${portalInfo?.name} portal.`);
+          // Clear selection and let them choose again
+          clearSelection();
+          return;
+        }
+      }
+
+      // Navigate based on user's role
       toast.success(`Welcome back! Redirecting to your portal…`);
-      router.push(ROLE_ROUTES[role] ?? '/estate-manager-dashboard');
+
+      // If portal was selected and user has access, prefer that portal's route
+      if (portalId && checkPortalAccess(userRole, portalId)) {
+        const portal = PORTALS[portalId];
+        router.push(portal.route);
+      } else {
+        // Use default route for role
+        const defaultRoute = ROLE_ROUTES[userRole] ?? '/estate-manager-dashboard';
+        router.push(defaultRoute);
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Invalid credentials. Please try again.';
       toast.error(message);
@@ -95,8 +123,14 @@ function LoginForm() {
 
   const handleMfaSuccess = () => {
     const state = useAuthStore.getState();
-    const role = (state.user?.role ?? 'member') as SilverBirchRole;
-    router.push(ROLE_ROUTES[role] ?? '/estate-manager-dashboard');
+    const userRole = (state.user?.role ?? 'member') as SilverBirchRole;
+
+    if (portalId && checkPortalAccess(userRole, portalId)) {
+      router.push(PORTALS[portalId].route);
+    } else {
+      const defaultRoute = ROLE_ROUTES[userRole] ?? '/estate-manager-dashboard';
+      router.push(defaultRoute);
+    }
   };
 
   if (mfaRequired && mfaToken) {
@@ -110,8 +144,6 @@ function LoginForm() {
     );
   }
 
-  void user;
-
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       <div className="space-y-1.5">
@@ -120,12 +152,12 @@ function LoginForm() {
           id="email"
           type="email"
           autoComplete="email"
-          placeholder="you@silverbirch.co.ke"
+          placeholder="you@example.com"
           aria-invalid={!!errors.email}
           {...register('email')}
         />
         {errors.email && (
-          <p className="text-xs text-danger" role="alert">
+          <p className="text-xs text-[var(--danger)]" role="alert">
             {errors.email.message}
           </p>
         )}
@@ -134,7 +166,10 @@ function LoginForm() {
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <Label htmlFor="password">Password</Label>
-          <button type="button" className="text-xs font-medium text-accent hover:underline">
+          <button
+            type="button"
+            className="text-xs font-medium text-[var(--accent)] hover:underline"
+          >
             Forgot password?
           </button>
         </div>
@@ -151,14 +186,14 @@ function LoginForm() {
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
             aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
         {errors.password && (
-          <p className="text-xs text-danger" role="alert">
+          <p className="text-xs text-[var(--danger)]" role="alert">
             {errors.password.message}
           </p>
         )}
@@ -168,10 +203,10 @@ function LoginForm() {
         <input
           id="rememberMe"
           type="checkbox"
-          className="w-4 h-4 rounded border-input accent-accent"
+          className="w-4 h-4 rounded border-[var(--border-strong)] accent-[var(--accent)]"
           {...register('rememberMe')}
         />
-        <Label htmlFor="rememberMe" className="font-normal text-muted-foreground cursor-pointer">
+        <Label htmlFor="rememberMe" className="font-normal text-[var(--text-muted)] cursor-pointer">
           Remember me for 30 days
         </Label>
       </div>
@@ -183,7 +218,7 @@ function LoginForm() {
           </>
         ) : (
           <>
-            <span>Sign In</span>
+            <span>{portalInfo ? `Sign in to ${portalInfo.name}` : 'Sign In'}</span>
             <ArrowRight size={18} />
           </>
         )}
@@ -192,8 +227,7 @@ function LoginForm() {
   );
 }
 
-// ─── Register Form ────────────────────────────────────────────────────────────
-
+// Register Form
 function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -216,7 +250,7 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         last_name: data.last_name,
         phone: data.phone,
       });
-      if (result && result.data && result.data.user_id) {
+      if (result && result.user_id) {
         toast.success('Account created! Please sign in.');
         onSuccess();
       } else {
@@ -242,7 +276,7 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
             {...register('first_name')}
           />
           {errors.first_name && (
-            <p className="text-xs text-danger" role="alert">
+            <p className="text-xs text-[var(--danger)]" role="alert">
               {errors.first_name.message}
             </p>
           )}
@@ -251,12 +285,12 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
           <Label htmlFor="last_name">Last Name</Label>
           <Input
             id="last_name"
-            placeholder="Kamau"
+            placeholder="Doe"
             aria-invalid={!!errors.last_name}
             {...register('last_name')}
           />
           {errors.last_name && (
-            <p className="text-xs text-danger" role="alert">
+            <p className="text-xs text-[var(--danger)]" role="alert">
               {errors.last_name.message}
             </p>
           )}
@@ -267,12 +301,12 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         <Input
           id="reg-email"
           type="email"
-          placeholder="you@silverbirch.co.ke"
+          placeholder="you@example.com"
           aria-invalid={!!errors.email}
           {...register('email')}
         />
         {errors.email && (
-          <p className="text-xs text-danger" role="alert">
+          <p className="text-xs text-[var(--danger)]" role="alert">
             {errors.email.message}
           </p>
         )}
@@ -295,14 +329,14 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
         {errors.password && (
-          <p className="text-xs text-danger" role="alert">
+          <p className="text-xs text-[var(--danger)]" role="alert">
             {errors.password.message}
           </p>
         )}
@@ -317,7 +351,7 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
           {...register('confirmPassword')}
         />
         {errors.confirmPassword && (
-          <p className="text-xs text-danger" role="alert">
+          <p className="text-xs text-[var(--danger)]" role="alert">
             {errors.confirmPassword.message}
           </p>
         )}
@@ -335,35 +369,110 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+/**
+ * Check if a role has access to a specific portal
+ * This is a frontend hint only — backend enforces authorization
+ */
+function checkPortalAccess(role: SilverBirchRole, portalId: PortalId): boolean {
+  switch (portalId) {
+    case 'administration':
+      // Administration access for superadmin, admin, finance
+      return ['superadmin', 'admin', 'finance'].includes(role);
+    case 'board':
+      // Board access for board members
+      return role === 'board';
+    case 'resident':
+      // Resident access for members and security
+      return ['member', 'security'].includes(role);
+    default:
+      return false;
+  }
+}
 
-export default function SignUpLoginPage() {
+// Get portal info for heading
+function getPortalHeading(portalId: PortalId | null): { title: string; description: string } {
+  if (!portalId) {
+    return {
+      title: 'Welcome back',
+      description: 'Sign in to your Estate Manager portal',
+    };
+  }
+
+  const portal = PORTALS[portalId];
+  return {
+    title: `${portal.name} Portal`,
+    description: `Sign in to your ${portal.name.toLowerCase()} account`,
+  };
+}
+
+// Loading skeleton for Suspense
+function AuthPageSkeleton() {
+  return (
+    <div className="min-h-screen flex bg-[var(--bg-base)]">
+      <div className="hidden lg:flex lg:w-1/2 xl:w-3/5 flex-col justify-between p-12 relative overflow-hidden">
+        <div className="flex items-center gap-3">
+          <Skeleton className="w-12 h-12 rounded-2xl bg-[var(--bg-card)]" />
+          <div>
+            <Skeleton className="h-5 w-32 bg-[var(--bg-card)]" />
+            <Skeleton className="h-3 w-24 mt-1 bg-[var(--bg-card)]" />
+          </div>
+        </div>
+        <div className="space-y-4">
+          <Skeleton className="h-10 w-64 bg-[var(--bg-card)]" />
+          <Skeleton className="h-6 w-96 bg-[var(--bg-card)]" />
+        </div>
+      </div>
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
+        <div className="w-full max-w-md space-y-6">
+          <Skeleton className="h-8 w-48 bg-[var(--bg-card)]" />
+          <Skeleton className="h-96 w-full bg-[var(--bg-card)]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Main content component that uses useSearchParams
+function AuthPageContent() {
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const { setSelectedPortal, clearSelection } = usePortal();
+
+  // Get portal from URL
+  const portalParam = searchParams.get('portal');
+  const portalId = portalParam && portalParam in PORTALS ? (portalParam as PortalId) : null;
+
+  // Initialize portal context from URL
+  useEffect(() => {
+    if (portalId) {
+      setSelectedPortal(portalId);
+    }
+  }, [portalId, setSelectedPortal]);
+
+  const heading = getPortalHeading(portalId);
+  const portalInfo = portalId ? PORTALS[portalId] : null;
+
+  const handleChangePortal = () => {
+    clearSelection();
+    router.push('/');
+  };
 
   return (
-    <div className="min-h-screen flex bg-background">
+    <div className="min-h-screen flex bg-[var(--bg-base)]">
       {/* Left panel — branding */}
       <motion.div
         initial={{ opacity: 0, x: -40 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="hidden lg:flex lg:w-1/2 xl:w-3/5 flex-col justify-between p-12 relative overflow-hidden gradient-primary"
+        className="hidden lg:flex lg:w-1/2 xl:w-3/5 flex-col justify-between p-12 relative overflow-hidden"
       >
-        {/* Background blobs */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div
-            className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full opacity-10"
-            style={{ background: 'radial-gradient(circle, #35A839 0%, transparent 70%)' }}
-          />
-          <div
-            className="absolute bottom-1/4 right-1/4 w-64 h-64 rounded-full opacity-10"
-            style={{ background: 'radial-gradient(circle, #C0C0C0 0%, transparent 70%)' }}
-          />
-        </div>
+        {/* Background glow */}
+        <div className="absolute inset-0 pointer-events-none atmosphere-glow" />
 
         {/* Logo */}
         <div className="relative z-10 flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-strong)] flex items-center justify-center overflow-hidden">
             <Image
               src="/assets/images/EM_LOGO-1784445160595.png"
               alt="Estate Manager logo"
@@ -373,8 +482,10 @@ export default function SignUpLoginPage() {
             />
           </div>
           <div>
-            <p className="text-white font-bold text-lg leading-tight">Estate Manager</p>
-            <p className="text-white/50 text-xs">Gated Community Platform</p>
+            <p className="text-[var(--text-primary)] font-bold text-lg leading-tight">
+              Estate Manager
+            </p>
+            <p className="text-[var(--text-muted)] text-xs">Gated Community Platform</p>
           </div>
         </div>
 
@@ -385,15 +496,21 @@ export default function SignUpLoginPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.5 }}
           >
-            <Badge variant="accent" className="mb-4 text-xs">
-              <Leaf size={10} /> Kenyan Gated Communities
-            </Badge>
-            <h1 className="text-4xl xl:text-5xl font-bold text-white leading-tight mb-4">
+            {portalInfo ? (
+              <Badge variant="accent" className="mb-4 text-xs">
+                {portalInfo.tagline}
+              </Badge>
+            ) : (
+              <Badge variant="accent" className="mb-4 text-xs">
+                <Leaf size={10} /> Kenyan Gated Communities
+              </Badge>
+            )}
+            <h1 className="text-4xl xl:text-5xl font-bold text-[var(--text-primary)] leading-tight mb-4">
               Manage your estate
               <br />
-              <span style={{ color: '#4ADE00' }}>smarter.</span>
+              <span style={{ color: 'var(--accent)' }}>smarter.</span>
             </h1>
-            <p className="text-white/60 text-lg leading-relaxed max-w-md">
+            <p className="text-[var(--text-secondary)] text-lg leading-relaxed max-w-md">
               Enterprise-grade estate management for Kenyan gated communities. Members, levies,
               security, and governance — all in one platform.
             </p>
@@ -415,7 +532,7 @@ export default function SignUpLoginPage() {
             ].map(f => (
               <span
                 key={f}
-                className="px-3 py-1.5 rounded-full text-xs font-semibold text-white/80 border border-white/20 bg-white/5"
+                className="px-3 py-1.5 rounded-full text-xs font-medium text-[var(--text-secondary)] border border-[var(--border-strong)] bg-[var(--accent-soft)]"
               >
                 {f}
               </span>
@@ -425,7 +542,7 @@ export default function SignUpLoginPage() {
 
         {/* Bottom tagline */}
         <div className="relative z-10">
-          <p className="text-white/30 text-xs">© 2026 Estate Manager · Nairobi, Kenya</p>
+          <p className="text-[var(--text-muted)] text-xs">© 2026 Estate Manager · Nairobi, Kenya</p>
         </div>
       </motion.div>
 
@@ -439,7 +556,7 @@ export default function SignUpLoginPage() {
         <div className="w-full max-w-md">
           {/* Mobile logo */}
           <div className="flex items-center gap-3 mb-8 lg:hidden">
-            <div className="w-10 h-10 rounded-xl overflow-hidden border border-border">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--border-strong)] flex items-center justify-center overflow-hidden">
               <Image
                 src="/assets/images/EM_LOGO-1784445160595.png"
                 alt="Estate Manager logo"
@@ -449,29 +566,44 @@ export default function SignUpLoginPage() {
               />
             </div>
             <div>
-              <p className="font-bold text-foreground">Estate Manager</p>
-              <p className="text-xs text-muted-foreground">Gated Community Platform</p>
+              <p className="font-bold text-[var(--text-primary)]">Estate Manager</p>
+              <p className="text-xs text-[var(--text-muted)]">Gated Community Platform</p>
             </div>
           </div>
 
-          <Card className="shadow-elevated border-border">
+          {/* Change portal link */}
+          {portalInfo && (
+            <motion.button
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              onClick={handleChangePortal}
+              className="flex items-center gap-2 text-sm text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors mb-6"
+            >
+              <ArrowLeft size={16} />
+              Choose a different portal
+            </motion.button>
+          )}
+
+          <Card className="bg-[var(--bg-card)] border-[var(--border-subtle)] shadow-xl">
             <CardHeader className="pb-4">
-              <CardTitle className="text-2xl">
-                {activeTab === 'login' ? 'Welcome back' : 'Create account'}
-              </CardTitle>
-              <CardDescription>
-                {activeTab === 'login'
-                  ? 'Sign in to your Estate Manager portal'
-                  : 'Register for Estate Manager'}
+              <CardTitle className="text-2xl text-[var(--text-primary)]">{heading.title}</CardTitle>
+              <CardDescription className="text-[var(--text-muted)]">
+                {heading.description}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <Tabs value={activeTab} onValueChange={v => setActiveTab(v as 'login' | 'register')}>
-                <TabsList className="w-full mb-6">
-                  <TabsTrigger value="login" className="flex-1">
+                <TabsList className="w-full mb-6 bg-[var(--bg-surface)]">
+                  <TabsTrigger
+                    value="login"
+                    className="flex-1 data-[state=active]:bg-[var(--accent)] data-[state=active]:text-[var(--bg-base)]"
+                  >
                     Sign In
                   </TabsTrigger>
-                  <TabsTrigger value="register" className="flex-1">
+                  <TabsTrigger
+                    value="register"
+                    className="flex-1 data-[state=active]:bg-[var(--accent)] data-[state=active]:text-[var(--bg-base)]"
+                  >
                     Register
                   </TabsTrigger>
                 </TabsList>
@@ -489,7 +621,7 @@ export default function SignUpLoginPage() {
                       forceMount
                       className={activeTab !== 'login' ? 'hidden' : ''}
                     >
-                      <LoginForm />
+                      <LoginForm portalId={portalId} />
                     </TabsContent>
                     <TabsContent
                       value="register"
@@ -502,14 +634,14 @@ export default function SignUpLoginPage() {
                 </AnimatePresence>
               </Tabs>
 
-              <Separator className="my-4" />
-              <p className="text-center text-xs text-muted-foreground">
+              <Separator className="my-6 bg-[var(--border-subtle)]" />
+              <p className="text-center text-xs text-[var(--text-muted)]">
                 {activeTab === 'login' ? (
                   <>
                     Don&apos;t have an account?{' '}
                     <button
                       onClick={() => setActiveTab('register')}
-                      className="text-accent font-semibold hover:underline"
+                      className="text-[var(--accent)] font-semibold hover:underline"
                     >
                       Register
                     </button>
@@ -519,7 +651,7 @@ export default function SignUpLoginPage() {
                     Already have an account?{' '}
                     <button
                       onClick={() => setActiveTab('login')}
-                      className="text-accent font-semibold hover:underline"
+                      className="text-[var(--accent)] font-semibold hover:underline"
                     >
                       Sign in
                     </button>
@@ -531,5 +663,14 @@ export default function SignUpLoginPage() {
         </div>
       </motion.div>
     </div>
+  );
+}
+
+// Page component with Suspense boundary
+export default function SignUpLoginPage() {
+  return (
+    <Suspense fallback={<AuthPageSkeleton />}>
+      <AuthPageContent />
+    </Suspense>
   );
 }

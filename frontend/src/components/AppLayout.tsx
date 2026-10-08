@@ -1,6 +1,8 @@
 /**
- * SilverBirch Estate Manager — AppLayout
- * Updated: Framer Motion page transition wrapper in main content area
+ * Estate Manager — AppLayout
+ *
+ * App shell with dark luminous green theme.
+ * All pages inherit from --bg-base for consistent background.
  */
 'use client';
 import React, { useState } from 'react';
@@ -19,10 +21,18 @@ export default function AppLayout({ children, activeRoute }: AppLayoutProps) {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
+      {/* Skip to content link for accessibility */}
+      <a
+        href="#main-content"
+        className="skip-link sr-only focus:not-sr-only focus:absolute focus:top-0 focus:left-0 focus:z-50 focus:px-4 focus:py-2 focus:bg-accent focus:text-background"
+      >
+        Skip to main content
+      </a>
+
       {/* Mobile overlay */}
       {mobileSidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-foreground/30 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
           onClick={() => setMobileSidebarOpen(false)}
         />
       )}
@@ -42,11 +52,21 @@ export default function AppLayout({ children, activeRoute }: AppLayoutProps) {
           onMobileMenuOpen={() => setMobileSidebarOpen(true)}
           sidebarCollapsed={sidebarCollapsed}
         />
-        <main className="flex-1 overflow-y-auto scrollbar-thin">
-          <div className="max-w-screen-2xl mx-auto px-4 lg:px-6 xl:px-8 2xl:px-10 py-6">
+        <main
+          id="main-content"
+          className="flex-1 overflow-y-auto scrollbar-thin"
+          role="main"
+          aria-label="Main content"
+        >
+          {/* Atmosphere: faint radial glow */}
+          <div className="fixed inset-0 pointer-events-none atmosphere-glow" />
+
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
             <AnimatePresence mode="wait">
-              {/* ✅ Wrap children with a keyed div for animations to work */}
-              <div key={typeof window !== 'undefined' ? window.location.pathname : 'static'}>
+              <div
+                key={typeof window !== 'undefined' ? window.location.pathname : 'static'}
+                className="min-h-full"
+              >
                 {children}
               </div>
             </AnimatePresence>

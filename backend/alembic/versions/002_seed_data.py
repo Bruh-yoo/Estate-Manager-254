@@ -36,19 +36,26 @@ def upgrade() -> None:
     # Insert Default Roles
     # =========================================================================
     
-    # System roles define the permission structure for the application
-    # Each role has a set of permissions stored as JSON
-    op.execute(
-        """
-        INSERT INTO roles (name, description, permissions, is_system_role) VALUES
-        ('superadmin', 'Full system access', '{"*:all": true, "admin": true, "superadmin": true, "members:read": true, "members:manage": true, "properties:read": true, "properties:manage": true, "contributions:read": true, "contributions:manage": true, "payments:read": true, "payments:manage": true, "finance:read": true, "finance:write": true, "finance:reconcile": true, "ai:findings": true, "ai:write": true, "governance:access": true, "governance:manage": true, "cameras:view": true, "cameras:manage": true, "incidents:view": true, "incidents:manage": true, "visitors:view": true, "visitors:manage": true, "reports:view": true, "profile:view": true, "settings:edit": true}', TRUE),
-        ('admin', 'System administrator', '{"admin": true, "members:read": true, "members:manage": true, "properties:read": true, "properties:manage": true, "contributions:read": true, "contributions:manage": true, "payments:read": true, "payments:manage": true, "finance:read": true, "reports:view": true, "settings:edit": true, "governance:access": true, "security:view": true, "profile:view": true}', TRUE),
-        ('finance', 'Financial officer', '{"finance:read": true, "finance:write": true, "finance:reconcile": true, "payments:read": true, "payments:manage": true, "contributions:read": true, "contributions:manage": true, "reports:view": true, "profile:view": true}', TRUE),
-        ('board', 'Board member', '{"governance:access": true, "governance:manage": true, "security:view": true, "reports:view": true, "members:read": true, "profile:view": true}', TRUE),
-        ('security', 'Security officer', '{"cameras:view": true, "cameras:manage": true, "incidents:view": true, "incidents:manage": true, "visitors:view": true, "visitors:manage": true, "security:view": true, "profile:view": true}', TRUE),
-        ('member', 'Regular member', '{"profile:view": true, "payments:read": true, "members:read": true, "properties:read": true, "contributions:read": true}', TRUE)
-        """
-    )
+
+    role_permissions = '{"*:all": true, "admin": true, "superadmin": true, "members:read": true, "members:manage": true, "properties:read": true, "properties:manage": true, "contributions:read": true, "contributions:manage": true, "payments:read": true, "payments:manage": true, "finance:read": true, "finance:write": true, "finance:reconcile": true, "ai:findings": true, "ai:write": true, "governance:access": true, "governance:manage": true, "cameras:view": true, "cameras:manage": true, "incidents:view": true, "incidents:manage": true, "visitors:view": true, "visitors:manage": true, "reports:view": true, "profile:view": true, "settings:edit": true}'
+    for _role_name, _role_desc in (
+        ("superadmin", "Full system access"),
+        ("admin", "System administrator"),
+        ("finance", "Financial officer"),
+        ("board", "Board member"),
+        ("security", "Security officer"),
+        ("member", "Regular member"),
+    ):
+        op.execute(
+            sa.text(
+                "INSERT INTO roles (name, description, permissions, is_system_role) VALUES (:name, :desc, :permissions, :is_system_role)"
+            ).bindparams(
+                name=_role_name,
+                desc=_role_desc,
+                permissions=role_permissions,
+                is_system_role=True,
+            )
+        )
     
     # =========================================================================
     # Insert Default Expense Categories

@@ -1,27 +1,25 @@
 /**
- * shadcn/ui Badge — SilverBirch themed status badges
- * Variants: default, secondary, destructive, outline, success, warning, info
+ * shadcn/ui Badge — Estate Manager themed status badges
+ * Dark luminous green theme with WCAG AA compliant contrast
  */
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva(
-  'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+  'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-primary-foreground',
-        secondary: 'border-transparent bg-secondary text-secondary-foreground',
-        destructive: 'border-transparent bg-danger/10 text-danger border-danger/20',
-        outline: 'text-foreground border-border',
-        success:
-          'border-transparent bg-green-50 text-green-700 border border-green-200 dark:bg-green-900/20 dark:text-green-400',
-        warning:
-          'border-transparent bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-900/20 dark:text-amber-400',
-        info: 'border-transparent bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-900/20 dark:text-blue-400',
-        accent: 'border-transparent bg-accent/10 text-accent border-accent/20',
-        muted: 'border-transparent bg-muted text-muted-foreground border-border',
+        default: 'bg-[var(--bg-elevated)] text-[var(--text-primary)]',
+        secondary: 'bg-[var(--bg-card-hover)] text-[var(--text-secondary)]',
+        destructive: 'bg-[var(--danger)]/20 text-[var(--danger)] border border-[var(--danger)]/30',
+        outline: 'text-[var(--text-primary)] border border-[var(--border-strong)]',
+        success: 'bg-[var(--success)]/20 text-[var(--success)] border border-[var(--success)]/30',
+        warning: 'bg-[var(--warning)]/20 text-[var(--warning)] border border-[var(--warning)]/30',
+        info: 'bg-[var(--info)]/20 text-[var(--info)] border border-[var(--info)]/30',
+        accent: 'bg-[var(--accent)]/20 text-[var(--accent)] border border-[var(--accent)]/30',
+        muted: 'bg-[var(--bg-surface)] text-[var(--text-muted)]',
       },
     },
     defaultVariants: {

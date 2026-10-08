@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
+import React, { Suspense } from 'react';
 import { Providers } from './providers';
 import './globals.css';
 
@@ -14,7 +15,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className={inter.className}>
-        <Providers>{children}</Providers>
+        <Suspense fallback={<div />}>
+          {/* required for useSearchParams client hooks */}
+          <Providers>{children}</Providers>
+        </Suspense>
       </body>
     </html>
   );

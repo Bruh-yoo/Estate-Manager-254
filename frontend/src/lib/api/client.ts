@@ -80,7 +80,13 @@ export class ApiClient {
    * Make HTTP request with authentication
    */
   private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    const url = new URL(endpoint, this.baseUrl);
+    // Join endpoint onto the versioned base (…/api/v1) without dropping the
+    // prefix: per WHATWG URL semantics, `new URL('/x', base)` treats '/x' as
+    // origin-absolute and DISCARDS base's path (producing …/auth/login → 404).
+    // Stripping the leading slash keeps the version prefix intact.
+    const base = this.baseUrl.endsWith('/') ? this.baseUrl : `${this.baseUrl}/`;
+    const path = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
+    const url = new URL(path, base);
 
     // Add query params
     if (options.params) {

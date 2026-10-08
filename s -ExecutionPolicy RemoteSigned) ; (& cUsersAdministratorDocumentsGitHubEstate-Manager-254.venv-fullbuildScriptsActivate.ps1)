@@ -1,0 +1,20 @@
+[33m95a03de1[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mremediation/verify-complete[m[33m, [m[1;31morigin/remediation/verify-complete[m[33m)[m feat: Add Final Release Acceptance Report and migration scripts
+[33m1a0daff9[m docs: align runtime and deployment documentation
+[33m489e844e[m fix: corrupt JWT test key, ESLint prettier config, frontend formatting, add webauthn test
+[33me90f107a[m 🎉 final: all work complete — audit, review, and push finished
+[33m82c8d3e8[m docs: add git push confirmation — all commits published
+[33m6d8c157e[m audit: final pre-push security and quality audit
+[33mddaf1748[m docs: add review summary — all blockers resolved and verified
+[33m0d5a159c[m docs: add comprehensive review of all staging gate blocker fixes
+[33m16e8427e[m docs: add comprehensive staging gate completion report
+[33m64e36bab[m fix(AUTH-LINTING): remove unused imports from auth.py
+[33m0bc204aa[m chore: cleanup after config and migration updates
+[33m1dab0f62[m fix(CONFIG): enforce JWT/SECRET keys in production mode
+[33mcddf3007[m fix(M-PESA-007): add database uniqueness constraints for idempotency keys
+[33mb97940fc[m fix(types): make BaseRepository generic and bind schema types to pydantic.BaseModel to satisfy mypy
+[33mf99cfaa8[m docs: sync active README files with repo state
+[33m05572c5f[m fix: correct repository ownership references
+[33m630bc9c4[m docs: align remaining architecture, governance, and repo docs
+[33mdc702d39[m docs: fix install instructions, correct CI/CD workflow references, retire stale sync report
+[33mcfdbee3c[m resolve: merge conflicts in ci.yml and conftest.py
+[33m1c23e10e[m Fix backend CI install by pinning numpy for Python 3.11.

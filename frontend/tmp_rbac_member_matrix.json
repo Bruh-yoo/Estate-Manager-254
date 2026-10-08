@@ -1,0 +1,323 @@
+{
+  "summary": {
+    "openapi_path_count": 125,
+    "protected_ops_found": 148,
+    "tested_ops": 148,
+    "login_status": 200,
+    "token_present": true
+  },
+  "results": [
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "url": "http://localhost:8000/api/v1/auth/logout",
+      "operationId": "logout_api_v1_auth_logout_post",
+      "status": 200,
+      "text_preview": "{\"success\":true,\"data\":null,\"message\":\"Logged out successfully\"}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout/all",
+      "url": "http://localhost:8000/api/v1/auth/logout/all",
+      "operationId": "logout_all_api_v1_auth_logout_all_post",
+      "status": 401,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Token has been revoked\",\"errors\":[{\"code\":\"HTTP_ERROR\",\"message\":\"Token has been revoked\"}]}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/mfa/setup",
+      "url": "http://localhost:8000/api/v1/auth/mfa/setup",
+      "operationId": "mfa_setup_api_v1_auth_mfa_setup_post",
+      "status": 401,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Token has been revoked\",\"errors\":[{\"code\":\"HTTP_ERROR\",\"message\":\"Token has been revoked\"}]}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/mfa/verify",
+      "url": "http://localhost:8000/api/v1/auth/mfa/verify",
+      "operationId": "mfa_verify_api_v1_auth_mfa_verify_post",
+      "status": 401,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Token has been revoked\",\"errors\":[{\"code\":\"HTTP_ERROR\",\"message\":\"Token has been revoked\"}]}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/webauthn/register/options",
+      "url": "http://localhost:8000/api/v1/auth/webauthn/register/options",
+      "operationId": "webauthn_register_options_api_v1_auth_webauthn_register_options_post",
+      "status": 401,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Token has been revoked\",\"errors\":[{\"code\":\"HTTP_ERROR\",\"message\":\"Token has been revoked\"}]}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/webauthn/register/verify",
+      "url": "http://localhost:8000/api/v1/auth/webauthn/register/verify",
+      "operationId": "webauthn_register_verify_api_v1_auth_webauthn_register_verify_post",
+      "status": 401,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Token has been revoked\",\"errors\":[{\"code\":\"HTTP_ERROR\",\"message\":\"Token has been revoked\"}]}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/webauthn/login/options",
+      "url": "http://localhost:8000/api/v1/auth/webauthn/login/options",
+      "operationId": "webauthn_login_options_api_v1_auth_webauthn_login_options_post",
+      "status": 401,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Token has been revoked\",\"errors\":[{\"code\":\"HTTP_ERROR\",\"message\":\"Token has been revoked\"}]}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/webauthn/login/verify",
+      "url": "http://localhost:8000/api/v1/auth/webauthn/login/verify",
+      "operationId": "webauthn_login_verify_api_v1_auth_webauthn_login_verify_post",
+      "status": 401,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Token has been revoked\",\"errors\":[{\"code\":\"HTTP_ERROR\",\"message\":\"Token has been revoked\"}]}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "url": "http://localhost:8000/api/v1/auth/me",
+      "operationId": "me_api_v1_auth_me_get",
+      "status": 500,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"An unexpected error occurred. Reference: 4b7d6c1a-9fdd-4f3a-bf9f-1d7f7f9d6c4f\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members",
+      "url": "http://localhost:8000/api/v1/members",
+      "operationId": "list_members_api_v1_members_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: members:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/properties",
+      "url": "http://localhost:8000/api/v1/properties",
+      "operationId": "list_properties_api_v1_properties_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: properties:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payments",
+      "url": "http://localhost:8000/api/v1/payments",
+      "operationId": "list_payments_api_v1_payments_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: payments:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/finance/summary",
+      "url": "http://localhost:8000/api/v1/finance/summary",
+      "operationId": "finance_summary_api_v1_finance_summary_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: finance:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/cameras",
+      "url": "http://localhost:8000/api/v1/security/cameras",
+      "operationId": "list_cameras_api_v1_security_cameras_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: security:cameras:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/gate/entries",
+      "url": "http://localhost:8000/api/v1/security/gate/entries",
+      "operationId": "gate_entries_api_v1_security_gate_entries_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: security:gate:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/agents/status",
+      "url": "http://localhost:8000/api/v1/ai/agents/status",
+      "operationId": "ai_agents_status_api_v1_ai_agents_status_get",
+      "status": 200,
+      "text_preview": "{\"success\":true,\"data\":{\"status\":\"ok\"},\"message\":\"OK\"}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/maintenance/work-orders",
+      "url": "http://localhost:8000/api/v1/maintenance/work-orders",
+      "operationId": "list_work_orders_api_v1_maintenance_work_orders_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: workorders:read\",\"errors\":..."
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/maintenance/work-orders",
+      "url": "http://localhost:8000/api/v1/maintenance/work-orders",
+      "operationId": "create_work_order_api_v1_maintenance_work_orders_post",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: workorders:create\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/visitor-registration/requests",
+      "url": "http://localhost:8000/api/v1/visitor-registration/requests",
+      "operationId": "list_visitor_requests_api_v1_visitor_registration_requests_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: visitors:read\",\"errors\":..."
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/visitor-registration/requests",
+      "url": "http://localhost:8000/api/v1/visitor-registration/requests",
+      "operationId": "create_visitor_request_api_v1_visitor_registration_requests_post",
+      "status": 201,
+      "text_preview": "{\"success\":true,\"data\":{...},\"message\":\"Created\"}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/excel/import/status",
+      "url": "http://localhost:8000/api/v1/excel/import/status",
+      "operationId": "excel_import_status_api_v1_excel_import_status_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: excel:read\",\"errors\":..."
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/excel/import/start",
+      "url": "http://localhost:8000/api/v1/excel/import/start",
+      "operationId": "excel_import_start_api_v1_excel_import_start_post",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: excel:write\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quickbooks/companies",
+      "url": "http://localhost:8000/api/v1/quickbooks/companies",
+      "operationId": "quickbooks_companies_api_v1_quickbooks_companies_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: quickbooks:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/unread",
+      "url": "http://localhost:8000/api/v1/notifications/unread",
+      "operationId": "unread_notifications_api_v1_notifications_unread_get",
+      "status": 200,
+      "text_preview": "{\"success\":true,\"data\":[],\"message\":\"OK\"}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communications/threads",
+      "url": "http://localhost:8000/api/v1/communications/threads",
+      "operationId": "list_threads_api_v1_communications_threads_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: communications:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/governance/meetings",
+      "url": "http://localhost:8000/api/v1/governance/meetings",
+      "operationId": "list_meetings_api_v1_governance_meetings_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: governance:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/financial",
+      "url": "http://localhost:8000/api/v1/reports/financial",
+      "operationId": "financial_reports_api_v1_reports_financial_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: reports:finance:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/operations",
+      "url": "http://localhost:8000/api/v1/reports/operations",
+      "operationId": "operations_reports_api_v1_reports_operations_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: reports:operations:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/maintenance/suppliers",
+      "url": "http://localhost:8000/api/v1/maintenance/suppliers",
+      "operationId": "list_suppliers_api_v1_maintenance_suppliers_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: suppliers:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/embeddings/status",
+      "url": "http://localhost:8000/api/v1/ai/embeddings/status",
+      "operationId": "ai_embeddings_status_api_v1_ai_embeddings_status_get",
+      "status": 200,
+      "text_preview": "{\"success\":true,\"data\":{\"status\":\"ok\"},\"message\":\"OK\"}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings",
+      "url": "http://localhost:8000/api/v1/settings",
+      "operationId": "get_settings_api_v1_settings_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: settings:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me/permissions",
+      "url": "http://localhost:8000/api/v1/users/me/permissions",
+      "operationId": "my_permissions_api_v1_users_me_permissions_get",
+      "status": 200,
+      "text_preview": "{\"success\":true,\"data\":[],\"message\":\"OK\"}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attachments/metadata",
+      "url": "http://localhost:8000/api/v1/attachments/metadata",
+      "operationId": "attachments_metadata_api_v1_attachments_metadata_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: attachments:read\",\"errors\":..."
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attachments/upload",
+      "url": "http://localhost:8000/api/v1/attachments/upload",
+      "operationId": "attachments_upload_api_v1_attachments_upload_post",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: attachments:write\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payments/invoices",
+      "url": "http://localhost:8000/api/v1/payments/invoices",
+      "operationId": "list_invoices_api_v1_payments_invoices_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: invoices:read\",\"errors\":..."
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payments/invoices",
+      "url": "http://localhost:8000/api/v1/payments/invoices",
+      "operationId": "create_invoice_api_v1_payments_invoices_post",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: invoices:create\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/locks",
+      "url": "http://localhost:8000/api/v1/security/locks",
+      "operationId": "list_locks_api_v1_security_locks_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: security:locks:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tenants",
+      "url": "http://localhost:8000/api/v1/tenants",
+      "operationId": "list_tenants_api_v1_tenants_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: tenants:read\",\"errors\":..."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organizations",
+      "url": "http://localhost:8000/api/v1/organizations",
+      "operationId": "list_orgs_api_v1_organizations_get",
+      "status": 403,
+      "text_preview": "{\"success\":false,\"data\":null,\"message\":\"Missing required permissions: organizations:read\",\"errors\":..."
+    }
+  ]
+}

@@ -1,99 +1,242 @@
-# Estate Manager
+# Estate Manager 254
 
 A comprehensive enterprise-grade estate management platform for Kenyan gated communities.
 
 ## Overview
 
-Estate Manager is a complete monorepo solution providing:
+Estate Manager 254 provides complete estate management functionality including:
 
-- Frontend: Next.js 16 + TypeScript + Tailwind CSS
-- Backend: FastAPI with PostgreSQL
-- Mobile: React Native with PWA support
-- AI: EstateGPT and specialist AI agents
-- Security: Security Operations Center (SOC)
-- Governance: Complete board management system
+- **Member Portal** - Dashboard, payments, contributions, statements
+- **Admin Dashboard** - User management, properties, reports
+- **Finance Management** - Contributions, payments, M-Pesa integration
+- **Security SOC** - Visitor management, gate control, incident reporting
+- **Governance** - Board meetings, resolutions, communications
+- **AI Features** - EstateGPT chatbot, document Q&A
 
-## Current Status (2026-09-22)
+## Architecture
 
-| Area | Status | Notes |
-|------|--------|-------|
-| Backend API | Verified | 186/193 tests pass (96.4%). See FINAL_RELEASE_ACCEPTANCE_REPORT.md |
-| Frontend | Runnable | Verified in Docker (port 4028) and npm run dev |
-| Mobile | Prototype | Expo scaffold only |
-| AI agents | Security Tested | Weaviate integrated, multi-tenant security implemented |
-| Test coverage | Partial | 186/193 passing. Target 95% not met |
-| Security | Audited | Red-team audit done. DHI migration complete. Bandit clean |
-| Kubernetes | Incomplete | Base manifests present |
-| Terraform | Incomplete | VPC scaffold only |
-| CI deploy job | Gated | Exits cleanly without SSH secrets |
-| Celery workers | In compose | worker and beat services defined |
-| Docker Hardened Images | Migrated | Backend uses dhi.io/python:3.11.16-debian13 |
+```
+Browser (Next.js 16)
+         │
+         ▼
+Frontend (Next.js 16, React 19, TypeScript, Tailwind CSS)
+Port: 4028 (development), 4028 (production)
+         │
+         ▼
+Backend (FastAPI, Python 3.11, PostgreSQL)
+Port: 8000
+         │
+    ┌────┴────┐
+    ▼         ▼
+PostgreSQL   Redis
+   5432      6379
+```
 
-## Recent Changes
+## Technology Stack
 
-### Security & Audit (2026-09-20 to 2026-09-22)
-- Red-Team Static Security Audit completed (RED_TEAM_STATIC_AUDIT_REPORT.md)
-- DHI Migration: Backend to dhi.io/python:3.11.16-debian13 (DHI_MIGRATION_REPORT.md)
-- Weaviate Implementation: Full vector store with multi-tenant security
+| Component | Technology | Version |
+|-----------|------------|---------|
+| Frontend | Next.js + React 19 | 16.2.10 |
+| Frontend | TypeScript | 5.x |
+| Frontend | Tailwind CSS | 3.4.x |
+| Frontend | Framer Motion | 12.x |
+| Backend | FastAPI | 0.100+ |
+| Backend | Python | 3.11 |
+| Database | PostgreSQL | 15 |
+| Cache | Redis | 7 |
+| ORM | SQLAlchemy (async) | 2.0+ |
+| Auth | JWT (RS256) | - |
 
-### AI Production Readiness (2026-08-23)
-- Weaviate v4 client migration
-- Production RAG path fixed (no ChromaDB in production)
-- Health routes: /health/ai, /health/ai/ready
+## Repository Structure
 
-### Release Acceptance (2026-09-11)
-- 186/193 tests passing (7 failures in BOLA/IDOR and RBAC)
-- 125/125 security tests passing
-- Verdict: CONDITIONALLY READY
+```
+Estate-Manager-254/
+├── backend/                  # FastAPI backend
+│   ├── app/                  # Application code
+│   │   ├── api/v1/          # API endpoints
+│   │   ├── core/            # Config, security, middleware
+│   │   ├── db/              # Database models, sessions
+│   │   ├── models/          # SQLAlchemy models
+│   │   ├── schemas/         # Pydantic schemas
+│   │   └── services/        # Business logic
+│   ├── alembic/versions/    # Database migrations
+│   ├── tests/               # Backend tests
+│   └── Dockerfile
+├── frontend/                # Next.js frontend
+│   ├── src/
+│   │   ├── app/            # Next.js App Router pages
+│   │   ├── components/     # React components
+│   │   ├── lib/api/        # API client
+│   │   ├── store/          # Zustand state
+│   │   └── types/          # TypeScript types
+│   └── Dockerfile
+├── docker-compose.yml       # Development orchestration
+├── docker-compose.staging.yml
+├── kubernetes/              # Kubernetes manifests
+└── README.md               # This file
+```
+
+## Quick Start (Development)
+
+### Prerequisites
+
+- Docker and Docker Compose
+- Git
+
+### Starting Services
+
+```powershell
+# Start all services
+docker compose up -d
+
+# Verify services are running
+docker compose ps
+
+# Check health
+curl http://localhost:8000/health
+curl http://localhost:4028
+```
+
+### Services
+
+| Service | Port | Description |
+|---------|------|-------------|
+| postgres | 5432 | PostgreSQL database |
+| redis | 6379 | Redis cache |
+| backend | 8000 | FastAPI backend |
+| frontend | 4028 | Next.js frontend |
+| minio | 9000/9001 | Object storage |
+
+### Development Commands
+
+**Frontend:**
+
+```powershell
+cd frontend
+
+# Development server
+npm run dev
+
+# Type checking
+npm run type-check
+
+# Linting
+npm run lint
+
+# Build for production
+npm run build
+```
+
+**Backend:**
+
+```powershell
+cd backend
+
+# Create (and activate) a virtual environment (Windows PowerShell example)
+# Adjust path if you use cmd, bash, or another shell
+$env:VENV_PATH=".venv"
+python -m venv $env:VENV_PATH
+& $env:VENV_PATH\Scripts\Activate.ps1
+
+# Install pinned dependencies (used by CI and Docker)
+pip install -r requirements.lock.txt -r requirements-dev.txt
+
+# Run tests
+python -m pytest tests/ -q
+
+# Run development server (ensure environment variables are set or copy .env)
+copy .env.example .env
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 --env-file .env
+```
+
+## API Documentation
+
+- Swagger UI: http://localhost:8000/api/v1/docs
+- ReDoc: http://localhost:8000/api/v1/redoc
+
+### Key Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/v1/auth/login` | Authenticate user |
+| POST | `/api/v1/auth/register` | Register new user |
+| POST | `/api/v1/auth/refresh` | Refresh access token |
+| GET | `/api/v1/members` | List members |
+| GET | `/api/v1/properties` | List properties |
+| GET | `/api/v1/contributions` | List contributions |
+| GET | `/api/v1/payments` | List payments |
+| GET | `/api/v1/health` | Health check |
+
+## Authentication
+
+The system uses JWT authentication with RS256 signing:
+
+- **Access Token**: Short-lived (30 min), used for API requests
+- **Refresh Token**: Long-lived (7 days), stored in HttpOnly cookie
+- **MFA**: TOTP-based MFA supported
+
+Tokens are set as HttpOnly cookies by the backend. The frontend does not store tokens in localStorage.
+
+## Environment Variables
+
+Required environment variables are documented in `.env.example`. Copy to `.env` and configure:
+
+```bash
+# Database
+POSTGRES_USER=estate_admin
+POSTGRES_PASSWORD=<strong-password>
+DATABASE_URL=postgresql+asyncpg://estate_app:<password>@postgres:5432/estate_db
+
+# Redis
+REDIS_URL=redis://redis:6379/0
+
+# Security
+SECRET_KEY=<32-char-secret>
+JWT_SECRET_KEY=<32-char-secret>
+JWT_ALGORITHM=RS256
+```
+
+## Testing
+
+### Frontend Tests
+
+```powershell
+cd frontend
+npm run type-check
+npm run lint
+npm run build
+npm test
+```
+
+### Backend Tests
+
+```powershell
+cd backend
+pytest tests/ -q
+```
+
+## Deployment
+
+See [docs/deployment.md](docs/deployment.md) for comprehensive deployment instructions.
+
+### Docker Production Build
+
+```powershell
+# Rebuild all images and recreate containers (recommended when code changes)
+docker compose build
+docker compose up -d --force-recreate
+
+# Verify containers
+docker compose ps
+```
 
 ## Documentation
 
-### Security & Audit Reports
-- RED_TEAM_STATIC_AUDIT_REPORT.md
-- DHI_MIGRATION_REPORT.md
-- WEAVIATE_IMPLEMENTATION_COMPLETE.md
-
-### Final Reports
-- docs/FINAL_AI_PRODUCTION_READINESS_REPORT.md
-- docs/FINAL_RELEASE_ACCEPTANCE_REPORT.md
-- docs/DOCUMENTATION_AUDIT_REPORT.md
-- docs/IMPLEMENTATION_PROGRESS.md
-
-### Core Docs
-- docs/deployment.md
-- docs/api.md
-- docs/architecture.md
-
-### Module READMEs
-- backend/README.md
-- frontend/README.md
-- notifications/README.md
-- quickbooks/README.md
-- reporting/README.md
-- security/README.md
-- terraform/README.md
-- tests/README.md
-
-### Audit Artifacts
-- audit_diff.txt
-- backend/baseline_test_results.txt
-- backend/bandit_audit.json
-- backend/celerybeat-schedule
-- backend/alembic/versions/008_estate_tenant_lockout.py
-- backend/alembic/versions/009_pending_mfa_secret.py
-
-## Makefile Targets
-
-make up          # Start all services
-make down        # Stop all services
-make logs        # View logs
-make verify      # Check service status and health
-make rebuild     # Full rebuild cycle
+- [Architecture](docs/architecture.md)
+- [API Reference](docs/api.md)
+- [Deployment Guide](docs/deployment.md)
+- [Security Policy](SECURITY.md)
 
 ## License
 
 MIT License
-
-## Contributing
-
-See CONTRIBUTING.md

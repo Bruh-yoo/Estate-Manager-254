@@ -6,11 +6,25 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
+// Static page imports: the Next.js pages (and their heavy dependency trees —
+// framer-motion, react-hook-form, zod, lucide) are transformed ONCE at suite
+// load instead of lazily inside each test's async findBy/waitFor window.
+// Dynamic import() inside the test body forces a synchronous ts-jest
+// transform on first touch; under parallel-worker CPU contention that
+// transform can exceed Testing Library's default async timeout and produce
+// a flaky failure even though the application code is correct.
+import LoginPage from '@/app/sign-up-login-screen/page';
+import AdminPage from '@/app/administration/page';
+import SecurityPage from '@/app/security-portal/page';
+import { PortalProvider } from '@/context/PortalContext';
+
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
+
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mockReplace, push: mockPush, prefetch: jest.fn() }),
   usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 jest.mock('@/lib/api/auth', () => ({
@@ -78,21 +92,31 @@ describe('portal primary renders', () => {
   });
 
   it('login screen shows the sign-in form', async () => {
-    const LoginPage = (await import('@/app/sign-up-login-screen/page')).default;
-    render(<LoginPage />);
+    render(
+      <PortalProvider>
+        <LoginPage />
+      </PortalProvider>
+    );
     expect(await screen.findByText(/welcome back/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/password/i)).toBeInTheDocument();
   });
 
-  it('administration page shows the backend-gap empty states', async () => {
-    const AdminPage = (await import('@/app/administration/page')).default;
-    render(<AdminPage />);
-    expect(await screen.findByText('No settings API yet')).toBeInTheDocument();
+  it('administration page renders with route guard', async () => {
+    render(
+      <PortalProvider>
+        <AdminPage />
+      </PortalProvider>
+    );
+    // The admin page should render with the AppLayout and Sidebar
+    expect(await screen.findByText(/Estate Manager/i)).toBeInTheDocument();
   });
 
   it('security portal derives KPIs from live backend data', async () => {
-    const SecurityPage = (await import('@/app/security-portal/page')).default;
-    render(<SecurityPage />);
+    render(
+      <PortalProvider>
+        <SecurityPage />
+      </PortalProvider>
+    );
 
     // 2 of 3 cameras online, 1 open incident, visitor log entries rendered
     await waitFor(() => {

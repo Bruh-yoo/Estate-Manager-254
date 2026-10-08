@@ -1,140 +1,200 @@
 # Estate Manager Frontend
 
-A modern Next.js application built with TypeScript and Tailwind CSS for the Estate Manager platform.
+Next.js 16 frontend for the Estate Manager 254 platform.
 
-## Verified Runtime
+## Technology Stack
 
-The frontend is verified running both locally and in Docker:
+- **Framework**: Next.js 16.2.10 (App Router)
+- **React**: 19.0.3
+- **Language**: TypeScript 5.x
+- **Styling**: Tailwind CSS 3.4.x
+- **Animations**: Framer Motion 12.x
+- **Icons**: Lucide React 1.28.x
+- **State Management**: Zustand 4.x
+- **Data Fetching**: TanStack React Query 5.x
+- **Forms**: React Hook Form 7.x + Zod
+- **UI Components**: Radix UI primitives
 
-- **Local dev server**: `npm run dev` → `http://localhost:4028` (`✓ Ready in 2.0s`)
-- **Docker (production pattern)**: `estate-manager-254-frontend` image,
-  `next start` on container port 4028, Compose mapping `4028:4028`.
-  Verified 2026-09-21:
-  - Root route `/` returns HTTP 200 and serves a client-side `RouteRedirect`
-    to `/sign-up-login-screen` (defined in `src/app/page.tsx`).
-  - `/sign-up-login-screen` returns HTTP 200.
-  - The container has **no volume mounts** (`Mounts: []`) — it runs the
-    filesystem baked into the image.
-  - Verified image build ID: `ocuCUVkIv9Jj19ThYqTsH`.
-
-## 🚀 Features
-
-- **Next.js 16** - current server runtime verified locally
-- **React 19** - latest React runtime for the current UI layer
-- **Tailwind CSS** - utility-first CSS framework for rapid UI development
-- **shadcn/ui** - reusable UI components
-- **React Query + Zustand** - state management
-- **Framer Motion** - animations
-
-## 🛠️ Installation
-
-1. Install dependencies:
-  ```bash
-  npm install
-  ```
-
-2. Start the development server:
-  ```bash
-  npm run dev
-  ```
-
-3. Open [http://localhost:4028](http://localhost:4028) with your browser to see the result.
-
-## 📁 Project Structure
+## Project Structure
 
 ```
 frontend/
-├── public/             # Static assets
 ├── src/
-│   ├── app/            # App router components
-│   │   ├── (auth)/     # Authentication routes
-│   │   ├── (dashboard)/ # Dashboard routes
-│   │   ├── (admin)/    # Admin portal routes
-│   │   ├── (board)/    # Board portal routes
-│   │   └── api/        # API routes
-│   ├── components/     # Reusable UI components
-│   │   ├── ui/         # shadcn/ui components
-│   │   ├── forms/      # Form components
-│   │   └── layout/     # Layout components
-│   ├── lib/            # Utilities and helpers
-│   │   ├── api/        # API client
-│   │   ├── auth/       # Authentication utilities
-│   │   └── utils/      # General utilities
-│   └── hooks/          # Custom React hooks
-├── next.config.mjs     # Next.js configuration
-├── package.json        # Project dependencies and scripts
-├── tsconfig.json       # TypeScript configuration
-├── tailwind.config.js  # Tailwind CSS configuration
-└── postcss.config.js   # PostCSS configuration
+│   ├── app/                   # Next.js App Router
+│   │   ├── (auth)/           # Auth pages (login, register)
+│   │   ├── member-portal/    # Member dashboard
+│   │   ├── admin-portal/     # Admin dashboard
+│   │   ├── api/v1/           # API routes (if needed)
+│   │   ├── layout.tsx        # Root layout
+│   │   ├── globals.css       # Global styles + theme
+│   │   └── providers.tsx     # Context providers
+│   ├── components/
+│   │   ├── ui/               # Shared UI components
+│   │   ├── layout/           # Layout components
+│   │   └── features/         # Feature-specific components
+│   ├── lib/
+│   │   ├── api/              # API client
+│   │   ├── utils/            # Utility functions
+│   │   └── config.ts         # App configuration
+│   ├── store/                # Zustand stores
+│   ├── types/                # TypeScript types
+│   └── hooks/                # Custom React hooks
+├── public/                   # Static assets
+├── tailwind.config.js        # Tailwind configuration
+├── next.config.*             # Next.js configuration
+└── package.json
 ```
 
-## 🎨 Styling
+## Getting Started
 
-This project uses Tailwind CSS for styling with the following features:
-- Utility-first approach for rapid development
-- Custom theme configuration with CSS variables
-- Responsive design utilities
-- PostCSS and Autoprefixer integration
-- Dark mode support
+### Prerequisites
 
-## 📦 Available Scripts
+- Node.js 20+
+- npm or pnpm
 
-- `npm run dev` - Start development server on port 4028
-- `npm run build` - Build the application for production
-- `npm run start` - Start the production server (requires `npm run build` first)
-- `npm run serve` - Start the production server (alias of `npm run start`)
-- `npm run lint` - Run ESLint to check code quality
-- `npm run lint:fix` - Fix ESLint issues automatically
-- `npm run format` - Format code with Prettier
-- `npm run type-check` - Run TypeScript type checking
+### Installation
 
-## 📱 Deployment
+```bash
+# Install dependencies
+npm install
 
-Build the application for production:
+# Copy environment variables
+cp .env.example .env.local
+```
 
-  ```bash
-  npm run build
-  ```
+### Development
 
-## 🏢 Portals
+```bash
+# Start development server on port 4028
+npm run dev
 
-- **Member Portal** - View payments, contributions, profile
-- **Admin Portal** - Full system management
-- **Board Portal** - Governance and reporting
-- **Security Portal** - Security operations
+# The app will be available at http://localhost:4028
+```
 
-## 🐳 Docker
+## Docker
 
-The frontend runs in Docker via docker-compose:
+Build and run the frontend in Docker for a production-like flow:
 
-- **Image**: `estate-manager-254-frontend`, built from `frontend/Dockerfile`
-  (multi-stage: deps → `npm run build` → runner on `node:20-alpine`).
-- **Server**: `next start -p 4028` (production server, not dev mode).
-- **Port mapping**: `4028:4028`.
-- **No volume mounts**: the production container intentionally runs the exact
-  filesystem baked into the image. The previous `./frontend:/app` bind mount
-  and `/app/.next` / `/app/node_modules` anonymous volumes were removed
-  because the anonymous `.next` volume allowed stale build output to shadow
-  a freshly built image (the container kept serving an old build after a
-  rebuild). Do not reintroduce them.
-- **Rebuild flow after source changes**:
-  ```powershell
-  docker compose build frontend
-  docker compose up -d --force-recreate frontend
-  ```
-  No `--renew-anon-volumes` flag is needed anymore (no anonymous volumes exist).
+```powershell
+# Build a local image
+docker build -t estate-manager-frontend .
 
-## 📚 Learn More
+# Run the container (exposes 4028)
+docker run -p 4028:4028 estate-manager-frontend
 
-To learn more about Next.js, take a look at the following resources:
+# Or use Docker Compose to build and recreate services
+docker compose build
+docker compose up -d --force-recreate
+docker compose ps
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial
+### Commands
 
-You can check out the [Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start development server |
+| `npm run build` | Build for production |
+| `npm run start` | Start production server |
+| `npm run lint` | Run ESLint |
+| `npm run lint:fix` | Fix ESLint errors |
+| `npm run format` | Format with Prettier |
+| `npm run type-check` | Run TypeScript compiler |
+| `npm test` | Run tests |
+| `npm run test:coverage` | Run tests with coverage |
 
-## 🙏 Acknowledgments
+### API Configuration
 
-- Built with Next.js 16 and React 19
-- Styled with Tailwind CSS
-- UI components from shadcn/ui
+The frontend connects to the backend at `http://localhost:8000` by default.
+
+Environment variables (see `.env.example`):
+
+- `NEXT_PUBLIC_API_URL` - Backend API URL (default: http://localhost:8000)
+
+Note: When running the frontend in Docker or with a non-default backend location, set `NEXT_PUBLIC_API_URL` accordingly before starting the dev server or in your Docker Compose environment.
+
+## Theme
+
+The application uses a "Dark Luminous Green" design system defined in `src/app/globals.css`.
+
+Key CSS variables:
+- `--bg-base`: Page background (#03120A)
+- `--bg-surface`: Sidebar/header (#07200F)
+- `--bg-card`: Cards/panels (#0B2A16)
+- `--accent`: Primary action color (#39FF88)
+- `--text-primary`: Primary text (#E8FFF1)
+
+## Authentication
+
+Authentication uses HttpOnly cookies set by the backend. The frontend uses a Zustand store (`store/authStore.ts`) to manage authentication state.
+
+Key flows:
+1. User logs in via `/sign-up-login-screen`
+2. Backend sets HttpOnly `access_token` and `refresh_token` cookies
+3. Frontend calls `/auth/me` to get user profile
+4. Protected routes redirect to login if not authenticated
+
+## Available Pages
+
+### Member Portal
+- `/member-portal` - Member dashboard
+- `/contributions` - View contributions
+- `/payments` - Payment history
+- `/visitor-registration` - Register visitors
+- `/profile` - User profile
+
+### Admin Portal
+- `/estate-manager-dashboard` - Admin dashboard
+- `/members` - Member management
+- `/properties` - Property management
+- `/financial-management` - Finance dashboard
+- `/reports` - Reports and analytics
+- `/maintenance-work-orders` - Maintenance requests
+
+### Auth Pages
+- `/sign-up-login-screen` - Login and registration
+
+## Testing
+
+```bash
+# Run all tests
+npm test
+
+# Run with coverage
+npm run test:coverage
+
+# Type checking
+npm run type-check
+
+# Linting
+npm run lint
+```
+
+## Build
+
+```bash
+# Production build
+npm run build
+
+# The output is in .next/
+```
+
+## Docker
+
+The frontend can be built and run in Docker:
+
+```bash
+# Build image
+docker build -t estate-manager-frontend .
+
+# Run container
+docker run -p 4028:4028 estate-manager-frontend
+```
+
+Or use docker-compose (see repository root).
+
+## Related Documentation
+
+- [Backend README](../backend/README.md)
+- [API Documentation](../docs/api.md)
+- [Architecture Documentation](../docs/architecture.md)
+- [Deployment Guide](../docs/deployment.md)
