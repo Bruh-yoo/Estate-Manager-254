@@ -23,6 +23,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { MfaChallenge } from '@/components/auth/MfaChallenge';
+import { SILVERBIRCH_BRANDING } from '@/config/silverbirch-branding';
 
 // ─── Validation Schemas ───────────────────────────────────────────────────────
 
@@ -353,7 +354,7 @@ export default function SignUpLoginPage() {
         <div className="absolute inset-0 pointer-events-none">
           <div
             className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full opacity-10"
-            style={{ background: 'radial-gradient(circle, #35A839 0%, transparent 70%)' }}
+            style={{ background: 'radial-gradient(circle, #66CB23 0%, transparent 70%)' }}
           />
           <div
             className="absolute bottom-1/4 right-1/4 w-64 h-64 rounded-full opacity-10"
@@ -365,16 +366,18 @@ export default function SignUpLoginPage() {
         <div className="relative z-10 flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden">
             <Image
-              src="/assets/images/EM_LOGO-1784445160595.png"
-              alt="Estate Manager logo"
+              src={SILVERBIRCH_BRANDING.branding.logo_url}
+              alt={`${SILVERBIRCH_BRANDING.branding.display_name} logo`}
               width={44}
               height={44}
-              className="object-contain"
+              className="object-contain bg-white rounded-lg"
             />
           </div>
           <div>
-            <p className="text-white font-bold text-lg leading-tight">Estate Manager</p>
-            <p className="text-white/50 text-xs">Gated Community Platform</p>
+            <p className="text-white font-bold text-lg leading-tight">
+              {SILVERBIRCH_BRANDING.branding.display_name}
+            </p>
+            <p className="text-white/50 text-xs">{SILVERBIRCH_BRANDING.branding.tagline}</p>
           </div>
         </div>
 
@@ -391,11 +394,11 @@ export default function SignUpLoginPage() {
             <h1 className="text-4xl xl:text-5xl font-bold text-white leading-tight mb-4">
               Manage your estate
               <br />
-              <span style={{ color: '#4ADE00' }}>smarter.</span>
+              <span style={{ color: '#66CB23' }}>smarter.</span>
             </h1>
             <p className="text-white/60 text-lg leading-relaxed max-w-md">
-              Enterprise-grade estate management for Kenyan gated communities. Members, levies,
-              security, and governance — all in one platform.
+              Phase 1 estate management for SilverBirch — development contributions, monthly service
+              charges, M-Pesa payments, reconciliation, and visitor workflows.
             </p>
           </motion.div>
 
@@ -425,7 +428,7 @@ export default function SignUpLoginPage() {
 
         {/* Bottom tagline */}
         <div className="relative z-10">
-          <p className="text-white/30 text-xs">© 2026 Estate Manager · Nairobi, Kenya</p>
+          <p className="text-white/30 text-xs">© 2026 SilverBirch Estate · Nairobi, Kenya</p>
         </div>
       </motion.div>
 
@@ -441,16 +444,16 @@ export default function SignUpLoginPage() {
           <div className="flex items-center gap-3 mb-8 lg:hidden">
             <div className="w-10 h-10 rounded-xl overflow-hidden border border-border">
               <Image
-                src="/assets/images/EM_LOGO-1784445160595.png"
-                alt="Estate Manager logo"
+                src={SILVERBIRCH_BRANDING.branding.logo_url}
+                alt={`${SILVERBIRCH_BRANDING.branding.display_name} logo`}
                 width={40}
                 height={40}
                 className="object-contain"
               />
             </div>
             <div>
-              <p className="font-bold text-foreground">Estate Manager</p>
-              <p className="text-xs text-muted-foreground">Gated Community Platform</p>
+              <p className="font-bold text-foreground">{SILVERBIRCH_BRANDING.branding.display_name}</p>
+              <p className="text-xs text-muted-foreground">{SILVERBIRCH_BRANDING.branding.tagline}</p>
             </div>
           </div>
 

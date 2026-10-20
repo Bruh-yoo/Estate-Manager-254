@@ -3,45 +3,42 @@
 @tailwind utilities;
 
 /**
- * Estate Manager — Design Tokens
- * Derived from EM_LOGO: deep dark green backgrounds, bright lime/neon green accents, silver/white text
- * Primary:    #0A1F0A (deep dark green)  — header bg, primary buttons
- * Secondary:  #1A3A1A (mid dark green)   — card bg, accents
- * Accent:     #4ADE00 (lime/neon green)  — links, highlights, CTAs
- * Background: #0D1A0D (very dark green)  — app background
- * Text:       #F0F0F0 / #C0C0C0
+ * SilverBirch Estate Manager — design tokens (requirements PDF, Oct 2026).
+ * Runtime overrides via EstateThemeProvider / applyEstateBranding().
  */
 :root {
-  --background: #F4F7F4;
-  --foreground: #0A1F0A;
-  --primary: #0A1F0A;
+  --background: #F4F7F8;
+  --foreground: #172B35;
+  --primary: #004866;
+  --primary-hover: #00384F;
   --primary-foreground: #FFFFFF;
-  --secondary: #E8F0E8;
-  --secondary-foreground: #0A1F0A;
-  --accent: #4ADE00;
-  --accent-foreground: #0A1F0A;
-  --muted: #EEF4EE;
-  --muted-foreground: #4A6A4A;
+  --secondary: #E8EEF1;
+  --secondary-foreground: #172B35;
+  --accent: #66CB23;
+  --accent-hover: #55AE1C;
+  --accent-foreground: #172B35;
+  --muted: #EEF2F4;
+  --muted-foreground: #657580;
   --card: #FFFFFF;
-  --card-foreground: #0A1F0A;
+  --card-foreground: #172B35;
   --popover: #FFFFFF;
-  --popover-foreground: #0A1F0A;
-  --border: #D0E4D0;
-  --input: #D0E4D0;
-  --ring: #4ADE00;
-  --ring-offset: #F4F7F4;
+  --popover-foreground: #172B35;
+  --border: #D9E1E5;
+  --input: #D9E1E5;
+  --ring: #66CB23;
+  --ring-offset: #F4F7F8;
   --radius: 10px;
   --font-sans: var(--font-plus-jakarta-sans), sans-serif;
-  --destructive: #EF4444;
+  --destructive: #B42318;
   --destructive-foreground: #FFFFFF;
 
-  --success: #22C55E;
+  --success: #218739;
   --success-bg: #F0FDF4;
-  --warning: #F59E0B;
+  --warning: #9A6700;
   --warning-bg: #FFFBEB;
-  --danger: #EF4444;
+  --danger: #B42318;
   --danger-bg: #FEF2F2;
-  --info: #3B82F6;
+  --info: #004866;
   --info-bg: #EFF6FF;
 
   --sidebar-width: 240px;
@@ -137,10 +134,10 @@
   }
   /* Estate Manager deep dark green gradient */
   .gradient-primary {
-    background: linear-gradient(135deg, #0A1F0A 0%, #0D2B0D 50%, #1A3A1A 100%);
+    background: linear-gradient(135deg, #004866 0%, #00384F 55%, #172B35 100%);
   }
   .gradient-accent {
-    background: linear-gradient(135deg, #4ADE00 0%, #6BEF2A 100%);
+    background: linear-gradient(135deg, #66CB23 0%, #55AE1C 100%);
   }
   .card-hover {
     transition: box-shadow 200ms ease, transform 200ms ease;

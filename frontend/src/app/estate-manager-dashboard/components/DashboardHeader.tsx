@@ -12,7 +12,7 @@ export default function DashboardHeader() {
         <div className="flex items-center gap-2 mb-1">
           <MapPin size={14} style={{ color: 'var(--accent)' }} />
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            SilverBirch Estate — Nairobi, Kenya
+            SilverBirch Estate Manager — Nairobi, Kenya
           </span>
         </div>
         <h1 className="text-2xl font-bold text-foreground">Administration Dashboard</h1>

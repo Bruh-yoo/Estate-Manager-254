@@ -38,7 +38,8 @@ def upgrade() -> None:
     
     # System roles define the permission structure for the application
     # Each role has a set of permissions stored as JSON
-    op.execute(
+    bind = op.get_bind()
+    bind.exec_driver_sql(
         """
         INSERT INTO roles (name, description, permissions, is_system_role) VALUES
         ('superadmin', 'Full system access', '{"*:all": true, "admin": true, "superadmin": true, "members:read": true, "members:manage": true, "properties:read": true, "properties:manage": true, "contributions:read": true, "contributions:manage": true, "payments:read": true, "payments:manage": true, "finance:read": true, "finance:write": true, "finance:reconcile": true, "ai:findings": true, "ai:write": true, "governance:access": true, "governance:manage": true, "cameras:view": true, "cameras:manage": true, "incidents:view": true, "incidents:manage": true, "visitors:view": true, "visitors:manage": true, "reports:view": true, "profile:view": true, "settings:edit": true}', TRUE),
@@ -55,7 +56,7 @@ def upgrade() -> None:
     # =========================================================================
     
     # Expense categories are used to classify expenses for reporting
-    op.execute(
+    bind.exec_driver_sql(
         """
         INSERT INTO expense_categories (name, code, description, is_active) VALUES
         ('Security', 'SEC001', 'Security related expenses', TRUE),
@@ -72,7 +73,7 @@ def upgrade() -> None:
     
     # Contribution plans define the types of contributions members can make
     # Types: first (initial), second (special), monthly (regular)
-    op.execute(
+    bind.exec_driver_sql(
         """
         INSERT INTO contribution_plans (name, description, contribution_type, base_amount, is_active) VALUES
         ('Monthly Contribution', 'Standard monthly contribution for all members', 'monthly', 5000.00, TRUE),
@@ -91,6 +92,7 @@ def downgrade() -> None:
     """
     
     # Remove seed data
-    op.execute("DELETE FROM roles WHERE is_system_role = TRUE")
-    op.execute("DELETE FROM expense_categories")
-    op.execute("DELETE FROM contribution_plans")
+    bind = op.get_bind()
+    bind.exec_driver_sql("DELETE FROM roles WHERE is_system_role = TRUE")
+    bind.exec_driver_sql("DELETE FROM expense_categories")
+    bind.exec_driver_sql("DELETE FROM contribution_plans")

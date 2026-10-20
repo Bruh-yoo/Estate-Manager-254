@@ -12,6 +12,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { SILVERBIRCH_BRANDING } from '@/config/silverbirch-branding';
 import {
   LayoutDashboard,
   Building2,
@@ -247,19 +248,21 @@ export default function Sidebar({
       >
         <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden">
           <Image
-            src="/assets/images/EM_LOGO-1784445160595.png"
-            alt="Estate Manager logo"
+            src={SILVERBIRCH_BRANDING.branding.logo_url}
+            alt={`${SILVERBIRCH_BRANDING.branding.display_name} logo`}
             width={32}
             height={32}
-            className="object-contain"
+            className="object-contain bg-white rounded-md"
           />
         </div>
         {!collapsed && (
           <div className="flex flex-col min-w-0">
             <span className="text-white font-bold text-sm leading-tight truncate">
-              Estate Manager
+              {SILVERBIRCH_BRANDING.branding.display_name}
             </span>
-            <span className="text-white/50 text-xs truncate">Gated Community Platform</span>
+            <span className="text-white/50 text-xs truncate">
+              {SILVERBIRCH_BRANDING.branding.tagline}
+            </span>
           </div>
         )}
       </div>

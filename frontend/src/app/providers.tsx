@@ -4,6 +4,7 @@ import React, { ReactNode, useEffect } from 'react';
 import { QueryProvider } from '@/components/QueryProvider';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useAuthStore } from '@/store/authStore';
+import EstateThemeProvider from '@/components/EstateThemeProvider';
 
 /**
  * Root Providers — wraps the entire app with necessary client-side providers.
@@ -20,7 +21,9 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <ErrorBoundary>
-      <QueryProvider>{children}</QueryProvider>
+      <QueryProvider>
+        <EstateThemeProvider>{children}</EstateThemeProvider>
+      </QueryProvider>
     </ErrorBoundary>
   );
 }
