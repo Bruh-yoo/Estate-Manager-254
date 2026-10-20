@@ -156,6 +156,16 @@ class UserService:
         """
         Create a new user.
         """
+        from app.core.config import settings
+        from app.services.estate import EstateService
+
+        estate_id = None
+        default_code = (settings.DEFAULT_ESTATE_CODE or "").strip()
+        if default_code:
+            estate = await EstateService(self.db).get_by_code(default_code.upper())
+            if estate:
+                estate_id = estate.id
+
         user = User(
             email=user_data.email,
             phone=user_data.phone,
@@ -164,6 +174,7 @@ class UserService:
             last_name=user_data.last_name,
             is_active=True,
             is_verified=False,
+            estate_id=estate_id,
         )
 
         self.db.add(user)

@@ -18,6 +18,8 @@ import type { SilverBirchRole, Permission, JWTClaims } from '@/types';
 import { ROLE_PERMISSIONS } from '@/types';
 import { tokenStorage } from '@/lib/api/client';
 import { authApi } from '@/lib/api/auth';
+import { useEstateStore } from '@/store/estateStore';
+import type { SessionUser } from '@/types';
 
 // ─── Auth User ────────────────────────────────────────────────────────────────
 
@@ -29,6 +31,8 @@ export interface AuthUser {
   role: SilverBirchRole;
   permissions: Permission[];
   avatarInitials: string;
+  estateId?: number | null;
+  estateCode?: string | null;
 }
 
 // ─── Store Shape ──────────────────────────────────────────────────────────────
@@ -49,6 +53,7 @@ interface AuthState {
   hasPermission: (permission: Permission) => boolean;
   canAccess: (resource: string, action: string) => boolean;
   initFromStorage: () => void;
+  restoreSession: () => Promise<void>;
   resetMfaState: () => void;
 }
 
@@ -84,6 +89,24 @@ function deriveRole(permissions: string[]): SilverBirchRole {
  * Parse JWT and build AuthUser.
  * If JWT lacks role/name claims (backend may not include them), use defaults.
  */
+function buildUserFromSessionUser(user: SessionUser): AuthUser {
+  const permissions = user.permissions ?? [];
+  const role = deriveRole(permissions);
+  const firstName = user.first_name ?? 'User';
+  const lastName = user.last_name ?? '';
+  return {
+    id: user.id,
+    email: user.email,
+    first_name: firstName,
+    last_name: lastName,
+    role,
+    permissions: permissions.length > 0 ? permissions : flattenPermissions(role),
+    avatarInitials: `${firstName[0] ?? 'U'}${lastName[0] ?? ''}`.toUpperCase(),
+    estateId: user.estate_id ?? null,
+    estateCode: null,
+  };
+}
+
 function buildUserFromJWT(accessToken: string, _refreshToken: string): AuthUser | null {
   try {
     const claims = jwtDecode<JWTClaims>(accessToken);
@@ -99,6 +122,8 @@ function buildUserFromJWT(accessToken: string, _refreshToken: string): AuthUser 
       role,
       permissions: permissions.length > 0 ? permissions : flattenPermissions(role),
       avatarInitials: `${firstName[0] ?? 'U'}${lastName[0] ?? ''}`.toUpperCase(),
+      estateId: claims.estate_id ?? null,
+      estateCode: claims.estate_code ?? null,
     };
   } catch (error) {
     // ✅ NEW: Log the error instead of silently failing
@@ -150,6 +175,7 @@ export const useAuthStore = create<AuthState>()(
             isAuthenticated: true,
             isLoading: false,
           });
+          void useEstateStore.getState().loadForSession();
         } catch (error) {
           set({ isLoading: false });
           throw error;
@@ -169,6 +195,7 @@ export const useAuthStore = create<AuthState>()(
           // backend can set and clear (POST /auth/logout). No JS cookie
           // write is possible or needed here; the edge middleware reads the
           // backend-managed `access_token` cookie.
+          useEstateStore.getState().clear();
           set({
             user: null,
             accessToken: null,
@@ -185,6 +212,7 @@ export const useAuthStore = create<AuthState>()(
         tokenStorage.setTokens(access, refresh);
         const user = buildUserFromJWT(access, refresh);
         set({ accessToken: access, refreshToken: refresh, user, isAuthenticated: true });
+        void useEstateStore.getState().loadForSession();
       },
 
       /**
@@ -216,6 +244,36 @@ export const useAuthStore = create<AuthState>()(
           if (user) {
             set({ user, accessToken: access, refreshToken: refresh, isAuthenticated: true });
           }
+        }
+      },
+
+      restoreSession: async () => {
+        try {
+          const session = await authApi.getSession();
+          const user = buildUserFromSessionUser(session.user);
+          if (session.estate) {
+            useEstateStore.getState().applyProfile(
+              {
+                code: session.estate.code,
+                name: session.estate.name,
+                branding: session.estate.branding,
+              },
+              session.estate.id
+            );
+            user.estateCode = session.estate.code;
+            user.estateId = session.estate.id;
+          } else {
+            void useEstateStore.getState().loadForSession();
+          }
+          set({ user, isAuthenticated: true, accessToken: null, refreshToken: null });
+        } catch {
+          useEstateStore.getState().clear();
+          set({
+            user: null,
+            isAuthenticated: false,
+            accessToken: null,
+            refreshToken: null,
+          });
         }
       },
 

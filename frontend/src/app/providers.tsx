@@ -14,9 +14,8 @@ import EstateThemeProvider from '@/components/EstateThemeProvider';
  */
 export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
-    // Re-hydrate auth session (user + isAuthenticated) from the persisted
-    // zustand slice on app mount. Tokens stay in backend HttpOnly cookies.
-    useAuthStore.getState().initFromStorage();
+    // HttpOnly cookies hold the session; validate with the Estate Manager API.
+    void useAuthStore.getState().restoreSession();
   }, []);
 
   return (

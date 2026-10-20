@@ -17,8 +17,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, List, Optional
 
-from fastapi import Header, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi import Header, HTTPException, Request, status
+from fastapi.security.utils import get_authorization_scheme_param
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
@@ -46,9 +46,34 @@ except Exception:
 # OAuth2 Configuration
 # =========================================================================
 
-# OAuth2 password bearer scheme for token-based authentication
-# The tokenUrl points to the login endpoint where clients obtain tokens
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.API_V1_STR}/auth/login")
+class OAuth2PasswordBearerOrCookie:
+    """Accept JWT from Authorization header or HttpOnly ``access_token`` cookie."""
+
+    def __init__(self, token_url: str, cookie_name: str = "access_token") -> None:
+        self.token_url = token_url
+        self.cookie_name = cookie_name
+
+    async def __call__(self, request: Request) -> str:
+        authorization = request.headers.get("Authorization")
+        if authorization:
+            scheme, param = get_authorization_scheme_param(authorization)
+            if scheme.lower() == "bearer" and param:
+                return param
+
+        cookie_token = request.cookies.get(self.cookie_name)
+        if cookie_token:
+            return cookie_token
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+oauth2_scheme = OAuth2PasswordBearerOrCookie(
+    token_url=f"{settings.API_V1_STR}/auth/login"
+)
 
 
 # =========================================================================
@@ -102,6 +127,11 @@ def create_access_token(
     roles: Optional[List[str]] = None,
     mfa_authenticated: bool = False,
     device_id: Optional[str] = None,
+    estate_id: Optional[int] = None,
+    estate_code: Optional[str] = None,
+    email: Optional[str] = None,
+    first_name: Optional[str] = None,
+    last_name: Optional[str] = None,
 ) -> str:
     """
     Create a JWT access token for authenticated users using RS256.
@@ -132,6 +162,16 @@ def create_access_token(
 
     if device_id:
         to_encode["device_id"] = device_id
+    if estate_id is not None:
+        to_encode["estate_id"] = estate_id
+    if estate_code:
+        to_encode["estate_code"] = estate_code
+    if email:
+        to_encode["email"] = email
+    if first_name:
+        to_encode["first_name"] = first_name
+    if last_name:
+        to_encode["last_name"] = last_name
 
     # Use Private Key for RS256 signing
     signing_key = settings.JWT_PRIVATE_KEY

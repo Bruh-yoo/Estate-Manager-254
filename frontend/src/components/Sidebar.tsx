@@ -13,6 +13,8 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { SILVERBIRCH_BRANDING } from '@/config/silverbirch-branding';
+import { useEstateStore } from '@/store/estateStore';
+import { getDefaultSilverBirchProfile } from '@/lib/estate/branding';
 import {
   LayoutDashboard,
   Building2,
@@ -215,6 +217,13 @@ export default function Sidebar({
   activeRoute,
 }: SidebarProps) {
   const { user, logout } = useAuthStore();
+  const estateProfile = useEstateStore(s => s.profile) ?? getDefaultSilverBirchProfile();
+  const logoUrl =
+    estateProfile.branding.logo_url ?? SILVERBIRCH_BRANDING.branding.logo_url;
+  const displayName =
+    estateProfile.branding.display_name ?? estateProfile.name ?? SILVERBIRCH_BRANDING.name;
+  const tagline =
+    estateProfile.branding.tagline ?? SILVERBIRCH_BRANDING.branding.tagline;
   const role = user?.role ?? 'member';
 
   // Filter nav items by role
@@ -248,8 +257,8 @@ export default function Sidebar({
       >
         <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden">
           <Image
-            src={SILVERBIRCH_BRANDING.branding.logo_url}
-            alt={`${SILVERBIRCH_BRANDING.branding.display_name} logo`}
+            src={logoUrl}
+            alt={`${displayName} logo`}
             width={32}
             height={32}
             className="object-contain bg-white rounded-md"
@@ -258,11 +267,9 @@ export default function Sidebar({
         {!collapsed && (
           <div className="flex flex-col min-w-0">
             <span className="text-white font-bold text-sm leading-tight truncate">
-              {SILVERBIRCH_BRANDING.branding.display_name}
+              {displayName}
             </span>
-            <span className="text-white/50 text-xs truncate">
-              {SILVERBIRCH_BRANDING.branding.tagline}
-            </span>
+            <span className="text-white/50 text-xs truncate">{tagline}</span>
           </div>
         )}
       </div>

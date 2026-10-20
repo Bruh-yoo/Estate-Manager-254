@@ -174,7 +174,7 @@ async def login(
             },
             message="MFA required",
         )
-    elif is_privileged:
+    elif is_privileged and not settings.SKIP_PRIVILEGED_MFA_ENROLLMENT:
         # Block access until MFA is enrolled
         from app.core.security import create_mfa_token
 
@@ -188,17 +188,9 @@ async def login(
             message="MFA enrollment required for privileged accounts",
         )
 
-    # Issued full tokens
-    permissions = await user_service.get_user_permissions(user.id)
-    roles = [r.role.name for r in user.roles]
+    from app.services.session_tokens import create_access_token_for_user
 
-    # Create JWT tokens
-    access_token = create_access_token(
-        subject=str(user.id),
-        permissions=permissions,
-        roles=roles,
-        mfa_authenticated=True,
-    )
+    access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
 
     # Set secure HttpOnly cookies — settings values are now properly defined
@@ -239,6 +231,44 @@ async def login(
             "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         },
         message="Login successful",
+    )
+
+
+@router.get("/session", response_model=LoginResponse)
+async def get_session(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Any:
+    """Return the active cookie session user and linked estate profile."""
+    from app.services.estate import EstateService
+    from app.services.user import UserService
+
+    user_service = UserService(db)
+    permissions = await user_service.get_user_permissions(current_user.id)
+    roles = [r.role.name for r in current_user.roles]
+
+    estate_data = None
+    if current_user.estate_id:
+        estate_service = EstateService(db)
+        estate = await estate_service.get_by_id(current_user.estate_id)
+        if estate:
+            estate_data = estate_service.to_profile(estate).model_dump()
+
+    return LoginResponse(
+        success=True,
+        data={
+            "user": {
+                "id": str(current_user.id),
+                "email": current_user.email,
+                "first_name": current_user.first_name,
+                "last_name": current_user.last_name,
+                "permissions": permissions,
+                "roles": roles,
+                "estate_id": current_user.estate_id,
+            },
+            "estate": estate_data,
+        },
+        message="Session active",
     )
 
 
@@ -373,15 +403,10 @@ async def refresh_token(
             detail="User not found or disabled",
         )
 
-    # Issue new tokens (Rotation)
-    permissions = await user_service.get_user_permissions(user.id)
-    roles = [r.role.name for r in user.roles]
+    from app.services.session_tokens import create_access_token_for_user
 
-    new_access_token = create_access_token(
-        subject=str(user.id),
-        permissions=permissions,
-        roles=roles,
-        mfa_authenticated=mfa_auth,
+    new_access_token = await create_access_token_for_user(
+        db, user, mfa_authenticated=mfa_auth
     )
     new_refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=mfa_auth)
 
@@ -662,16 +687,9 @@ async def mfa_login(
             detail="Invalid MFA code",
         )
 
-    # MFA verified, issue full tokens
-    permissions = await user_service.get_user_permissions(user.id)
-    roles = [r.role.name for r in user.roles]
+    from app.services.session_tokens import create_access_token_for_user
 
-    access_token = create_access_token(
-        subject=str(user.id),
-        permissions=permissions,
-        roles=roles,
-        mfa_authenticated=True,
-    )
+    access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
 
     # Set cookies
@@ -781,16 +799,9 @@ async def mfa_recover(
     # The plan says "Forced MFA re-registration" after recovery.
     # For now, we'll allow login but we should ideally flag this.
 
-    # Issue tokens
-    permissions = await user_service.get_user_permissions(user.id)
-    roles = [r.role.name for r in user.roles]
+    from app.services.session_tokens import create_access_token_for_user
 
-    access_token = create_access_token(
-        subject=str(user.id),
-        permissions=permissions,
-        roles=roles,
-        mfa_authenticated=True,
-    )
+    access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
 
     # Set cookies
@@ -991,15 +1002,9 @@ async def webauthn_login_verify(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    permissions = await user_service.get_user_permissions(user.id)
-    roles = [r.role.name for r in user.roles] if user.roles else []
+    from app.services.session_tokens import create_access_token_for_user
 
-    access_token = create_access_token(
-        subject=str(user.id),
-        permissions=permissions,
-        roles=roles,
-        mfa_authenticated=True,
-    )
+    access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
 
     # Set cookies

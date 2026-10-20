@@ -470,6 +470,12 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     """Current environment: development, staging, production."""
 
+    SKIP_PRIVILEGED_MFA_ENROLLMENT: bool = False
+    """Local dev only: allow privileged login without MFA enrollment first."""
+
+    DEFAULT_ESTATE_CODE: str = "SILVERBIRCH"
+    """Assign new self-registrations to this estate tenant when it exists."""
+
     # =========================================================================
     # Twilio Configuration (SMS)
     # =========================================================================

@@ -49,6 +49,36 @@ export interface JWTClaims {
   first_name?: string;
   last_name?: string;
   role?: SilverBirchRole;
+  estate_id?: number;
+  estate_code?: string;
+}
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  permissions: string[];
+  roles: string[];
+  estate_id?: number | null;
+}
+
+export interface SessionEstate {
+  id: number;
+  code: string;
+  name: string;
+  branding: {
+    logo_url?: string | null;
+    logo_compact_url?: string | null;
+    display_name?: string | null;
+    tagline?: string | null;
+    colors?: Record<string, string>;
+  };
+}
+
+export interface SessionResponse {
+  user: SessionUser;
+  estate: SessionEstate | null;
 }
 
 // ─── RBAC Roles — matches backend seeded roles ───────────────────────────────

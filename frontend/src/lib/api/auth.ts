@@ -4,7 +4,13 @@
  */
 
 import { apiClient } from './client';
-import { LoginRequest, RegisterRequest, AuthTokens, RegisterResponse } from '@/types';
+import {
+  LoginRequest,
+  RegisterRequest,
+  AuthTokens,
+  RegisterResponse,
+  SessionResponse,
+} from '@/types';
 
 export const authApi = {
   /**
@@ -13,6 +19,11 @@ export const authApi = {
    */
   async login(credentials: LoginRequest): Promise<AuthTokens> {
     return apiClient.post('/auth/login', credentials);
+  },
+
+  /** Cookie session — user + linked estate from Estate Manager backend. */
+  async getSession(): Promise<SessionResponse> {
+    return apiClient.get('/auth/session');
   },
 
   /**

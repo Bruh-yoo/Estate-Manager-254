@@ -2,8 +2,6 @@
  * Excel import API — validate, preview, and import spreadsheets
  */
 
-import { tokenStorage } from './client';
-
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const FULL_API_URL = `${API_BASE_URL}/api/v1`;
 
@@ -83,15 +81,9 @@ async function uploadExcel<T>(
     });
   }
 
-  const headers: HeadersInit = {};
-  const token = tokenStorage.getAccess();
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
   const response = await fetch(`${FULL_API_URL}${endpoint}`, {
     method: 'POST',
-    headers,
+    credentials: 'include',
     body: formData,
   });
 
@@ -125,12 +117,9 @@ export const excelApi = {
   },
 
   listImports(limit = 50): Promise<ExcelImportHistoryItem[]> {
-    const headers: HeadersInit = {};
-    const token = tokenStorage.getAccess();
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    return fetch(`${FULL_API_URL}/excel/imports?limit=${limit}`, { headers }).then(async response => {
+    return fetch(`${FULL_API_URL}/excel/imports?limit=${limit}`, {
+      credentials: 'include',
+    }).then(async response => {
       const payload = await response.json();
       if (!response.ok) {
         throw new Error(
@@ -152,15 +141,9 @@ export const excelApi = {
     formData.append('sheet_mappings', JSON.stringify(sheetMappings));
     formData.append('preview_only', String(previewOnly));
 
-    const headers: HeadersInit = {};
-    const token = tokenStorage.getAccess();
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-
     return fetch(`${FULL_API_URL}/excel/import`, {
       method: 'POST',
-      headers,
+      credentials: 'include',
       body: formData,
     }).then(async response => {
       const payload = await response.json();

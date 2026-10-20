@@ -109,11 +109,14 @@ export function middleware(request: NextRequest) {
   const wsOrigin = apiOrigin.replace(/^http/, 'ws');
 
   // Next.js App Router needs 'unsafe-inline' for hydration bootstrap scripts.
-  // 'unsafe-eval' is intentionally omitted. Nonce CSP is not viable for
-  // statically prerendered routes.
+  // Dev (Turbopack / RSC) needs 'unsafe-eval' for React debugging; omit in production.
+  const isDev = process.env.NODE_ENV === 'development';
+  const scriptSrc = isDev
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+    : "script-src 'self' 'unsafe-inline'";
   const cspHeader = `
     default-src 'self';
-    script-src 'self' 'unsafe-inline';
+    ${scriptSrc};
     style-src 'self' 'unsafe-inline';
     img-src 'self' blob: data:;
     font-src 'self';

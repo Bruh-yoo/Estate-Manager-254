@@ -2,8 +2,6 @@
  * AI API — EstateGPT, agents, insights, and knowledge base
  */
 
-import { tokenStorage } from './client';
-
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const API_V1 = `${API_BASE_URL}/api/v1`;
 
@@ -80,12 +78,11 @@ export interface KnowledgeUploadRequest {
 }
 
 async function aiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const token = tokenStorage.getAccess();
   const response = await fetch(`${API_V1}${endpoint}`, {
     ...options,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
   });

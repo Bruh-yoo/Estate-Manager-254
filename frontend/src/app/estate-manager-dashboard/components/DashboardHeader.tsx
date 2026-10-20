@@ -1,18 +1,26 @@
 /**
- * SilverBirch Estate Manager — Dashboard Header
- * Shows current date, estate name, and quick summary.
+ * Estate Manager — Dashboard Header (tenant name from linked estate profile).
  */
+'use client';
+
 import React from 'react';
 import { MapPin } from 'lucide-react';
+import { useEstateStore } from '@/store/estateStore';
+import { getDefaultSilverBirchProfile } from '@/lib/estate/branding';
 
 export default function DashboardHeader() {
+  const profile = useEstateStore(s => s.profile) ?? getDefaultSilverBirchProfile();
+  const displayName = profile.branding.display_name ?? profile.name;
+  const tagline = profile.branding.tagline ?? '';
+
   return (
     <div className="flex items-start justify-between flex-wrap gap-4">
       <div>
         <div className="flex items-center gap-2 mb-1">
           <MapPin size={14} style={{ color: 'var(--accent)' }} />
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            SilverBirch Estate Manager — Nairobi, Kenya
+            {displayName}
+            {tagline ? ` — ${tagline}` : ''}
           </span>
         </div>
         <h1 className="text-2xl font-bold text-foreground">Administration Dashboard</h1>
