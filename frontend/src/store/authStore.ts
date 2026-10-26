@@ -20,6 +20,7 @@ import { tokenStorage } from '@/lib/api/client';
 import { authApi } from '@/lib/api/auth';
 import { useEstateStore } from '@/store/estateStore';
 import type { SessionUser } from '@/types';
+import { pickPrimaryRole } from '@/lib/rbac';
 
 // ─── Auth User ────────────────────────────────────────────────────────────────
 
@@ -69,10 +70,9 @@ function flattenPermissions(role: SilverBirchRole): Permission[] {
 }
 
 /**
- * Derive role from JWT permissions claim.
- * Falls back to 'member' if no match found.
+ * Permission heuristic — used only when JWT/session has no `roles` claim.
  */
-function deriveRole(permissions: string[]): SilverBirchRole {
+function deriveRoleFromPermissions(permissions: string[]): SilverBirchRole {
   if (permissions.includes('*:all') || permissions.includes('*')) return 'superadmin';
   if (permissions.some(p => p.startsWith('users:') || p.startsWith('settings:'))) return 'admin';
   if (
@@ -85,13 +85,23 @@ function deriveRole(permissions: string[]): SilverBirchRole {
   return 'member';
 }
 
-/**
- * Parse JWT and build AuthUser.
- * If JWT lacks role/name claims (backend may not include them), use defaults.
- */
+function resolveRole(
+  roles: string[] | undefined,
+  permissions: string[],
+  singular?: string
+): SilverBirchRole {
+  if (roles && roles.length > 0) return pickPrimaryRole(roles);
+  if (singular && ROLE_PRIORITY_INCLUDES(singular)) return singular as SilverBirchRole;
+  return deriveRoleFromPermissions(permissions);
+}
+
+function ROLE_PRIORITY_INCLUDES(name: string): boolean {
+  return ['superadmin', 'admin', 'finance', 'board', 'security', 'member'].includes(name);
+}
+
 function buildUserFromSessionUser(user: SessionUser): AuthUser {
   const permissions = user.permissions ?? [];
-  const role = deriveRole(permissions);
+  const role = resolveRole(user.roles, permissions);
   const firstName = user.first_name ?? 'User';
   const lastName = user.last_name ?? '';
   return {
@@ -111,7 +121,7 @@ function buildUserFromJWT(accessToken: string, _refreshToken: string): AuthUser 
   try {
     const claims = jwtDecode<JWTClaims>(accessToken);
     const permissions = claims.permissions ?? [];
-    const role = claims.role ?? deriveRole(permissions);
+    const role = resolveRole(claims.roles, permissions, claims.role);
     const firstName = claims.first_name ?? 'User';
     const lastName = claims.last_name ?? '';
     return {
@@ -126,7 +136,6 @@ function buildUserFromJWT(accessToken: string, _refreshToken: string): AuthUser 
       estateCode: claims.estate_code ?? null,
     };
   } catch (error) {
-    // ✅ NEW: Log the error instead of silently failing
     const message = error instanceof Error ? error.message : String(error);
     console.warn(`[authStore] Failed to decode JWT: ${message}`);
     return null;
@@ -154,7 +163,14 @@ export const useAuthStore = create<AuthState>()(
         try {
           const response: any = await authApi.login({ email, password });
 
-          if (response.mfa_required || response.mfa_enrollment_required) {
+          if (response.mfa_enrollment_required) {
+            set({ isLoading: false, mfaRequired: false, mfaToken: null });
+            throw new Error(
+              'This admin account must enroll MFA before login. Ask your operator to enable SKIP_PRIVILEGED_MFA_ENROLLMENT in local dev, or complete MFA setup.'
+            );
+          }
+
+          if (response.mfa_required) {
             set({
               mfaRequired: true,
               mfaToken: response.mfa_token,
@@ -165,6 +181,9 @@ export const useAuthStore = create<AuthState>()(
 
           const { access_token, refresh_token } = response;
           const user = buildUserFromJWT(access_token, refresh_token);
+          if (!user) {
+            throw new Error('Login succeeded but the session token could not be read. Try again.');
+          }
           // The backend sets HttpOnly cookies (access_token, refresh_token).
           // The middleware reads the HttpOnly `access_token` cookie — no JS cookie write needed.
           tokenStorage.setTokens(access_token, refresh_token);

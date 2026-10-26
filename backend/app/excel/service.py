@@ -25,7 +25,11 @@ from app.excel.import_audit import (
     log_excel_import_audit,
     start_excel_import,
 )
+from app.core.config import settings
+from app.excel.estate_tenant import resolve_import_estate_id
 from app.excel.import_writers import TabularImportWriter
+from app.excel.workbook_formulas import persist_sheet_formulas
+from app.models.user import User
 
 
 class TabularImportService:
@@ -269,6 +273,7 @@ class TabularImportService:
         *,
         file_path: Optional[str] = None,
         user_id: Optional[UUID] = None,
+        user: Optional[User] = None,
         request: Optional[Request] = None,
     ) -> dict[str, Any]:
         """Import consolidated member/plot/contribution workbook (Excel_files format)."""
@@ -299,7 +304,12 @@ class TabularImportService:
 
         try:
             parsed = parse_estate_workbook(temp_path)
-            await attach_import_sheet(
+            estate_id = await resolve_import_estate_id(db, user)
+            estate_code = (
+                (settings.DEFAULT_ESTATE_CODE or "").strip().upper() if estate_id else None
+            )
+
+            sheet_record = await attach_import_sheet(
                 db,
                 import_record.id,
                 parsed.sheet_name,
@@ -308,8 +318,23 @@ class TabularImportService:
             import_record.sheet_count = 1
             import_record.row_count = len(parsed.rows)
 
-            importer = EstateWorkbookImporter(db)
+            formula_cells = await persist_sheet_formulas(
+                db,
+                sheet_id=sheet_record.id,
+                file_path=temp_path,
+                sheet_name=parsed.sheet_name,
+                min_row=parsed.header_row,
+            )
+
+            importer = EstateWorkbookImporter(
+                db,
+                estate_id=estate_id,
+                estate_code=estate_code,
+            )
             stats = await importer.import_parsed(parsed)
+            stats["estate_id"] = estate_id
+            stats["estate_code"] = estate_code
+            stats["formula_cells_stored"] = formula_cells
             digest = file_sha256(temp_path)
 
             error_count = len(stats.get("errors", []))
@@ -327,20 +352,25 @@ class TabularImportService:
                 row_count=stats.get("rows_processed", 0),
                 error_message=f"{error_count} row error(s)" if error_count else None,
             )
-            await log_excel_import_audit(
-                db,
-                user_id=user_id,
-                import_id=import_record.id,
-                action="excel_import_estate_workbook",
-                summary={
-                    "filename": filename,
-                    "sha256": digest,
-                    "sheet_name": parsed.sheet_name,
-                    **stats,
-                },
-                request=request,
-                risk_score=0.35,
-            )
+            # Nested transaction so audit schema drift cannot poison the import commit.
+            try:
+                async with db.begin_nested():
+                    await log_excel_import_audit(
+                        db,
+                        user_id=user_id,
+                        import_id=import_record.id,
+                        action="excel_import_estate_workbook",
+                        summary={
+                            "filename": filename,
+                            "sha256": digest,
+                            "sheet_name": parsed.sheet_name,
+                            **stats,
+                        },
+                        request=request,
+                        risk_score=0.35,
+                    )
+            except Exception:
+                pass
             await db.commit()
 
             return {
@@ -353,18 +383,23 @@ class TabularImportService:
                 **stats,
             }
         except Exception as exc:
+            await db.rollback()
             await complete_excel_import(
                 db, import_record, status="failed", error_message=str(exc)
             )
-            await log_excel_import_audit(
-                db,
-                user_id=user_id,
-                import_id=import_record.id,
-                action="excel_import_estate_workbook_failed",
-                summary={"filename": filename, "error": str(exc)},
-                request=request,
-                risk_score=0.5,
-            )
+            try:
+                async with db.begin_nested():
+                    await log_excel_import_audit(
+                        db,
+                        user_id=user_id,
+                        import_id=import_record.id,
+                        action="excel_import_estate_workbook_failed",
+                        summary={"filename": filename, "error": str(exc)},
+                        request=request,
+                        risk_score=0.5,
+                    )
+            except Exception:
+                pass
             await db.commit()
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         finally:

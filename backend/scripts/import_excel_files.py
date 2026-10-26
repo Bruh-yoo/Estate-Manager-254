@@ -58,9 +58,22 @@ async def run_import(paths: list[Path]) -> list[dict]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Import Excel_files workbooks")
     parser.add_argument("--file", help="Single workbook path (default: all in Excel_files/)")
+    parser.add_argument(
+        "--provision-logins",
+        action="store_true",
+        help="After import, set Silverbirch2026! + member role on plot.* users",
+    )
     args = parser.parse_args()
     paths = discover_workbooks(args.file)
     asyncio.run(run_import(paths))
+    if args.provision_logins:
+        import subprocess
+
+        backfill = Path(__file__).resolve().parent / "backfill_excel_member_logins.py"
+        print("\nProvisioning Excel member logins …")
+        completed = subprocess.run([sys.executable, str(backfill)], cwd=str(BACKEND_ROOT))
+        if completed.returncode != 0:
+            return completed.returncode
     return 0
 
 

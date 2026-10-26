@@ -58,6 +58,33 @@ const COLUMNS: ColumnDef<PlotResponse>[] = [
     render: row => <span className="text-sm text-muted-foreground">{row.block ?? '—'}</span>,
   },
   {
+    key: 'occupancy_type',
+    label: 'Occupancy',
+    sortable: true,
+    render: row => {
+      const label =
+        row.occupancy_type === 'resident'
+          ? 'Resident'
+          : row.occupancy_type === 'non_resident'
+            ? 'Non-resident'
+            : row.occupancy_type === 'vacant'
+              ? 'Vacant'
+              : null;
+      if (!label) return <span className="text-sm text-muted-foreground">—</span>;
+      const variant =
+        row.occupancy_type === 'resident'
+          ? 'success'
+          : row.occupancy_type === 'vacant'
+            ? 'secondary'
+            : 'info';
+      return (
+        <Badge variant={variant} className="capitalize">
+          {label}
+        </Badge>
+      );
+    },
+  },
+  {
     key: 'category',
     label: 'Category',
     sortable: true,

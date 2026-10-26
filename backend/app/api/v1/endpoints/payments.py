@@ -112,7 +112,7 @@ async def get_payments(
     estate_id: Optional[int] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("payments:read")),
+    _perms: List[str] = Depends(require_permissions("payments:read")),
 ) -> Any:
     """
     Get all payments.
@@ -125,7 +125,7 @@ async def get_payments(
 
     from app.models.finance import Payment as _Payment
 
-    _ = estate_id
+    _ = (_perms, estate_id)
     scope = get_request_estate_id(request, current_user)
     query = _select(_Payment)
     query = apply_estate_filter(query, _Payment, scope)

@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_roles
 from app.db.session import get_db
 from app.models.user import User
 from app.ai.agents import (
@@ -43,7 +43,10 @@ from app.services.agent_dispatch import (
 )
 from app.ai.services import rag_service
 
-router = APIRouter()
+# AI control center is staff-only (not residents/security gate officers).
+router = APIRouter(
+    dependencies=[Depends(require_roles("admin", "finance", "board", "superadmin"))]
+)
 logger = structlog.get_logger()
 
 

@@ -450,5 +450,7 @@ async def verify_permission(user, permission: str, db) -> None:
 
     user_service = UserService(db)
     user_perms = await user_service.get_user_permissions(user.id)
+    if "*:all" in user_perms or "*" in user_perms:
+        return
     if permission not in user_perms:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permission denied")

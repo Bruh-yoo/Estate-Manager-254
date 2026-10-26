@@ -561,6 +561,12 @@ class Settings(BaseSettings):
         field validation (e.g., we need all fields to be loaded first).
         Raises ValueError if production environment lacks required secrets.
         """
+        if self.ENVIRONMENT == "development":
+            # HttpOnly cookies on http://localhost must not use Secure/Strict defaults.
+            object.__setattr__(self, "COOKIE_SECURE", False)
+            if self.COOKIE_SAMESITE.lower() == "strict":
+                object.__setattr__(self, "COOKIE_SAMESITE", "lax")
+
         if self.ENVIRONMENT == "production":
             if not self.JWT_PRIVATE_KEY or self.JWT_PRIVATE_KEY == "":
                 raise ValueError(

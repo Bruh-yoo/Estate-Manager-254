@@ -2,8 +2,7 @@
  * AI API — EstateGPT, agents, insights, and knowledge base
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-const API_V1 = `${API_BASE_URL}/api/v1`;
+import { getApiV1BaseUrl } from './base-url';
 
 export interface ChatRequest {
   message: string;
@@ -78,7 +77,7 @@ export interface KnowledgeUploadRequest {
 }
 
 async function aiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_V1}${endpoint}`, {
+  const response = await fetch(`${getApiV1BaseUrl()}${endpoint}`, {
     ...options,
     credentials: 'include',
     headers: {
@@ -140,9 +139,10 @@ export const aiApi = {
   },
 
   getAccountingPrinciples() {
-    return aiRequest<{ status: string; principles: Array<{ id: string; name: string; summary: string }> }>(
-      '/ai/accounting/principles'
-    );
+    return aiRequest<{
+      status: string;
+      principles: Array<{ id: string; name: string; summary: string }>;
+    }>('/ai/accounting/principles');
   },
 
   runAccountingControls(asOfDate?: string) {

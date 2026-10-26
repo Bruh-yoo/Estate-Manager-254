@@ -154,32 +154,32 @@ class Member(Base):
     visitor_registrations: Mapped[list["VisitorRegistration"]] = relationship(
         "VisitorRegistration",
         back_populates="host_member",
-        lazy="selectin",
+        lazy="noload",
     )
     gate_entries: Mapped[list["GateEntry"]] = relationship(
         back_populates="member",
-        lazy="selectin"
+        lazy="noload",
     )
 
     # Governance relationships
     meeting_attendees: Mapped[list["MeetingAttendee"]] = relationship(
         back_populates="member",
-        lazy="selectin"
+        lazy="noload",
     )
     resolution_votes: Mapped[list["ResolutionVote"]] = relationship(
         back_populates="member",
-        lazy="selectin"
+        lazy="noload",
     )
     board_roles: Mapped[list["BoardRole"]] = relationship(
         back_populates="member",
-        lazy="selectin"
+        lazy="noload",
     )
 
     # Maintenance relationships
     maintenance_requests: Mapped[list["MaintenanceRequest"]] = relationship(
         "MaintenanceRequest",
         back_populates="member",
-        lazy="selectin"
+        lazy="noload",
     )
 
     def __repr__(self) -> str:

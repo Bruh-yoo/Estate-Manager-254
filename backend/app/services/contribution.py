@@ -54,7 +54,9 @@ class ContributionService:
         contributions = await self.repository.get_all(skip=skip, limit=limit)
         return list(contributions)
 
-    async def create(self, contribution_data: ContributionCreate) -> Contribution:
+    async def create(
+        self, contribution_data: ContributionCreate, *, commit: bool = True
+    ) -> Contribution:
         """
         Create a new contribution.
 
@@ -69,14 +71,16 @@ class ContributionService:
             if not plan:
                 raise ValueError("Contribution plan not found")
 
-        return await self.repository.create(contribution_data)
+        return await self.repository.create(contribution_data, commit=commit)
 
     async def update(
             self,
             contribution_id: int,
-            contribution_data: ContributionUpdate) -> Optional[Contribution]:
+            contribution_data: ContributionUpdate,
+            *,
+            commit: bool = True) -> Optional[Contribution]:
         """Update contribution data."""
-        return await self.repository.update(contribution_id, contribution_data)
+        return await self.repository.update(contribution_id, contribution_data, commit=commit)
 
     async def delete(self, contribution_id: int) -> bool:
         """Delete a contribution."""

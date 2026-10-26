@@ -11,9 +11,11 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 import openpyxl
+
+OccupancyType = Literal["resident", "non_resident", "vacant"]
 
 CONSOLIDATED_SHEET_NAMES = (
     "Consolidated Contrib Status (2)",
@@ -85,13 +87,75 @@ def owner_name_parts(full_name: str) -> tuple[str, str]:
     return _split_owner_name(full_name)
 
 
-def synthetic_member_email(plot_number: str) -> str:
+def synthetic_member_email(plot_number: str, *, estate_code: str | None = None) -> str:
     safe = "".join(ch for ch in plot_number if ch.isalnum() or ch in "-_")
-    return f"plot.{safe or 'unknown'}@estate-import.local"
+    domain = "silverbirch.estate" if (estate_code or "").upper() == "SILVERBIRCH" else "estate-import.local"
+    return f"plot.{safe or 'unknown'}@{domain}"
 
 
 def member_number_for_plot(plot_number: str) -> str:
     return f"P-{plot_number}"
+
+
+def is_unallocated_plot(owner_name: str | None) -> bool:
+    """Estate-held plots (unsold / unallocated) in the consolidated sheet."""
+    if not owner_name:
+        return False
+    lowered = owner_name.strip().lower()
+    return "unsold" in lowered or "unallocated" in lowered
+
+
+def normalize_resident_flag(raw: str | None) -> OccupancyType:
+    """
+    Map Excel ``Res?`` column to occupancy type.
+
+    R = resident (lives on plot), V = vacant/unsold, blank = non-resident owner.
+    """
+    token = (raw or "").strip().upper()
+    if token == "R":
+        return "resident"
+    if token == "V":
+        return "vacant"
+    return "non_resident"
+
+
+def occupancy_type_for_row(row: ConsolidatedPlotRow) -> OccupancyType:
+    """Derive occupancy from Res? and title-holder name."""
+    if is_unallocated_plot(row.owner_name):
+        return "vacant"
+    return normalize_resident_flag(row.resident)
+
+
+def plot_status_for_occupancy(occupancy: OccupancyType) -> str:
+    """Plot registry status aligned with SilverBirch sold vs available inventory."""
+    return "available" if occupancy == "vacant" else "occupied"
+
+
+def zone_code_from_excel(zone: str | None) -> str | None:
+    if not zone or not str(zone).strip():
+        return None
+    digits = "".join(ch for ch in str(zone).strip() if ch.isdigit())
+    if not digits:
+        return None
+    return f"Z{digits}"
+
+
+def plot_coordinates_payload(row: ConsolidatedPlotRow, occupancy: OccupancyType) -> dict[str, Any]:
+    return {
+        "occupancy_type": occupancy,
+        "excel_res": (row.resident or "").strip().upper() or None,
+        "zone": row.zone,
+        "plots_held": row.plots_count,
+        "source_sheet": row.source_sheet,
+        "source_row": row.source_row,
+    }
+
+
+def member_address_for_row(row: ConsolidatedPlotRow) -> str:
+    parts = [f"Plot {row.plot_number}"]
+    if row.zone:
+        parts.append(f"Zone {row.zone}")
+    return ", ".join(parts)
 
 
 def detect_consolidated_sheet(sheet_names: list[str]) -> Optional[str]:
@@ -193,9 +257,17 @@ def parse_estate_workbook(file_path: str | Path) -> EstateWorkbookParseResult:
 __all__ = [
     "ConsolidatedPlotRow",
     "EstateWorkbookParseResult",
+    "OccupancyType",
     "parse_estate_workbook",
     "member_number_for_plot",
     "synthetic_member_email",
     "owner_name_parts",
+    "is_unallocated_plot",
+    "normalize_resident_flag",
+    "occupancy_type_for_row",
+    "plot_status_for_occupancy",
+    "zone_code_from_excel",
+    "plot_coordinates_payload",
+    "member_address_for_row",
     "CONSOLIDATED_SHEET_NAMES",
 ]

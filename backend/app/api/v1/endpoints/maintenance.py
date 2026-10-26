@@ -22,6 +22,7 @@ from app.core.deps import (
     get_current_user,
     get_request_estate_id,
     is_privileged,
+    require_roles,
 )
 from app.db.session import get_db
 from app.models.maintenance import Asset, MaintenanceRequest, MaintenanceWorkOrder, Vendor
@@ -221,7 +222,7 @@ async def update_maintenance_request(
 @router.get("/work-orders", response_model=List[WorkOrderResponse])
 async def list_work_orders(
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
     status: Optional[str] = None,
@@ -252,7 +253,7 @@ async def list_work_orders(
 async def create_work_order(
     order_data: WorkOrderCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
     """
     Create a new work order.
@@ -281,7 +282,7 @@ async def create_work_order(
 async def get_work_order(
     order_id: int,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
     """
     Get a specific work order.
@@ -312,7 +313,7 @@ async def update_work_order(
     order_id: int,
     order_data: WorkOrderUpdate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
     """
     Update a work order.
@@ -352,7 +353,7 @@ async def update_work_order(
 @router.get("/vendors", response_model=List[VendorResponse])
 async def list_vendors(
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
@@ -376,7 +377,7 @@ async def list_vendors(
 async def create_vendor(
     vendor_data: VendorCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
     """
     Create a new vendor.
@@ -399,7 +400,7 @@ async def create_vendor(
 async def get_vendor(
     vendor_id: int,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
     """
     Get a specific vendor.
@@ -428,7 +429,7 @@ async def update_vendor(
     vendor_id: int,
     vendor_data: VendorUpdate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
     """
     Update a vendor.
@@ -466,7 +467,7 @@ async def update_vendor(
 @router.get("/assets", response_model=List[AssetResponse])
 async def list_assets(
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
@@ -490,7 +491,7 @@ async def list_assets(
 async def create_asset(
     asset_data: AssetCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
     """
     Create a new asset.
@@ -513,7 +514,7 @@ async def create_asset(
 async def get_asset(
     asset_id: int,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
     """
     Get a specific asset.
@@ -542,7 +543,7 @@ async def update_asset(
     asset_id: int,
     asset_data: AssetUpdate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
     """
     Update an asset.

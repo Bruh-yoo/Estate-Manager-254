@@ -14,10 +14,12 @@ All endpoints require authentication via JWT token and appropriate permissions.
 from typing import Any, List
 
 from fastapi import Query, APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, require_permissions
 from app.db.session import get_db
+from app.models.property import PlotOwner
 from app.models.user import User
 from app.schemas.property import (
     PlotCreate,
@@ -25,6 +27,7 @@ from app.schemas.property import (
     PlotResponse,
     PlotDetailResponse,
 )
+from app.api.v1.plot_serializers import plot_detail_response, plot_response
 from app.services.property import PropertyService
 
 # Create router for property endpoints
@@ -40,23 +43,27 @@ async def get_plots(
     _: List[str] = Depends(require_permissions("properties:read")),
 ) -> Any:
     """
-    Get all plots.
+    Get plots.
 
-    Returns a paginated list of all properties in the estate.
-    Requires 'properties:read' permission.
-
-    Args:
-        skip: Number of records to skip (for pagination)
-        limit: Maximum number of records to return
-        db: Database session
-        current_user: Authenticated user (loaded from JWT token)
-
-    Returns:
-        List of PlotResponse objects
+    Staff (admin/finance/board/superadmin) see the estate inventory.
+    Members only see plots they own.
     """
     service = PropertyService(db)
-    plots = await service.get_all_plots(skip=skip, limit=limit)
-    return [PlotResponse.model_validate(p) for p in plots]
+    role_names = {ur.role.name for ur in (current_user.roles or []) if ur.role}
+    staff = role_names & {"superadmin", "admin", "finance", "board"}
+    if staff:
+        plots = await service.get_all_plots(skip=skip, limit=limit)
+        return [plot_response(p) for p in plots]
+
+    owned = await db.execute(
+        select(PlotOwner.plot_id).where(PlotOwner.member_id == current_user.id)
+    )
+    plot_ids = [row[0] for row in owned.all()]
+    if not plot_ids:
+        return []
+    plots = await service.get_all_plots(skip=0, limit=1000)
+    owned_plots = [p for p in plots if p.id in plot_ids]
+    return [plot_response(p) for p in owned_plots[skip : skip + limit]]
 
 
 @router.get("/{plot_id}", response_model=PlotDetailResponse)
@@ -93,7 +100,7 @@ async def get_plot(
             detail="You do not have permission to view this property",
         )
 
-    return PlotDetailResponse.model_validate(plot)
+    return plot_detail_response(plot)
 
 
 @router.post("", response_model=PlotResponse, status_code=status.HTTP_201_CREATED)
@@ -121,7 +128,7 @@ async def create_plot(
 
     try:
         plot = await service.create_plot(plot_data)
-        return PlotResponse.model_validate(plot)
+        return plot_response(plot)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -164,7 +171,7 @@ async def update_plot(
             detail="Plot not found",
         )
 
-    return PlotResponse.model_validate(plot)
+    return plot_response(plot)
 
 
 @router.delete("/{plot_id}", status_code=status.HTTP_204_NO_CONTENT)

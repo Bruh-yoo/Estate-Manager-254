@@ -15,6 +15,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/store/authStore';
 import { authApi } from '@/lib/api/auth';
 import type { SilverBirchRole } from '@/types';
+import { ROLE_HOME } from '@/lib/rbac';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -52,14 +53,7 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 
 // ─── Role → Portal Route Mapping ─────────────────────────────────────────────
 
-const ROLE_ROUTES: Record<SilverBirchRole, string> = {
-  superadmin: '/estate-manager-dashboard',
-  admin: '/estate-manager-dashboard',
-  finance: '/financial-management',
-  board: '/board-portal',
-  security: '/security-portal',
-  member: '/member-portal',
-};
+const ROLE_ROUTES = ROLE_HOME;
 
 // ─── Login Form ───────────────────────────────────────────────────────────────
 
@@ -86,8 +80,10 @@ function LoginForm() {
       }
 
       const role = (state.user?.role ?? 'member') as SilverBirchRole;
+      const dest = ROLE_ROUTES[role] ?? '/estate-manager-dashboard';
       toast.success(`Welcome back! Redirecting to your portal…`);
-      router.push(ROLE_ROUTES[role] ?? '/estate-manager-dashboard');
+      // Full navigation so edge middleware sees HttpOnly cookies set on login
+      window.location.assign(dest);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Invalid credentials. Please try again.';
       toast.error(message);
@@ -121,7 +117,7 @@ function LoginForm() {
           id="email"
           type="email"
           autoComplete="email"
-          placeholder="you@silverbirch.co.ke"
+          placeholder="admin@silverbirch.estate"
           aria-invalid={!!errors.email}
           {...register('email')}
         />
@@ -268,7 +264,7 @@ function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         <Input
           id="reg-email"
           type="email"
-          placeholder="you@silverbirch.co.ke"
+          placeholder="admin@silverbirch.estate"
           aria-invalid={!!errors.email}
           {...register('email')}
         />
@@ -452,8 +448,12 @@ export default function SignUpLoginPage() {
               />
             </div>
             <div>
-              <p className="font-bold text-foreground">{SILVERBIRCH_BRANDING.branding.display_name}</p>
-              <p className="text-xs text-muted-foreground">{SILVERBIRCH_BRANDING.branding.tagline}</p>
+              <p className="font-bold text-foreground">
+                {SILVERBIRCH_BRANDING.branding.display_name}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {SILVERBIRCH_BRANDING.branding.tagline}
+              </p>
             </div>
           </div>
 
@@ -470,11 +470,11 @@ export default function SignUpLoginPage() {
             </CardHeader>
             <CardContent>
               <Tabs value={activeTab} onValueChange={v => setActiveTab(v as 'login' | 'register')}>
-                <TabsList className="w-full mb-6">
-                  <TabsTrigger value="login" className="flex-1">
+                <TabsList className="grid h-11 w-full grid-cols-2 gap-1 mb-6 p-1">
+                  <TabsTrigger value="login" className="h-full w-full">
                     Sign In
                   </TabsTrigger>
-                  <TabsTrigger value="register" className="flex-1">
+                  <TabsTrigger value="register" className="h-full w-full">
                     Register
                   </TabsTrigger>
                 </TabsList>

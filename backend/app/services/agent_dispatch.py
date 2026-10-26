@@ -250,11 +250,12 @@ async def build_control_center_insights(
         history = _monthly_cash_history(snapshot.get("recent_transactions") or [])
         forecast = await forecast_agent.forecast_cash_flow(history, months_ahead=3)
         monthly = forecast.get("monthly_forecast") or forecast.get("forecast") or []
-        net_values = [
-            float(m.get("net", m.get("amount", 0)))
-            for m in monthly
-            if isinstance(m, dict)
-        ]
+        net_values = []
+        for m in monthly:
+            if not isinstance(m, dict):
+                continue
+            raw = m.get("net", m.get("amount", 0))
+            net_values.append(float(raw if raw is not None else 0))
         min_net = min(net_values) if net_values else 0
         if net_values and min_net < 0:
             insights.append(

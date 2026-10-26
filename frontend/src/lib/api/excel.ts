@@ -2,8 +2,7 @@
  * Excel import API — validate, preview, and import spreadsheets
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-const FULL_API_URL = `${API_BASE_URL}/api/v1`;
+import { getApiV1BaseUrl } from './base-url';
 
 export interface ExcelValidateResult {
   valid: boolean;
@@ -81,7 +80,7 @@ async function uploadExcel<T>(
     });
   }
 
-  const response = await fetch(`${FULL_API_URL}${endpoint}`, {
+  const response = await fetch(`${getApiV1BaseUrl()}${endpoint}`, {
     method: 'POST',
     credentials: 'include',
     body: formData,
@@ -117,7 +116,7 @@ export const excelApi = {
   },
 
   listImports(limit = 50): Promise<ExcelImportHistoryItem[]> {
-    return fetch(`${FULL_API_URL}/excel/imports?limit=${limit}`, {
+    return fetch(`${getApiV1BaseUrl()}/excel/imports?limit=${limit}`, {
       credentials: 'include',
     }).then(async response => {
       const payload = await response.json();
@@ -141,7 +140,7 @@ export const excelApi = {
     formData.append('sheet_mappings', JSON.stringify(sheetMappings));
     formData.append('preview_only', String(previewOnly));
 
-    return fetch(`${FULL_API_URL}/excel/import`, {
+    return fetch(`${getApiV1BaseUrl()}/excel/import`, {
       method: 'POST',
       credentials: 'include',
       body: formData,

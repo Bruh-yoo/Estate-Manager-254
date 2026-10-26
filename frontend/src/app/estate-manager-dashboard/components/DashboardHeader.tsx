@@ -33,7 +33,7 @@ export default function DashboardHeader() {
           className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
           style={{ backgroundColor: 'var(--primary)' }}
         >
-          July 2026
+          {new Date().toLocaleDateString('en-KE', { month: 'long', year: 'numeric' })}
         </span>
         <button className="btn-primary text-sm py-2 px-4">Export Report</button>
       </div>

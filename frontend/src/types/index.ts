@@ -44,10 +44,13 @@ export interface JWTClaims {
   sub: string; // userId (UUID)
   exp: number;
   permissions: string[];
+  /** Backend puts role names here (array). Prefer over heuristic derivation. */
+  roles?: string[];
   type: 'access' | 'refresh';
   email?: string;
   first_name?: string;
   last_name?: string;
+  /** Optional singular role — prefer `roles` when present. */
   role?: SilverBirchRole;
   estate_id?: number;
   estate_code?: string;
@@ -85,19 +88,57 @@ export interface SessionResponse {
 
 export type SilverBirchRole = 'superadmin' | 'admin' | 'finance' | 'board' | 'security' | 'member';
 
+/** Fallback map when JWT/session permissions are empty — mirrors backend seed. */
 export const ROLE_PERMISSIONS: Record<SilverBirchRole, Record<string, string>> = {
   superadmin: { '*': 'all' },
-  admin: { users: 'manage', settings: 'edit', reports: 'view' },
-  finance: { payments: 'manage', contributions: 'manage', reports: 'view' },
-  board: { governance: 'access', security: 'view', reports: 'view' },
-  security: { cameras: 'view', incidents: 'manage', visitors: 'manage' },
-  member: { profile: 'view', payments: 'create' },
+  admin: {
+    members: 'manage',
+    properties: 'manage',
+    contributions: 'manage',
+    payments: 'manage',
+    finance: 'read',
+    reports: 'view',
+    settings: 'edit',
+    governance: 'access',
+    security: 'view',
+    profile: 'view',
+  },
+  finance: {
+    finance: 'read',
+    payments: 'manage',
+    contributions: 'manage',
+    reports: 'view',
+    profile: 'view',
+  },
+  board: {
+    governance: 'access',
+    security: 'view',
+    reports: 'view',
+    members: 'read',
+    finance: 'read',
+    profile: 'view',
+  },
+  security: {
+    cameras: 'view',
+    incidents: 'manage',
+    visitors: 'manage',
+    security: 'view',
+    profile: 'view',
+  },
+  member: {
+    profile: 'view',
+    payments: 'read',
+    contributions: 'read',
+    properties: 'read',
+  },
 };
 
 /** Flattened permission string e.g. "payments:manage" */
 export type Permission = string;
 
 // ─── Members — matches backend/app/schemas/member.py ─────────────────────────
+
+export type OccupancyType = 'resident' | 'non_resident' | 'vacant';
 
 export interface MemberResponse {
   id: string; // UUID
@@ -110,6 +151,8 @@ export interface MemberResponse {
   last_name?: string;
   email?: string;
   phone?: string;
+  occupancy_type?: OccupancyType | null;
+  plot_zone?: string | null;
 }
 
 export interface MemberDetailResponse extends MemberResponse {
@@ -149,6 +192,9 @@ export interface PlotResponse {
   category: PlotCategory;
   type?: PlotType | null;
   status: PlotStatus;
+  zone_id?: number | null;
+  occupancy_type?: OccupancyType | null;
+  zone_code?: string | null;
 }
 
 export interface PlotDetailResponse extends PlotResponse {

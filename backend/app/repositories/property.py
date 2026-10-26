@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import noload
 
 from app.models.property import Plot, PlotOwner
 from app.repositories.base import SQLAlchemyRepository
@@ -24,9 +25,23 @@ class PlotRepository(SQLAlchemyRepository[Plot, PlotCreate, PlotUpdate]):
         """Initialize plot repository."""
         super().__init__(db, Plot)
 
-    async def get_by_plot_number(self, plot_number: str) -> Optional[Plot]:
+    async def get_by_plot_number(
+        self, plot_number: str, *, load_relationships: bool = True
+    ) -> Optional[Plot]:
         """Get plot by plot number."""
-        result = await self.db.execute(select(Plot).where(Plot.plot_number == plot_number))
+        query = select(Plot).where(Plot.plot_number == plot_number)
+        if not load_relationships:
+            query = query.options(
+                noload(Plot.owners),
+                noload(Plot.tenants),
+                noload(Plot.contributions),
+                noload(Plot.service_charges),
+                noload(Plot.zone),
+                noload(Plot.maintenance_requests),
+                noload(Plot.work_orders),
+                noload(Plot.assets),
+            )
+        result = await self.db.execute(query)
         return result.scalar_one_or_none()
 
     async def get_by_block(self, block: str, skip: int = 0, limit: int = 100):

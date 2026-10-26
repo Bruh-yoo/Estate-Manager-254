@@ -5,19 +5,36 @@
  *  - User info from Zustand authStore
  *  - Notifications panel
  *  - Search bar
- *  - SilverBirch theme
+ *  - Sidebar toggle (mobile drawer + desktop collapse)
  */
 'use client';
 import React, { useState } from 'react';
-import { Menu, Bell, Search, ChevronDown, LogOut, UserCircle } from 'lucide-react';
+import {
+  Menu,
+  PanelLeftClose,
+  PanelLeft,
+  Bell,
+  Search,
+  ChevronDown,
+  LogOut,
+  UserCircle,
+  X,
+} from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 
 interface TopbarProps {
-  onMobileMenuOpen: () => void;
   sidebarCollapsed: boolean;
+  mobileSidebarOpen: boolean;
+  onSidebarCollapse: () => void;
+  onMobileMenuToggle: () => void;
 }
 
-export default function Topbar({ onMobileMenuOpen }: TopbarProps) {
+export default function Topbar({
+  sidebarCollapsed,
+  mobileSidebarOpen,
+  onSidebarCollapse,
+  onMobileMenuToggle,
+}: TopbarProps) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const { user, logout } = useAuthStore();
@@ -32,49 +49,70 @@ export default function Topbar({ onMobileMenuOpen }: TopbarProps) {
   const roleLabel = user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : '';
 
   return (
-    <header className="h-16 bg-card border-b border-border flex items-center gap-4 px-4 lg:px-6 sticky top-0 z-30 flex-shrink-0">
-      {/* Mobile menu */}
+    <header className="h-[var(--topbar-height)] bg-card border-b border-border flex items-center gap-3 px-4 lg:px-6 sticky top-0 z-30 flex-shrink-0">
+      {/* Sidebar toggle — mobile drawer / desktop collapse */}
       <button
-        onClick={onMobileMenuOpen}
-        className="lg:hidden p-2 rounded-lg hover:bg-muted transition-colors"
-        aria-label="Open navigation menu"
+        type="button"
+        onClick={onMobileMenuToggle}
+        className="lg:hidden inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-muted transition-colors"
+        aria-label={mobileSidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+        aria-expanded={mobileSidebarOpen}
       >
-        <Menu size={20} className="text-muted-foreground" />
+        {mobileSidebarOpen ? (
+          <X size={20} className="text-muted-foreground" />
+        ) : (
+          <Menu size={20} className="text-muted-foreground" />
+        )}
+      </button>
+      <button
+        type="button"
+        onClick={onSidebarCollapse}
+        className="hidden lg:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-muted transition-colors"
+        aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-expanded={!sidebarCollapsed}
+      >
+        {sidebarCollapsed ? (
+          <PanelLeft size={20} className="text-muted-foreground" />
+        ) : (
+          <PanelLeftClose size={20} className="text-muted-foreground" />
+        )}
       </button>
 
       {/* Search */}
-      <div className="flex-1 max-w-md">
-        <div className="relative">
+      <div className="flex-1 min-w-0 max-w-xl">
+        <div className="relative flex items-center">
           <Search
             size={16}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
           />
           <input
             type="search"
             placeholder="Search members, plots, payments…"
-            className="w-full pl-9 pr-4 py-2 text-sm bg-muted rounded-lg border-0 focus:outline-none focus:ring-2 placeholder:text-muted-foreground"
+            className="h-10 w-full pl-9 pr-16 text-sm bg-muted rounded-lg border-0 focus:outline-none focus:ring-2 placeholder:text-muted-foreground"
             style={{ '--tw-ring-color': 'var(--accent)' } as React.CSSProperties}
           />
-          <kbd className="hidden md:flex absolute right-3 top-1/2 -translate-y-1/2 items-center gap-0.5 text-xs text-muted-foreground bg-border/60 px-1.5 py-0.5 rounded">
+          <kbd className="hidden md:inline-flex absolute right-3 top-1/2 -translate-y-1/2 items-center gap-0.5 text-xs text-muted-foreground bg-border/60 px-1.5 py-0.5 rounded">
             ⌘K
           </kbd>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 ml-auto">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto">
         {/* Notifications */}
         <div className="relative">
           <button
+            type="button"
             onClick={() => {
               setNotifOpen(!notifOpen);
               setUserMenuOpen(false);
             }}
-            className="relative p-2 rounded-lg hover:bg-muted transition-colors"
+            className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-muted transition-colors"
             aria-label="Notifications"
+            aria-expanded={notifOpen}
           >
             <Bell size={18} className="text-muted-foreground" />
             <span
-              className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full border-2 border-card"
+              className="absolute top-2 right-2 w-2 h-2 rounded-full border-2 border-card"
               style={{ backgroundColor: 'var(--danger)' }}
             />
           </button>
@@ -96,6 +134,7 @@ export default function Topbar({ onMobileMenuOpen }: TopbarProps) {
               </div>
               <div className="px-4 py-2.5 border-t border-border">
                 <button
+                  type="button"
                   className="text-xs font-semibold hover:underline"
                   style={{ color: 'var(--accent)' }}
                 >
@@ -109,29 +148,31 @@ export default function Topbar({ onMobileMenuOpen }: TopbarProps) {
         {/* User menu */}
         <div className="relative">
           <button
+            type="button"
             onClick={() => {
               setUserMenuOpen(!userMenuOpen);
               setNotifOpen(false);
             }}
-            className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-lg hover:bg-muted transition-colors"
+            className="flex items-center gap-2.5 h-10 pl-1 pr-2 sm:pl-2 sm:pr-3 rounded-lg hover:bg-muted transition-colors max-w-[12rem] sm:max-w-none"
+            aria-expanded={userMenuOpen}
           >
             <div
-              className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold"
+              className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-white text-xs font-bold"
               style={{
                 background: 'linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)',
               }}
             >
               {initials}
             </div>
-            <div className="hidden md:flex flex-col items-start min-w-0">
-              <span className="text-sm font-semibold text-foreground leading-tight">
+            <div className="hidden md:flex flex-col items-start min-w-0 text-left">
+              <span className="text-sm font-semibold text-foreground leading-tight truncate max-w-[140px]">
                 {displayName}
               </span>
-              <span className="text-xs text-muted-foreground leading-tight capitalize">
+              <span className="text-xs text-muted-foreground leading-tight capitalize truncate max-w-[140px]">
                 {roleLabel}
               </span>
             </div>
-            <ChevronDown size={14} className="text-muted-foreground hidden md:block" />
+            <ChevronDown size={14} className="text-muted-foreground hidden md:block shrink-0" />
           </button>
 
           {userMenuOpen && (
@@ -149,6 +190,7 @@ export default function Topbar({ onMobileMenuOpen }: TopbarProps) {
                   My Profile
                 </a>
                 <button
+                  type="button"
                   onClick={handleLogout}
                   className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-danger hover:bg-muted transition-colors"
                 >

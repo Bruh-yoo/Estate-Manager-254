@@ -119,6 +119,8 @@ class MemberResponse(BaseModel):
     last_name: Optional[str] = None
     email: Optional[str] = None
     phone: Optional[str] = None
+    occupancy_type: Optional[str] = None
+    plot_zone: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

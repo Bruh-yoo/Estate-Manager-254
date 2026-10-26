@@ -163,8 +163,7 @@ export default function ExcelImportPage() {
   const [showReconcile, setShowReconcile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const isEstateWorkbook = (name: string) =>
-    /member contributions|contrib status/i.test(name);
+  const isEstateWorkbook = (name: string) => /member contributions|contrib status/i.test(name);
 
   const refreshImportHistory = useCallback(async () => {
     try {

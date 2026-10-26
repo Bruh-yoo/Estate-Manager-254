@@ -56,9 +56,8 @@ jobs:
 
       - name: Check frontend dependencies (npm audit)
         run: |
-          cd frontend
           npm ci
-          npm audit --audit-level=moderate
+          npm audit --workspace=frontend --audit-level=moderate
 
   secret-scanning:
     runs-on: ubuntu-latest

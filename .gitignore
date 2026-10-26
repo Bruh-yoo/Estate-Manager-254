@@ -120,6 +120,8 @@ docker-compose.override.yml
 secrets/
 credentials.json
 service-account-key.json
+# Local credential pack (passwords / plot roster) — regenerate via provision script
+SilverBirch_accounts/
 
 # ─── Build Artifacts ──────────────────────────────────────────────────────
 *.o

@@ -14,7 +14,7 @@ from fastapi import Query, APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user
+from app.core.deps import require_permissions
 from app.db.session import get_db
 from app.models.governance import (
     Meeting,
@@ -47,7 +47,7 @@ router = APIRouter()
 @router.get("/meetings", response_model=List[MeetingResponse])
 async def list_meetings(
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:access")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
@@ -76,7 +76,7 @@ async def list_meetings(
 async def create_meeting(
     meeting_data: MeetingCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
     """
     Create a new meeting.
@@ -99,7 +99,7 @@ async def create_meeting(
 async def get_meeting(
     meeting_id: int,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:access")),
 ) -> Any:
     """
     Get a specific meeting.
@@ -128,7 +128,7 @@ async def update_meeting(
     meeting_id: int,
     meeting_data: MeetingUpdate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
     """
     Update a meeting.
@@ -167,7 +167,7 @@ async def add_attendee(
     meeting_id: int,
     attendee_data: MeetingAttendeeCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
     """
     Add an attendee to a meeting.
@@ -196,7 +196,7 @@ async def add_attendee(
 async def list_attendees(
     meeting_id: int,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:access")),
 ) -> Any:
     """
     List attendees for a meeting.
@@ -222,7 +222,7 @@ async def list_attendees(
 @router.get("/resolutions", response_model=List[ResolutionResponse])
 async def list_resolutions(
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:access")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
@@ -251,7 +251,7 @@ async def list_resolutions(
 async def create_resolution(
     resolution_data: ResolutionCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
     """
     Create a new resolution.
@@ -280,7 +280,7 @@ async def create_resolution(
 async def get_resolution(
     resolution_id: int,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:access")),
 ) -> Any:
     """
     Get a specific resolution.
@@ -309,7 +309,7 @@ async def vote_on_resolution(
     resolution_id: int,
     vote_data: ResolutionVoteCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
     """
     Vote on a resolution.
@@ -356,7 +356,7 @@ async def vote_on_resolution(
 @router.get("/board-roles", response_model=List[BoardRoleResponse])
 async def list_board_roles(
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:access")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
@@ -385,7 +385,7 @@ async def list_board_roles(
 async def create_board_role(
     role_data: BoardRoleCreate,
     db: AsyncSession = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
     """
     Create a new board role.

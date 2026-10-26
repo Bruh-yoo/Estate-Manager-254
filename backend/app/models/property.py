@@ -133,21 +133,21 @@ class Plot(Base):
         back_populates="plots",
         lazy="selectin"
     )
-    # Maintenance relationships
+    # Maintenance ORM schema may differ from legacy migrations; load explicitly when needed.
     maintenance_requests: Mapped[list["MaintenanceRequest"]] = relationship(
         "MaintenanceRequest",
         back_populates="plot",
-        lazy="selectin"
+        lazy="noload",
     )
     work_orders: Mapped[list["MaintenanceWorkOrder"]] = relationship(
         "MaintenanceWorkOrder",
         back_populates="plot",
-        lazy="selectin"
+        lazy="noload",
     )
     assets: Mapped[list["MaintenanceAsset"]] = relationship(
         "MaintenanceAsset",
         back_populates="plot",
-        lazy="selectin"
+        lazy="noload",
     )
 
     def __repr__(self) -> str:
