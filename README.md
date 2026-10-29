@@ -1,99 +1,98 @@
 # Estate Manager
 
-A comprehensive enterprise-grade estate management platform for Kenyan gated communities.
+Enterprise estate management for Kenyan gated communities. Monorepo with a FastAPI backend, Next.js frontend, and optional mobile/PWA scaffold.
 
-## Overview
+**Current Phase 1 tenant:** [SilverBirch Estate](docs/SILVERBIRCH_SETUP.md) — branding, staff seed accounts, Excel plot-owner logins, RBAC portals, and live estate-manager dashboard KPIs.
 
-Estate Manager is a complete monorepo solution providing:
+## Stack
 
-- Frontend: Next.js 16 + TypeScript + Tailwind CSS
-- Backend: FastAPI with PostgreSQL
-- Mobile: React Native with PWA support
-- AI: EstateGPT and specialist AI agents
-- Security: Security Operations Center (SOC)
-- Governance: Complete board management system
+| Layer | Tech |
+|-------|------|
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS (port `4028`) |
+| Backend | FastAPI, SQLAlchemy async, Alembic, PostgreSQL |
+| Jobs | Celery worker + beat, Redis |
+| AI | EstateGPT and specialist agents (Weaviate-backed RAG) |
+| Ops | Docker Compose, Makefile targets |
 
-## Current Status (2026-09-22)
+## Quick start
 
-| Area | Status | Notes |
-|------|--------|-------|
-| Backend API | Verified | 186/193 tests pass (96.4%). See FINAL_RELEASE_ACCEPTANCE_REPORT.md |
-| Frontend | Runnable | Verified in Docker (port 4028) and npm run dev |
-| Mobile | Prototype | Expo scaffold only |
-| AI agents | Security Tested | Weaviate integrated, multi-tenant security implemented |
-| Test coverage | Partial | 186/193 passing. Target 95% not met |
-| Security | Audited | Red-team audit done. DHI migration complete. Bandit clean |
-| Kubernetes | Incomplete | Base manifests present |
-| Terraform | Incomplete | VPC scaffold only |
-| CI deploy job | Gated | Exits cleanly without SSH secrets |
-| Celery workers | In compose | worker and beat services defined |
-| Docker Hardened Images | Migrated | Backend uses dhi.io/python:3.11.16-debian13 |
+```bash
+# Infra + API (see docker-compose.yml)
+make up
+make verify
 
-## Recent Changes
+# Frontend
+cd frontend && npm install && npm run dev
+# → http://localhost:4028
+```
 
-### Security & Audit (2026-09-20 to 2026-09-22)
-- Red-Team Static Security Audit completed (RED_TEAM_STATIC_AUDIT_REPORT.md)
-- DHI Migration: Backend to dhi.io/python:3.11.16-debian13 (DHI_MIGRATION_REPORT.md)
-- Weaviate Implementation: Full vector store with multi-tenant security
+Copy `.env.example` / `frontend/.env.local.example` and set secrets before running outside Compose. Backend install path used by CI/Docker:
 
-### AI Production Readiness (2026-08-23)
-- Weaviate v4 client migration
-- Production RAG path fixed (no ChromaDB in production)
-- Health routes: /health/ai, /health/ai/ready
+```bash
+pip install -r backend/requirements.lock.txt -r backend/requirements-dev.txt
+```
 
-### Release Acceptance (2026-09-11)
-- 186/193 tests passing (7 failures in BOLA/IDOR and RBAC)
-- 125/125 security tests passing
-- Verdict: CONDITIONALLY READY
+## SilverBirch tenant
+
+One-shot migrate → seed → Excel import → plot-member backfill → local credential export:
+
+```bash
+make provision-silverbirch
+# or: cd backend && python3 scripts/provision_silverbirch_backend.py
+```
+
+Details (roles, Excel occupancy rules, finance settings, APIs): **[docs/SILVERBIRCH_SETUP.md](docs/SILVERBIRCH_SETUP.md)**.
+
+Staff and plot-owner passwords come from env (`SEED_DEFAULT_PASSWORD`, `EXCEL_MEMBER_DEFAULT_PASSWORD`). The generated pack under `SilverBirch_accounts/` is **gitignored** — do not commit it.
+
+### Roles (RBAC)
+
+| Role | Home portal |
+|------|-------------|
+| `admin` | Estate manager dashboard |
+| `finance` | Financial management |
+| `board` | Board portal |
+| `security` | Security portal |
+| `member` | Member portal (includes `plot.*@silverbirch.estate` owners) |
+
+API enforces JWT roles + DB permissions; the UI uses middleware, Sidebar, and `RequireRole`. After login, users land on their role home.
+
+## What’s in place
+
+- **Auth / tenancy** — JWT + cookie session, estate-scoped data, MFA for privileged roles (skippable locally via `SKIP_PRIVILEGED_MFA_ENROLLMENT`)
+- **Excel estate workbook** — import consolidated contrib status into plots, members, zones, contributions; formula text stored for audit
+- **Dashboard** — live KPIs from `GET /api/v1/dashboard/kpis` (inventory, residency, arrears, work orders, visitors)
+- **Finance** — contributions, payments, QuickBooks wiring
+- **Governance / security / AI** — board flows, SOC surfaces, EstateGPT agents
+
+Migrations through `013_rbac_role_permissions` (zones, plot zone, RBAC permissions).
+
+## Makefile
+
+```text
+make up                    # Start Compose services
+make down                  # Stop services
+make logs                  # Follow logs
+make verify                # Health checks (API, Redis, Celery)
+make rebuild               # down → build → up → verify
+make provision-silverbirch # Seed SilverBirch + Excel members (local only)
+```
 
 ## Documentation
 
-### Security & Audit Reports
-- RED_TEAM_STATIC_AUDIT_REPORT.md
-- DHI_MIGRATION_REPORT.md
-- WEAVIATE_IMPLEMENTATION_COMPLETE.md
+| Doc | Purpose |
+|-----|---------|
+| [docs/SILVERBIRCH_SETUP.md](docs/SILVERBIRCH_SETUP.md) | Phase 1 tenant setup and provision |
+| [docs/architecture.md](docs/architecture.md) | System architecture |
+| [docs/api.md](docs/api.md) | API overview |
+| [docs/deployment.md](docs/deployment.md) | Deployment |
+| [backend/README.md](backend/README.md) | Backend install & tests |
+| [frontend/README.md](frontend/README.md) | Frontend install & runtime |
+| [SECURITY.md](SECURITY.md) | Security policy |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution guide |
 
-### Final Reports
-- docs/FINAL_AI_PRODUCTION_READINESS_REPORT.md
-- docs/FINAL_RELEASE_ACCEPTANCE_REPORT.md
-- docs/DOCUMENTATION_AUDIT_REPORT.md
-- docs/IMPLEMENTATION_PROGRESS.md
-
-### Core Docs
-- docs/deployment.md
-- docs/api.md
-- docs/architecture.md
-
-### Module READMEs
-- backend/README.md
-- frontend/README.md
-- notifications/README.md
-- quickbooks/README.md
-- reporting/README.md
-- security/README.md
-- terraform/README.md
-- tests/README.md
-
-### Audit Artifacts
-- audit_diff.txt
-- backend/baseline_test_results.txt
-- backend/bandit_audit.json
-- backend/celerybeat-schedule
-- backend/alembic/versions/008_estate_tenant_lockout.py
-- backend/alembic/versions/009_pending_mfa_secret.py
-
-## Makefile Targets
-
-make up          # Start all services
-make down        # Stop all services
-make logs        # View logs
-make verify      # Check service status and health
-make rebuild     # Full rebuild cycle
+Historical audit / release reports live under `docs/` and the repo root (e.g. `docs/FINAL_RELEASE_ACCEPTANCE_REPORT.md`). Treat dated pass rates there as snapshots, not live CI status.
 
 ## License
 
-MIT License
-
-## Contributing
-
-See CONTRIBUTING.md
+MIT — see [LICENSE](LICENSE).
