@@ -12,10 +12,12 @@ from typing import Any, Optional
 from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_roles
 from app.quickbooks import qb_oauth
 
-router = APIRouter()
+router = APIRouter(
+    dependencies=[Depends(require_roles("admin", "finance", "superadmin"))]
+)
 
 
 # Request/Response schemas

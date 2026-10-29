@@ -1,6 +1,6 @@
 /**
  * SilverBirch Estate Manager — KPI Bento Grid
- * Collection rate & arrears from live finance metrics
+ * Live counts from /dashboard/kpis + finance levy metrics (Excel-backed contributions).
  */
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
@@ -20,6 +20,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { financeApi } from '@/lib/api/finance';
+import { dashboardApi } from '@/lib/api/dashboard';
 
 function useAnimatedCounter(target: number, duration = 1.5) {
   const motionValue = useMotionValue(0);
@@ -90,23 +91,43 @@ const cardVariants = {
 };
 
 export default function KPIBentoGrid() {
-  const { data: metrics, isLoading } = useQuery({
+  const { data: kpis, isLoading: kpisLoading } = useQuery({
+    queryKey: ['dashboard-kpis'],
+    queryFn: () => dashboardApi.getKpis(),
+    staleTime: 60_000,
+  });
+
+  const { data: metrics, isLoading: metricsLoading } = useQuery({
     queryKey: ['finance-metrics'],
     queryFn: () => financeApi.getLevyMetrics(),
     staleTime: 60_000,
   });
 
+  const isLoading = kpisLoading || metricsLoading;
+
+  const excelAsOf = kpis?.contributions_as_of
+    ? new Date(kpis.contributions_as_of).toLocaleDateString('en-KE', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      })
+    : null;
+
   const KPI_CARDS = [
     {
       id: 'kpi-occupancy',
-      label: 'Occupancy Rate',
-      value: '83.3%',
-      sub: '10 of 12 plots occupied',
-      trend: '+2.1% vs last month',
+      label: 'Plot inventory',
+      value: kpis ? `${kpis.inventory_occupied_rate.toFixed(1)}%` : '—',
+      sub: kpis
+        ? `${kpis.sold_plots} sold · ${kpis.resident_plots} residents · ${kpis.vacant_plots} vacant (${kpis.total_plots} total)`
+        : 'Loading…',
+      trend: kpis
+        ? `${kpis.live_in_rate.toFixed(1)}% live-in · Excel ${excelAsOf ?? 'import'}`
+        : 'From workbook',
       trendUp: true,
       icon: Building2,
       variant: 'hero',
-      href: '/property-tenant-management',
+      href: '/properties',
       color: 'primary',
     },
     {
@@ -116,7 +137,7 @@ export default function KPIBentoGrid() {
       sub: metrics
         ? `${fmtKesShort(metrics.totalCollected)} of ${fmtKesShort(metrics.totalBilled)} billed`
         : 'Loading…',
-      trend: metrics?.summary ? 'From live levy + GL data' : 'From levy records',
+      trend: excelAsOf ? `Contributions as of ${excelAsOf}` : 'From levy records',
       trendUp: metrics ? metrics.collectionRate >= 70 : true,
       icon: TrendingUp,
       variant: 'normal',
@@ -138,10 +159,14 @@ export default function KPIBentoGrid() {
     {
       id: 'kpi-workorders',
       label: 'Open Work Orders',
-      value: '5',
-      sub: '1 critical, 2 high priority',
-      trend: '+2 since yesterday',
-      trendUp: false,
+      value: kpis ? String(kpis.open_work_orders) : '—',
+      sub: kpis
+        ? kpis.open_work_orders === 0
+          ? 'No open work orders'
+          : `${kpis.critical_work_orders} critical · ${kpis.high_priority_work_orders} high`
+        : 'Loading…',
+      trend: kpis && kpis.open_work_orders > 0 ? 'Maintenance queue' : 'All clear',
+      trendUp: kpis ? kpis.open_work_orders === 0 : true,
       icon: Wrench,
       variant: 'normal',
       href: '/maintenance-work-orders',
@@ -150,21 +175,28 @@ export default function KPIBentoGrid() {
     {
       id: 'kpi-leases',
       label: 'Expiring Leases',
-      value: '2',
-      sub: 'Within 30 days',
-      trend: 'A102 & C102 expiring',
-      trendUp: false,
+      value: kpis ? String(kpis.leases_expiring_30d) : '—',
+      sub:
+        kpis && kpis.leases_expiring_30d > 0
+          ? (kpis.expiring_lease_summary ?? 'Within 30 days')
+          : 'None in next 30 days',
+      trend: 'Active tenant leases',
+      trendUp: kpis ? kpis.leases_expiring_30d === 0 : true,
       icon: FileText,
       variant: 'normal',
-      href: '/property-tenant-management',
+      href: '/properties',
       color: 'info',
     },
     {
       id: 'kpi-visitors',
       label: "Today's Visitors",
-      value: '14',
-      sub: '9 checked in, 5 pending',
-      trend: '+3 vs yesterday avg',
+      value: kpis ? String(kpis.visitors_today) : '—',
+      sub: kpis
+        ? kpis.visitors_today === 0
+          ? 'No registrations today'
+          : `${kpis.visitors_checked_in} checked in · ${kpis.visitors_pending} pending`
+        : 'Loading…',
+      trend: 'Visitor registrations',
       trendUp: true,
       icon: ShieldCheck,
       variant: 'normal',
@@ -174,13 +206,15 @@ export default function KPIBentoGrid() {
     {
       id: 'kpi-residents',
       label: 'Active Members',
-      value: '10',
-      sub: '8 owners, 2 tenants',
-      trend: 'Stable',
+      value: kpis ? String(kpis.active_members) : '—',
+      sub: kpis
+        ? `${kpis.resident_members} residents · ${kpis.non_resident_members} non-residents · ${kpis.active_tenants} tenants`
+        : 'Loading…',
+      trend: excelAsOf ? `Title holders · Excel ${excelAsOf}` : 'Member registry',
       trendUp: true,
       icon: Users,
       variant: 'normal',
-      href: '/property-tenant-management',
+      href: '/members',
       color: 'primary',
     },
   ];
@@ -233,8 +267,11 @@ export default function KPIBentoGrid() {
                   >
                     <Icon size={18} style={{ color: colors.iconColor }} />
                   </div>
-                  <Badge variant={card.trendUp ? 'success' : 'destructive'} className="text-xs">
-                    {card.trendUp ? '↑' : '↓'} {card.trend}
+                  <Badge
+                    variant={card.trendUp ? 'success' : 'destructive'}
+                    className="text-xs max-w-[55%] truncate"
+                  >
+                    {card.trend}
                   </Badge>
                 </div>
                 <p className="metric-label mb-1">{card.label}</p>

@@ -22,8 +22,6 @@ import {
   Wrench,
   Home,
   Shield,
-  ChevronLeft,
-  ChevronRight,
   Settings,
   LogOut,
   Users,
@@ -46,7 +44,6 @@ import Icon from '@/components/ui/AppIcon';
 interface SidebarProps {
   collapsed: boolean;
   mobileOpen: boolean;
-  onCollapse: () => void;
   onMobileClose: () => void;
   activeRoute?: string;
 }
@@ -212,18 +209,15 @@ const NAV_ITEMS: NavItem[] = [
 export default function Sidebar({
   collapsed,
   mobileOpen,
-  onCollapse,
   onMobileClose,
   activeRoute,
 }: SidebarProps) {
   const { user, logout } = useAuthStore();
   const estateProfile = useEstateStore(s => s.profile) ?? getDefaultSilverBirchProfile();
-  const logoUrl =
-    estateProfile.branding.logo_url ?? SILVERBIRCH_BRANDING.branding.logo_url;
+  const logoUrl = estateProfile.branding.logo_url ?? SILVERBIRCH_BRANDING.branding.logo_url;
   const displayName =
     estateProfile.branding.display_name ?? estateProfile.name ?? SILVERBIRCH_BRANDING.name;
-  const tagline =
-    estateProfile.branding.tagline ?? SILVERBIRCH_BRANDING.branding.tagline;
+  const tagline = estateProfile.branding.tagline ?? SILVERBIRCH_BRANDING.branding.tagline;
   const role = user?.role ?? 'member';
 
   // Filter nav items by role
@@ -240,7 +234,8 @@ export default function Sidebar({
 
   const sidebarClasses = [
     'fixed left-0 top-0 z-50 h-full flex flex-col shadow-xl sidebar-transition',
-    collapsed ? 'w-16' : 'w-60',
+    'w-[var(--sidebar-width)]',
+    collapsed ? 'lg:w-[var(--sidebar-collapsed)]' : 'lg:w-[var(--sidebar-width)]',
     mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
   ].join(' ');
 
@@ -253,7 +248,7 @@ export default function Sidebar({
     <aside className={sidebarClasses} style={{ backgroundColor: 'var(--primary)' }}>
       {/* Logo */}
       <div
-        className={`flex items-center gap-3 px-4 py-4 border-b border-white/10 min-h-[64px] ${collapsed ? 'justify-center' : ''}`}
+        className={`flex items-center gap-3 px-4 border-b border-white/10 h-[var(--topbar-height)] shrink-0 ${collapsed ? 'justify-center px-2' : ''}`}
       >
         <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden">
           <Image
@@ -301,6 +296,7 @@ export default function Sidebar({
                   onClick={onMobileClose}
                   className={[
                     'flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150 group relative',
+                    collapsed ? 'justify-center px-2' : '',
                     isActive ? 'text-white' : 'text-white/60 hover:text-white',
                   ].join(' ')}
                   style={isActive ? { backgroundColor: 'rgba(53,168,57,0.25)' } : undefined}
@@ -359,21 +355,6 @@ export default function Sidebar({
         >
           <LogOut size={18} />
           {!collapsed && <span className="text-sm font-medium">Sign Out</span>}
-        </button>
-
-        {/* Collapse toggle — desktop only */}
-        <button
-          onClick={onCollapse}
-          className="hidden lg:flex items-center gap-3 px-3 py-2.5 rounded-lg w-full text-white/40 hover:text-white/80 transition-all duration-150 mt-2"
-          onMouseEnter={e => {
-            (e.currentTarget as HTMLElement).style.backgroundColor = 'rgba(255,255,255,0.08)';
-          }}
-          onMouseLeave={e => {
-            (e.currentTarget as HTMLElement).style.backgroundColor = '';
-          }}
-        >
-          {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-          {!collapsed && <span className="text-xs font-medium text-white/40">Collapse</span>}
         </button>
       </div>
     </aside>

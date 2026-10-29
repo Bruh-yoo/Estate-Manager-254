@@ -94,6 +94,18 @@ const COLUMNS: ColumnDef<MemberResponse>[] = [
     ),
   },
   {
+    key: 'occupancy_type',
+    label: 'Occupancy',
+    sortable: true,
+    render: row => {
+      const t = row.occupancy_type;
+      if (!t) return <span className="text-muted-foreground text-sm">—</span>;
+      const label =
+        t === 'resident' ? 'Resident' : t === 'non_resident' ? 'Non-resident' : 'Vacant';
+      return <Badge variant={t === 'resident' ? 'success' : 'info'}>{label}</Badge>;
+    },
+  },
+  {
     key: 'status',
     label: 'Status',
     sortable: true,

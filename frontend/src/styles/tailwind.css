@@ -100,7 +100,10 @@
     font-variant-numeric: tabular-nums;
   }
   .sidebar-transition {
-    transition: width 300ms ease, transform 300ms ease;
+    transition:
+      width 300ms ease,
+      transform 300ms ease,
+      padding-left 300ms ease;
   }
   .fade-in {
     animation: fadeIn 200ms ease forwards;

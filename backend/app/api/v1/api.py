@@ -33,6 +33,7 @@ from app.api.v1.endpoints import (
     gate,
     ai_estategpt,
     estates,
+    dashboard,
 )
 from fastapi import APIRouter
 
@@ -52,6 +53,7 @@ api_router.include_router(
 api_router.include_router(payments.router, prefix="/payments", tags=["payments"])
 api_router.include_router(finance.router, prefix="/finance", tags=["finance"])
 api_router.include_router(estates.router, prefix="/estates", tags=["estates"])
+api_router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
 api_router.include_router(
     maintenance.router, prefix="/maintenance", tags=["maintenance"]
 )

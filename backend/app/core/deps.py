@@ -191,6 +191,10 @@ def require_permissions(*required_permissions: str):
         user_service = UserService(db)
         user_permissions = await user_service.get_user_permissions(current_user.id)
 
+        # Superadmin wildcard — matches seed `*:all` and frontend `*:all` bypass.
+        if "*:all" in user_permissions or "*" in user_permissions:
+            return user_permissions
+
         missing_permissions = [
             perm for perm in required_permissions
             if perm not in user_permissions

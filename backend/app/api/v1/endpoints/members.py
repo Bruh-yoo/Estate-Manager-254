@@ -38,6 +38,12 @@ from app.services.member import MemberService
 router = APIRouter()
 
 
+def _excel_profile(member) -> dict:
+    contact = member.emergency_contact if isinstance(member.emergency_contact, dict) else {}
+    workbook = contact.get("excel_workbook")
+    return workbook if isinstance(workbook, dict) else {}
+
+
 def _member_response(member) -> MemberResponse:
     """Build member response including linked user profile fields."""
     response = MemberResponse.model_validate(member)
@@ -47,6 +53,9 @@ def _member_response(member) -> MemberResponse:
         response.last_name = user.last_name
         response.email = user.email
         response.phone = user.phone
+    profile = _excel_profile(member)
+    response.occupancy_type = profile.get("occupancy_type")
+    response.plot_zone = profile.get("zone")
     return response
 
 
@@ -70,7 +79,7 @@ async def get_members(
     estate_id: Optional[int] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("members:read")),
+    _perms: List[str] = Depends(require_permissions("members:read")),
 ) -> Any:
     """
     Get all members.
@@ -85,11 +94,16 @@ async def get_members(
 
     from app.models.member import Member as _Member
 
-    # Prefer validated resolver (rejects cross-tenant ?estate_id=)
-    _ = estate_id  # accepted for OpenAPI; scope comes from request + user
+    # estate_id is accepted for OpenAPI; scope comes from request + user
+    _ = (_perms, estate_id)
     scope = get_request_estate_id(request, current_user)
     query = _select(_Member)
     query = apply_estate_filter(query, _Member, scope)
+    # Residents must not enumerate the full roster — only staff/board.
+    role_names = {ur.role.name for ur in (current_user.roles or []) if ur.role}
+    staff_roster = role_names & {"superadmin", "admin", "finance", "board"}
+    if not staff_roster:
+        query = query.where(_Member.id == current_user.id)
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
     members = list(result.scalars().all())

@@ -166,7 +166,11 @@ describe('apiClient', () => {
   const mockResponse = (payload: unknown, status: number) => ({
     status,
     ok: status >= 200 && status < 300,
-    json: async () => payload,
+    headers: {
+      get: (name: string) => (name.toLowerCase() === 'content-type' ? 'application/json' : null),
+    },
+    json: async () => (payload === '' ? {} : payload),
+    text: async () => (typeof payload === 'string' ? payload : JSON.stringify(payload)),
   });
 
   afterEach(() => {

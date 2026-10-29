@@ -31,9 +31,13 @@ class PropertyService:
         """Get plot by ID."""
         return await self.plot_repository.get(plot_id)
 
-    async def get_plot_by_number(self, plot_number: str) -> Optional[Plot]:
+    async def get_plot_by_number(
+        self, plot_number: str, *, load_relationships: bool = True
+    ) -> Optional[Plot]:
         """Get plot by plot number."""
-        return await self.plot_repository.get_by_plot_number(plot_number)
+        return await self.plot_repository.get_by_plot_number(
+            plot_number, load_relationships=load_relationships
+        )
 
     async def get_plots_by_block(self, block: str, skip: int = 0, limit: int = 100) -> list[Plot]:
         """Get all plots in a block."""
@@ -45,7 +49,7 @@ class PropertyService:
         plots = await self.plot_repository.get_all(skip=skip, limit=limit)
         return list(plots)
 
-    async def create_plot(self, plot_data: PlotCreate) -> Plot:
+    async def create_plot(self, plot_data: PlotCreate, *, commit: bool = True) -> Plot:
         """
         Create a new plot.
 
@@ -57,11 +61,13 @@ class PropertyService:
         if existing:
             raise ValueError("Plot number already in use")
 
-        return await self.plot_repository.create(plot_data)
+        return await self.plot_repository.create(plot_data, commit=commit)
 
-    async def update_plot(self, plot_id: int, plot_data: PlotUpdate) -> Optional[Plot]:
+    async def update_plot(
+        self, plot_id: int, plot_data: PlotUpdate, *, commit: bool = True
+    ) -> Optional[Plot]:
         """Update plot data."""
-        return await self.plot_repository.update(plot_id, plot_data)
+        return await self.plot_repository.update(plot_id, plot_data, commit=commit)
 
     async def delete_plot(self, plot_id: int) -> bool:
         """Delete a plot."""

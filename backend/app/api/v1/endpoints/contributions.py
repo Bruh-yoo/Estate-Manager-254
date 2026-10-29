@@ -46,7 +46,7 @@ async def get_contributions(
     estate_id: Optional[int] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("contributions:read")),
+    _perms: List[str] = Depends(require_permissions("contributions:read")),
 ) -> Any:
     """
     Get all contributions.
@@ -58,7 +58,7 @@ async def get_contributions(
 
     from app.models.finance import Contribution as _Contribution
 
-    _ = estate_id
+    _ = (_perms, estate_id)
     scope = get_request_estate_id(request, current_user)
     query = _select(_Contribution)
     query = apply_estate_filter(query, _Contribution, scope)

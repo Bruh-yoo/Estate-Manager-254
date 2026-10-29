@@ -185,7 +185,7 @@ class SQLAlchemyRepository(
         result = await self.db.execute(query)
         return list(result.scalars().all())
 
-    async def create(self, data: CreateSchemaType) -> ModelType:
+    async def create(self, data: CreateSchemaType, *, commit: bool = True) -> ModelType:
         """
         Create a new record from schema data.
 
@@ -200,11 +200,14 @@ class SQLAlchemyRepository(
         """
         obj = cast(ModelType, self.model(**data.model_dump()))
         self.db.add(obj)
-        await self.db.commit()
-        await self.db.refresh(obj)
+        if commit:
+            await self.db.commit()
+            await self.db.refresh(obj)
+        else:
+            await self.db.flush()
         return obj
 
-    async def update(self, id: Any, data: UpdateSchemaType) -> Optional[ModelType]:
+    async def update(self, id: Any, data: UpdateSchemaType, *, commit: bool = True) -> Optional[ModelType]:
         """
         Update a record by ID.
 
@@ -227,8 +230,11 @@ class SQLAlchemyRepository(
             if hasattr(obj, field):
                 setattr(obj, field, value)
 
-        await self.db.commit()
-        await self.db.refresh(obj)
+        if commit:
+            await self.db.commit()
+            await self.db.refresh(obj)
+        else:
+            await self.db.flush()
         return obj
 
     async def delete(self, id: Any) -> bool:

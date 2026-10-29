@@ -18,9 +18,11 @@ from app.ai.agents import (
     risk_agent,
     forecast_agent,
 )
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_roles
 
-router = APIRouter()
+router = APIRouter(
+    dependencies=[Depends(require_roles("admin", "finance", "board", "superadmin"))]
+)
 logger = structlog.get_logger()
 
 

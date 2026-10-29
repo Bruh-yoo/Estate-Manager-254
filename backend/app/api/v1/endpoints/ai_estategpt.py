@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_current_user, get_db
+from app.api.dependencies import get_current_user, get_db, require_roles
 from app.core.config import settings
 from app.core.security import verify_permission
 from app.models.user import User
@@ -38,7 +38,9 @@ from app.schemas.ai import (
 )
 from app.services.estate_gpt import EstateGPT
 
-router = APIRouter()
+router = APIRouter(
+    dependencies=[Depends(require_roles("admin", "finance", "board", "superadmin"))]
+)
 
 
 # ==================== CHAT ENDPOINTS ====================

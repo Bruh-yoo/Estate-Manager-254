@@ -6,7 +6,9 @@
 import React, { useState } from 'react';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
+import RequireRole from './RequireRole';
 import { AnimatePresence } from 'framer-motion';
+import { cn } from '@/lib/utils';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -31,25 +33,32 @@ export default function AppLayout({ children, activeRoute }: AppLayoutProps) {
       <Sidebar
         collapsed={sidebarCollapsed}
         mobileOpen={mobileSidebarOpen}
-        onCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
         onMobileClose={() => setMobileSidebarOpen(false)}
         activeRoute={activeRoute}
       />
 
-      {/* Main content */}
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+      {/* Main content — offset matches fixed sidebar width on desktop */}
+      <div
+        className={cn(
+          'flex flex-col flex-1 min-w-0 overflow-hidden sidebar-transition',
+          sidebarCollapsed ? 'lg:pl-[var(--sidebar-collapsed)]' : 'lg:pl-[var(--sidebar-width)]'
+        )}
+      >
         <Topbar
-          onMobileMenuOpen={() => setMobileSidebarOpen(true)}
           sidebarCollapsed={sidebarCollapsed}
+          mobileSidebarOpen={mobileSidebarOpen}
+          onSidebarCollapse={() => setSidebarCollapsed(prev => !prev)}
+          onMobileMenuToggle={() => setMobileSidebarOpen(prev => !prev)}
         />
         <main className="flex-1 overflow-y-auto scrollbar-thin">
           <div className="max-w-screen-2xl mx-auto px-4 lg:px-6 xl:px-8 2xl:px-10 py-6">
-            <AnimatePresence mode="wait">
-              {/* ✅ Wrap children with a keyed div for animations to work */}
-              <div key={typeof window !== 'undefined' ? window.location.pathname : 'static'}>
-                {children}
-              </div>
-            </AnimatePresence>
+            <RequireRole>
+              <AnimatePresence mode="wait">
+                <div key={typeof window !== 'undefined' ? window.location.pathname : 'static'}>
+                  {children}
+                </div>
+              </AnimatePresence>
+            </RequireRole>
           </div>
         </main>
       </div>

@@ -18,7 +18,7 @@ from app.models.user import User
 
 router = APIRouter()
 
-EXCEL_IMPORT_ROLES = ("admin", "superadmin")
+EXCEL_IMPORT_ROLES = ("admin", "superadmin", "finance")
 
 
 class SheetMapping(BaseModel):
@@ -91,6 +91,7 @@ async def import_tabular_file(
             db,
             file=file,
             user_id=current_user.id,
+            user=current_user,
             request=request,
         )
     return await tabular_import_service.import_upload(
@@ -116,6 +117,7 @@ async def import_estate_workbook(
         db,
         file=file,
         user_id=current_user.id,
+        user=current_user,
         request=request,
     )
 

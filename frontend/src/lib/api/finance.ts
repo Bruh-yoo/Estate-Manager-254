@@ -304,8 +304,8 @@ export const financeApi = {
 
     try {
       [contributions, payments] = await Promise.all([
-        contributionsApi.list(0, 500),
-        paymentsApi.list(0, 500),
+        contributionsApi.list(0, 1000),
+        paymentsApi.list(0, 1000),
       ]);
     } catch {
       usingFallback = true;

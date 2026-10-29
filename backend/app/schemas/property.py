@@ -37,6 +37,7 @@ class PlotBase(BaseModel):
     category: str = Field(..., max_length=50)  # residential, commercial
     type: Optional[str] = Field(None, max_length=50)  # detached, semi-detached, apartment
     status: Optional[str] = Field(default="available", max_length=50)
+    zone_id: Optional[int] = None
     coordinates: Optional[dict] = None
     amenities: Optional[list] = None
 
@@ -65,6 +66,7 @@ class PlotUpdate(BaseModel):
     category: Optional[str] = Field(None, max_length=50)
     type: Optional[str] = Field(None, max_length=50)
     status: Optional[str] = Field(None, max_length=50)
+    zone_id: Optional[int] = None
     coordinates: Optional[dict] = None
     amenities: Optional[list] = None
 
@@ -95,6 +97,9 @@ class PlotResponse(BaseModel):
     category: str
     type: Optional[str] = None
     status: str
+    zone_id: Optional[int] = None
+    occupancy_type: Optional[str] = None
+    zone_code: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

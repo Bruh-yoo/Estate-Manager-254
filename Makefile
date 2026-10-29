@@ -1,10 +1,10 @@
 # Estate Manager - Makefile
-.PHONY: all help up down logs backend worker beat build build-backend build-workers verify redis reset install rebuild
+.PHONY: all help up down logs backend worker beat build build-backend build-workers verify redis reset install rebuild provision-silverbirch
 
 all: verify
 
 help:
-	@echo "Make targets: up down logs backend worker beat build build-backend build-workers verify redis reset install rebuild"
+	@echo "Make targets: up down logs backend worker beat build build-backend build-workers verify redis reset install rebuild provision-silverbirch"
 	@echo "Default: make verify"
 
 up:
@@ -64,4 +64,8 @@ install:
 
 rebuild: down build up verify
 	@echo "Rebuild complete."
+
+# Push SilverBirch staff + Excel plot accounts to the backend and refresh SilverBirch_accounts/
+provision-silverbirch:
+	cd backend && python3 scripts/provision_silverbirch_backend.py
 

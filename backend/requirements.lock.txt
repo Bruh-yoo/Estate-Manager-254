@@ -1,6 +1,6 @@
 aiohappyeyeballs==2.7.1
     # via aiohttp
-aiohttp==3.14.3
+aiohttp==3.14.4
     # via
     #   -r requirements.txt
     #   aiohttp-retry
@@ -47,7 +47,7 @@ cbor2==5.9.0
     # via webauthn
 celery==5.6.3
     # via -r requirements.txt
-certifi==2026.7.22
+certifi==2026.10.19
     # via
     #   httpcore
     #   httpx
@@ -176,7 +176,7 @@ langgraph-checkpoint==4.1.1
     #   langgraph-prebuilt
 langgraph-prebuilt==1.1.0
     # via langgraph
-langgraph-sdk==0.4.2
+langgraph-sdk==0.4.4
     # via langgraph
 langsmith==0.10.16
     # via
@@ -189,7 +189,7 @@ mako==1.4.1
     # via alembic
 markupsafe==3.0.3
     # via mako
-multidict==6.7.1
+multidict==6.9.1
     # via
     #   aiohttp
     #   yarl
@@ -221,7 +221,7 @@ pandas==3.0.5
     # via -r requirements.txt
 passlib[bcrypt]==1.7.4
     # via -r requirements.txt
-pillow==12.3.0
+pillow==13.0.0
     # via -r requirements.txt
 prompt-toolkit==3.0.53
     # via click-repl
@@ -261,7 +261,7 @@ pydantic-settings==2.14.2
     # via
     #   -r requirements.txt
     #   langchain-community
-pyjwt==2.13.0
+pyjwt==2.15.0
     # via twilio
 pyOpenSSL==26.4.0
     # via webauthn
@@ -367,7 +367,7 @@ tzdata==2026.3
     #   tzlocal
 tzlocal==5.4.4
     # via celery
-urllib3==2.7.0
+urllib3==2.8.0
     # via
     #   botocore
     #   requests

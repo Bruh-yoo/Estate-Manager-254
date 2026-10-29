@@ -5,10 +5,7 @@
  */
 
 import { JWTClaims } from '@/types';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-const API_V1_PREFIX = '/api/v1';
-const FULL_API_URL = `${API_BASE_URL}${API_V1_PREFIX}`;
+import { getApiV1BaseUrl } from './base-url';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Token Storage — secure HttpOnly cookie model (F-14)
@@ -68,19 +65,27 @@ export interface ApiResponse<T = any> {
 }
 
 export class ApiClient {
-  private baseUrl: string;
   private timeout: number;
 
-  constructor(baseUrl: string = FULL_API_URL, timeout: number = 30000) {
-    this.baseUrl = baseUrl;
+  constructor(timeout: number = 30000) {
     this.timeout = timeout;
+  }
+
+  private resolveBaseUrl(): string {
+    return getApiV1BaseUrl();
   }
 
   /**
    * Make HTTP request with authentication
    */
+  private buildRequestUrl(endpoint: string): URL {
+    const base = this.resolveBaseUrl().replace(/\/?$/, '/');
+    const path = endpoint.replace(/^\//, '');
+    return new URL(path, base);
+  }
+
   private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    const url = new URL(endpoint, this.baseUrl);
+    const url = this.buildRequestUrl(endpoint);
 
     // Add query params
     if (options.params) {
@@ -112,25 +117,54 @@ export class ApiClient {
 
       clearTimeout(timeoutId);
 
-      // Handle 401 Unauthorized
-      if (response.status === 401) {
-        tokenStorage.clear();
-        // Trigger logout (handled by auth store)
-        throw new ApiError('Unauthorized', 401, 'Session expired. Please login again.');
-      }
-
       if (response.status === 204) {
         return undefined as T;
       }
 
-      const payload = await response.json();
+      const contentType =
+        (typeof response.headers?.get === 'function'
+          ? response.headers.get('content-type')
+          : null) ?? '';
+      let payload: Record<string, unknown>;
+      try {
+        payload = contentType.includes('application/json')
+          ? await response.json()
+          : { detail: await response.text() };
+      } catch {
+        payload = { detail: 'Invalid response from server' };
+      }
+
+      // Handle 401 Unauthorized (after parsing body so login can show server message)
+      if (response.status === 401) {
+        tokenStorage.clear();
+        const detail =
+          typeof payload.detail === 'string'
+            ? payload.detail
+            : 'Session expired. Please login again.';
+        throw new ApiError(detail, 401, payload.detail);
+      }
 
       if (!response.ok) {
         const envelope = payload as Partial<ApiResponse<T>>;
+        let detailMessage: string | undefined;
+        if (typeof payload.detail === 'string') {
+          detailMessage = payload.detail;
+        } else if (Array.isArray(payload.detail)) {
+          detailMessage = payload.detail
+            .map((d: { msg?: string; loc?: string[] }) =>
+              d.msg ? `${(d.loc ?? []).slice(-1)[0] ?? 'field'}: ${d.msg}` : ''
+            )
+            .filter(Boolean)
+            .join('; ');
+        }
         const message =
           envelope.message ||
-          (typeof payload.detail === 'string' ? payload.detail : undefined) ||
-          `HTTP ${response.status}`;
+          detailMessage ||
+          (response.status === 401
+            ? 'Incorrect email or password'
+            : response.status === 423
+              ? 'Account temporarily locked — try again in 15 minutes'
+              : `HTTP ${response.status}`);
         throw new ApiError(message, response.status, envelope.errors ?? payload.detail);
       }
 
