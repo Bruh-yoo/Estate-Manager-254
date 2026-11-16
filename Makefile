@@ -1,5 +1,5 @@
 # Estate Manager - Makefile
-.PHONY: all help up down logs backend worker beat build build-backend build-workers verify redis reset install rebuild provision-silverbirch
+.PHONY: all help up down logs backend worker beat build build-backend build-workers verify redis reset install rebuild provision-silverbirch apply-password-policy
 
 all: verify
 
