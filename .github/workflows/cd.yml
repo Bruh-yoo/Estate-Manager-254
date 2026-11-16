@@ -211,10 +211,22 @@ jobs:
           PREVIOUS_IMAGE=$(ssh -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" \
             "docker inspect --format='{{.Config.Image}}' estate-backend 2>/dev/null || true")
 
-          # Deploy backend container
+          # Deploy backend container.
+          # Host must keep BOOT secrets in /etc/estate-manager/backend.env
+          # (SECRET_KEY, JWT_*, REDIS_URL, CORS, FRONTEND_URL, …).
+          # CD overlays DATABASE_URL from GitHub Actions only.
           ssh -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" "
             umask 077 &&
-            printf 'DATABASE_URL=%s\n' '${DATABASE_URL}' > /tmp/estate-backend.env &&
+            HOST_ENV=/etc/estate-manager/backend.env &&
+            if [ -f \"\$HOST_ENV\" ]; then
+              grep -v '^DATABASE_URL=' \"\$HOST_ENV\" > /tmp/estate-backend.env || true
+            else
+              echo '::warning::Missing /etc/estate-manager/backend.env — container may fail without SECRET_KEY/JWT/Redis' &&
+              : > /tmp/estate-backend.env
+            fi &&
+            printf 'DATABASE_URL=%s\n' '${DATABASE_URL}' >> /tmp/estate-backend.env &&
+            grep -q '^ENVIRONMENT=' /tmp/estate-backend.env || printf 'ENVIRONMENT=production\n' >> /tmp/estate-backend.env &&
+            grep -q '^DEBUG=' /tmp/estate-backend.env || printf 'DEBUG=false\n' >> /tmp/estate-backend.env &&
             docker pull ${IMAGE} &&
             docker stop estate-backend || true &&
             docker rm estate-backend || true &&

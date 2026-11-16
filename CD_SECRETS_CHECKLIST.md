@@ -11,8 +11,29 @@ Configure these in **GitHub → Settings → Secrets and variables → Actions**
 | `SSH_HOST` | Production server hostname/IP | `deploy` job (cd.yml, ci.yml) | The deploy **fails loudly** if missing — it never silently skips. |
 | `SSH_KEY` | Private key for SSH access to production | `deploy` job | Must be the **private** key. Store as a single-line secret (newlines are preserved by GitHub). |
 | `SSH_USER` | SSH username on the production server | `deploy` job | e.g. `deploy` or `ubuntu`. |
-| `DATABASE_URL` | Production database connection string | `deploy` job (migrations) | Format: `postgresql+asyncpg://user:pass@host:port/db`. |
+| `DATABASE_URL` | Production database connection string | `deploy` job (migrations) | Format: `postgresql+asyncpg://user:pass@host:port/db?ssl=require`. |
 | `GITHUB_TOKEN` | Automatically provided by GitHub | `build-and-push`, `deploy` | No action needed — auto-injected. |
+
+## Required on the production host (not injected by CD)
+
+CD merges `DATABASE_URL` into `/tmp/estate-backend.env` from a copy of:
+
+**`/etc/estate-manager/backend.env`** (mode `600`, owned by deploy user)
+
+That file **must** include at least:
+
+| Variable | Notes |
+|----------|-------|
+| `SECRET_KEY` | ≥32 chars, non-placeholder |
+| `JWT_SECRET_KEY` | ≥32 chars |
+| `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY` | RS256 PEM content (`\n`-escaped OK) |
+| `REDIS_URL` | Reachable Redis for sessions / Celery / blacklist |
+| `BACKEND_CORS_ORIGINS` | JSON list or comma origins for the real HTTPS frontend |
+| `FRONTEND_URL` | Public site URL (password-reset links) |
+| `ENVIRONMENT=production` | Auto-appended by CD if missing |
+| `DEBUG=false` | Auto-appended by CD if missing |
+
+Also run Redis, Celery worker/beat, frontend, and TLS proxy on the host — CD currently deploys **backend only**.
 
 ## Optional / Recommended
 

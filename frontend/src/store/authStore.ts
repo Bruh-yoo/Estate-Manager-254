@@ -46,6 +46,12 @@ interface AuthState {
   isLoading: boolean;
   mfaRequired: boolean;
   mfaToken: string | null;
+  mustChangePassword: boolean;
+  passwordChangePrompt: number;
+  passwordChangePromptMax: number;
+  passwordChangeRequired: boolean;
+  /** UI-only: hide modal until next login when prompts < max */
+  passwordChangeDismissed: boolean;
 
   // Actions
   login: (email: string, password: string) => Promise<void>;
@@ -56,6 +62,33 @@ interface AuthState {
   initFromStorage: () => void;
   restoreSession: () => Promise<void>;
   resetMfaState: () => void;
+  applyPasswordChangeFlags: (flags: {
+    must_change_password?: boolean;
+    password_change_prompt?: number;
+    password_change_prompt_max?: number;
+    password_change_required?: boolean;
+  }) => void;
+  clearPasswordChangeFlags: () => void;
+  dismissPasswordChangePrompt: () => void;
+}
+
+function applyPwdFlags(
+  flags: {
+    must_change_password?: boolean;
+    password_change_prompt?: number;
+    password_change_prompt_max?: number;
+    password_change_required?: boolean;
+  },
+  set: (partial: Partial<AuthState>) => void
+) {
+  const must = Boolean(flags.must_change_password);
+  set({
+    mustChangePassword: must,
+    passwordChangePrompt: Number(flags.password_change_prompt ?? 0),
+    passwordChangePromptMax: Number(flags.password_change_prompt_max ?? 3),
+    passwordChangeRequired: Boolean(flags.password_change_required),
+    passwordChangeDismissed: must ? false : true,
+  });
 }
 
 // ─── Permission Helpers ───────────────────────────────────────────────────────
@@ -154,6 +187,11 @@ export const useAuthStore = create<AuthState>()(
       isLoading: false,
       mfaRequired: false,
       mfaToken: null,
+      mustChangePassword: false,
+      passwordChangePrompt: 0,
+      passwordChangePromptMax: 3,
+      passwordChangeRequired: false,
+      passwordChangeDismissed: true,
 
       /**
        * Login — calls POST /auth/login, stores tokens, decodes JWT into user.
@@ -176,6 +214,7 @@ export const useAuthStore = create<AuthState>()(
               mfaToken: response.mfa_token,
               isLoading: false,
             });
+            applyPwdFlags(response, set);
             return;
           }
 
@@ -194,6 +233,7 @@ export const useAuthStore = create<AuthState>()(
             isAuthenticated: true,
             isLoading: false,
           });
+          applyPwdFlags(response, set);
           void useEstateStore.getState().loadForSession();
         } catch (error) {
           set({ isLoading: false });
@@ -220,8 +260,28 @@ export const useAuthStore = create<AuthState>()(
             accessToken: null,
             refreshToken: null,
             isAuthenticated: false,
+            mustChangePassword: false,
+            passwordChangePrompt: 0,
+            passwordChangeRequired: false,
+            passwordChangeDismissed: true,
           });
         }
+      },
+
+      applyPasswordChangeFlags: flags => applyPwdFlags(flags, set),
+
+      clearPasswordChangeFlags: () =>
+        set({
+          mustChangePassword: false,
+          passwordChangePrompt: 0,
+          passwordChangeRequired: false,
+          passwordChangeDismissed: true,
+        }),
+
+      dismissPasswordChangePrompt: () => {
+        const { passwordChangeRequired } = get();
+        if (passwordChangeRequired) return;
+        set({ passwordChangeDismissed: true, mustChangePassword: false });
       },
 
       /**
@@ -285,6 +345,7 @@ export const useAuthStore = create<AuthState>()(
             void useEstateStore.getState().loadForSession();
           }
           set({ user, isAuthenticated: true, accessToken: null, refreshToken: null });
+          applyPwdFlags(session, set);
         } catch {
           useEstateStore.getState().clear();
           set({
@@ -292,6 +353,10 @@ export const useAuthStore = create<AuthState>()(
             isAuthenticated: false,
             accessToken: null,
             refreshToken: null,
+            mustChangePassword: false,
+            passwordChangePrompt: 0,
+            passwordChangeRequired: false,
+            passwordChangeDismissed: true,
           });
         }
       },

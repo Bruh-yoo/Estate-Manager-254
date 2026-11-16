@@ -131,6 +131,8 @@ async def main() -> None:
                     is_active=True,
                     is_verified=True,
                     estate_id=estate.id,
+                    must_change_password=True,
+                    default_password_prompts=0,
                 )
                 db.add(user)
                 await db.flush()

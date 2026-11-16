@@ -26,11 +26,20 @@ from app.core.limiter import limiter
 from app.core.security import (
     create_access_token,
     create_refresh_token,
+    get_password_hash,
     oauth2_scheme,
     verify_password,
 )
 from app.models.user import User
+from app.core.default_passwords import (
+    clear_must_change_password,
+    is_default_password,
+    mark_must_change_if_default,
+    password_change_status,
+    record_password_change_prompt,
+)
 from app.schemas.auth import (
+    ChangePasswordRequest,
     LoginRequest,
     LoginResponse,
     MFALoginRequest,
@@ -142,6 +151,7 @@ async def login(
     # Successful login resets the lockout counters.
     user.failed_login_attempts = 0
     user.locked_until = None
+    mark_must_change_if_default(user, login_data.password)
     await db.flush()
 
     # Check if account is active
@@ -165,12 +175,14 @@ async def login(
     if user.mfa_enabled:
         from app.core.security import create_mfa_token
 
+        await db.commit()
         mfa_token = create_mfa_token(str(user.id))
         return LoginResponse(
             success=True,
             data={
                 "mfa_required": True,
                 "mfa_token": mfa_token,
+                **password_change_status(user),
             },
             message="MFA required",
         )
@@ -178,17 +190,22 @@ async def login(
         # Block access until MFA is enrolled
         from app.core.security import create_mfa_token
 
+        await db.commit()
         mfa_token = create_mfa_token(str(user.id))
         return LoginResponse(
             success=True,
             data={
                 "mfa_enrollment_required": True,
                 "mfa_token": mfa_token,
+                **password_change_status(user),
             },
             message="MFA enrollment required for privileged accounts",
         )
 
     from app.services.session_tokens import create_access_token_for_user
+
+    pwd_flags = record_password_change_prompt(user)
+    await db.commit()
 
     access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
@@ -229,8 +246,13 @@ async def login(
             "refresh_token": refresh_token,
             "token_type": TOKEN_TYPE_BEARER,
             "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            **pwd_flags,
         },
-        message="Login successful",
+        message=(
+            "Login successful — please change your temporary password"
+            if pwd_flags.get("must_change_password")
+            else "Login successful"
+        ),
     )
 
 
@@ -267,8 +289,40 @@ async def get_session(
                 "estate_id": current_user.estate_id,
             },
             "estate": estate_data,
+            **password_change_status(current_user),
         },
         message="Session active",
+    )
+
+
+@router.post("/change-password", response_model=LoginResponse)
+@limiter.limit("10/minute")
+async def change_password(
+    request: Request,
+    body: ChangePasswordRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Change password while authenticated; clears temporary-password flags."""
+    if not verify_password(body.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+    if is_default_password(body.new_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Choose a password that is not a temporary estate default",
+        )
+
+    current_user.password_hash = get_password_hash(body.new_password)
+    clear_must_change_password(current_user)
+    await db.commit()
+
+    return LoginResponse(
+        success=True,
+        data=password_change_status(current_user),
+        message="Password updated successfully",
     )
 
 
@@ -689,6 +743,9 @@ async def mfa_login(
 
     from app.services.session_tokens import create_access_token_for_user
 
+    pwd_flags = record_password_change_prompt(user)
+    await db.commit()
+
     access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
 
@@ -719,6 +776,7 @@ async def mfa_login(
             "refresh_token": refresh_token,
             "token_type": "bearer",
             "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            **pwd_flags,
         },
         message="MFA verification successful",
     )

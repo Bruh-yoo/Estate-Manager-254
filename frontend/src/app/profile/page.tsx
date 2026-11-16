@@ -147,19 +147,18 @@ export default function ProfilePage() {
   });
 
   // ── Password change mutation ───────────────────────────────────────────────
-  // MOCK: swap for real endpoint when backend exposes /auth/change-password
   const pwdMutation = useMutation({
     mutationFn: async (data: PasswordFormData) => {
-      // MOCK: swap for real endpoint when backend exists
-      await new Promise(r => setTimeout(r, 800));
-      void data; // suppress unused warning
-      return { success: true };
+      const { authApi } = await import('@/lib/api/auth');
+      return authApi.changePassword(data.current_password, data.new_password);
     },
     onSuccess: () => {
+      useAuthStore.getState().clearPasswordChangeFlags();
       toast.success('Password updated successfully');
       resetPwd();
     },
-    onError: () => toast.error('Failed to update password. Please try again.'),
+    onError: (err: unknown) =>
+      toast.error(err instanceof Error ? err.message : 'Failed to update password. Please try again.'),
   });
 
   // ── Contact prefs mutation ─────────────────────────────────────────────────

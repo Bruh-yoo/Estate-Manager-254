@@ -7,8 +7,10 @@ import React, { useState } from 'react';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import RequireRole from './RequireRole';
+import ForcePasswordResetModal from './auth/ForcePasswordResetModal';
 import { AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -18,9 +20,13 @@ interface AppLayoutProps {
 export default function AppLayout({ children, activeRoute }: AppLayoutProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const showPasswordModal = useAuthStore(
+    s => s.mustChangePassword && !s.passwordChangeDismissed
+  );
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
+      {showPasswordModal && <ForcePasswordResetModal />}
       {/* Mobile overlay */}
       {mobileSidebarOpen && (
         <div

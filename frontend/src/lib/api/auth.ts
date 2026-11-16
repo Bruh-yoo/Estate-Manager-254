@@ -82,6 +82,25 @@ export const authApi = {
   },
 
   /**
+   * Change password while authenticated (clears temporary-password flags).
+   * POST /api/v1/auth/change-password
+   */
+  async changePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{
+    must_change_password: boolean;
+    password_change_prompt: number;
+    password_change_prompt_max: number;
+    password_change_required: boolean;
+  }> {
+    return apiClient.post('/auth/change-password', {
+      current_password: currentPassword,
+      new_password: newPassword,
+    });
+  },
+
+  /**
    * Setup MFA
    */
   async setupMfa(): Promise<any> {

@@ -93,6 +93,21 @@ class WebAuthnLoginVerifyRequest(BaseModel):
     challenge: str
 
 
+class ChangePasswordRequest(BaseModel):
+    """Authenticated password change (used after default / temporary password login)."""
+
+    current_password: str = Field(..., min_length=8, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def passwords_must_differ(cls, v: str, info) -> str:
+        current = info.data.get("current_password")
+        if current and v == current:
+            raise ValueError("New password must be different from the current password")
+        return v
+
+
 class RegisterRequest(BaseModel):
     """
     Registration request schema.

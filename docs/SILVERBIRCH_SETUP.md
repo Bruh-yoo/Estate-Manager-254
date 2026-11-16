@@ -45,7 +45,9 @@ Output directory (do not commit): `SilverBirch_accounts/` (MD + Word + CSV with 
 | security@silverbirch.estate | security |
 | resident@silverbirch.estate | member |
 
-Staff seed password: set `SEED_DEFAULT_PASSWORD` (see `scripts/seed_silverbirch.py`). Change after first login.
+Staff seed password: set `SEED_DEFAULT_PASSWORD` (see `scripts/seed_silverbirch.py`).
+
+After login with a temporary default password, the portal prompts for a password reset (**up to 3 times**). After the 3rd prompt the change is mandatory — other API routes return 403 until `POST /auth/change-password` succeeds.
 
 ### Excel plot-owner logins
 

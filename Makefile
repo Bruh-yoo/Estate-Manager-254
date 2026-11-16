@@ -69,3 +69,7 @@ rebuild: down build up verify
 provision-silverbirch:
 	cd backend && python3 scripts/provision_silverbirch_backend.py
 
+# Apply migration 014 + flag accounts still on temporary default passwords
+apply-password-policy:
+	cd backend && python3 scripts/apply_must_change_password.py
+

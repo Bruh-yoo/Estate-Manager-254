@@ -277,6 +277,8 @@ class EstateWorkbookImporter:
                 user.first_name = first_name
                 user.last_name = last_name
                 user.password_hash = get_password_hash(EXCEL_MEMBER_DEFAULT_PASSWORD)
+                user.must_change_password = True
+                user.default_password_prompts = 0
                 user.is_active = member_status == "active"
                 if self.estate_id:
                     user.estate_id = self.estate_id
@@ -307,12 +309,16 @@ class EstateWorkbookImporter:
                 is_active=member_status == "active",
                 is_verified=False,
                 estate_id=self.estate_id,
+                must_change_password=True,
+                default_password_prompts=0,
             )
             self.db.add(user)
             await self.db.flush()
             await self._ensure_member_role(user)
         else:
             user.password_hash = get_password_hash(EXCEL_MEMBER_DEFAULT_PASSWORD)
+            user.must_change_password = True
+            user.default_password_prompts = 0
             user.first_name = first_name
             user.last_name = last_name
             user.is_active = member_status == "active"

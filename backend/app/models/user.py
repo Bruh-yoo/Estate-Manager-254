@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Optional, TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import String, Boolean, DateTime, ForeignKey, func
+from sqlalchemy import String, Boolean, DateTime, ForeignKey, Integer, func
 from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -73,6 +73,10 @@ class User(Base):
     # Account status flags
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    # Temporary / seed password: prompt reset on login (up to 3 times, then mandatory)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    default_password_prompts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     # Tenant scope (nullable for legacy rows)
     estate_id: Mapped[Optional[int]] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)

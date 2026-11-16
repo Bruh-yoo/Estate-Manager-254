@@ -519,8 +519,11 @@ class Settings(BaseSettings):
     # Frontend Configuration
     # =========================================================================
 
-    FRONTEND_URL: str = "http://localhost:3000"
-    """Frontend application URL for redirects and links."""
+    FRONTEND_URL: str = "http://localhost:4028"
+    """Frontend application URL for redirects and links (password reset, emails).
+
+    Override with the public HTTPS origin in staging/production.
+    """
 
     # =========================================================================
     # Cookie Configuration

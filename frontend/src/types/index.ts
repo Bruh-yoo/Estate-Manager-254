@@ -25,6 +25,13 @@ export interface AuthTokens {
   refresh_token: string;
   token_type: 'bearer';
   expires_in: number; // seconds
+  must_change_password?: boolean;
+  password_change_prompt?: number;
+  password_change_prompt_max?: number;
+  password_change_required?: boolean;
+  mfa_required?: boolean;
+  mfa_token?: string;
+  mfa_enrollment_required?: boolean;
 }
 
 /** Backend RegisterResponse.data shape */
@@ -66,6 +73,13 @@ export interface SessionUser {
   estate_id?: number | null;
 }
 
+export interface PasswordChangeFlags {
+  must_change_password?: boolean;
+  password_change_prompt?: number;
+  password_change_prompt_max?: number;
+  password_change_required?: boolean;
+}
+
 export interface SessionEstate {
   id: number;
   code: string;
@@ -79,7 +93,7 @@ export interface SessionEstate {
   };
 }
 
-export interface SessionResponse {
+export interface SessionResponse extends PasswordChangeFlags {
   user: SessionUser;
   estate: SessionEstate | null;
 }

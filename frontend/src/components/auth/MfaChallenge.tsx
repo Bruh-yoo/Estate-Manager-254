@@ -16,6 +16,7 @@ export function MfaChallenge({ mfaToken, onSuccess }: MfaChallengeProps) {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const setTokens = useAuthStore(state => state.setTokens);
+  const applyPasswordChangeFlags = useAuthStore(state => state.applyPasswordChangeFlags);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,6 +26,7 @@ export function MfaChallenge({ mfaToken, onSuccess }: MfaChallengeProps) {
     try {
       const response = await authApi.verifyMfaLogin(mfaToken, code);
       setTokens(response.access_token, response.refresh_token);
+      applyPasswordChangeFlags(response);
       toast.success('MFA Verification successful');
       onSuccess();
     } catch (error: any) {

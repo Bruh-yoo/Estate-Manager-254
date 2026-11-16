@@ -68,6 +68,8 @@ async def main() -> None:
             is_active_member = bool(member and member.status == "active")
 
             user.password_hash = password_hash
+            user.must_change_password = True
+            user.default_password_prompts = 0
             user.is_verified = True
             user.failed_login_attempts = 0
             user.locked_until = None

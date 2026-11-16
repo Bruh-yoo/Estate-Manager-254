@@ -24,6 +24,7 @@ from app.models.user import User, UserRole
 
 
 async def get_current_user(
+    request: Request,
     token: str = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> User:
@@ -141,6 +142,25 @@ async def get_current_user(
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="MFA session expired or not verified for this token",
+            )
+
+    # After 3 default-password login prompts, lock API to password-change only.
+    if getattr(user, "must_change_password", False):
+        from app.core.default_passwords import (
+            DEFAULT_PASSWORD_PROMPT_LIMIT,
+            path_allowed_during_forced_change,
+        )
+
+        prompts = int(getattr(user, "default_password_prompts", 0) or 0)
+        if prompts >= DEFAULT_PASSWORD_PROMPT_LIMIT and not path_allowed_during_forced_change(
+            request.url.path
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    "Password change required. You signed in with a temporary default "
+                    "password; set a new password to continue."
+                ),
             )
 
     return user
