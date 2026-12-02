@@ -58,7 +58,23 @@ export function middleware(request: NextRequest) {
 
   const authToken = request.cookies.get('access_token')?.value;
   const JWT_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
-  const isAuthenticated = Boolean(authToken && JWT_PATTERN.test(authToken));
+  const isTokenUnexpired = (token: string): boolean => {
+    try {
+      const payloadSegment = token.split('.')[1];
+      const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+      const claims = JSON.parse(atob(padded)) as { exp?: unknown };
+      if (typeof claims.exp === 'number' && claims.exp * 1000 <= Date.now()) {
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const isAuthenticated = Boolean(
+    authToken && JWT_PATTERN.test(authToken) && isTokenUnexpired(authToken)
+  );
   const role: SilverBirchRole = isAuthenticated
     ? pickPrimaryRole(rolesFromAccessToken(authToken!))
     : 'member';
@@ -120,6 +136,10 @@ export function middleware(request: NextRequest) {
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
   response.headers.set('X-XSS-Protection', '1; mode=block');
+  response.headers.set(
+    'Permissions-Policy',
+    'camera=(), microphone=(), geolocation=(), interest-cohort=()'
+  );
 
   return response;
 }

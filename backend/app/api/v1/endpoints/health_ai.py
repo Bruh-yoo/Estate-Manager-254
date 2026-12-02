@@ -2,9 +2,9 @@
 
 import logging
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 
 from app.ai.services.rag import rag_service
-from app.core.ai_config import ai_settings
 
 logger = logging.getLogger(__name__)
 
@@ -17,20 +17,25 @@ async def ai_service_health():
     try:
         health = await rag_service.health_check()
         status_code = 200 if health["status"] == "healthy" else 503
-        return {
-            "status": health["status"],
-            "service": "ai",
-            "vector_store": health.get("vector_store"),
-            "vector_store_ready": health.get("vector_store_ready"),
-            "collection_exists": health.get("collection_exists"),
-        }, status_code
+        return JSONResponse(
+            status_code=status_code,
+            content={
+                "status": health["status"],
+                "service": "ai",
+                "vector_store": health.get("vector_store"),
+                "vector_store_ready": health.get("vector_store_ready"),
+                "collection_exists": health.get("collection_exists"),
+            },
+        )
     except Exception as e:
-        logger.error(f"AI service health check failed: {e}")
-        return {
-            "status": "unhealthy",
-            "service": "ai",
-            "error": str(e),
-        }, 503
+        logger.error("AI service health check failed: %s", e)
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unhealthy",
+                "service": "ai",
+            },
+        )
 
 
 @router.get("/ai/ready")
@@ -39,14 +44,20 @@ async def ai_service_ready():
     try:
         await rag_service.initialize()
         health = await rag_service.health_check()
-        
+
         if health["status"] != "healthy":
-            return {"ready": False, "reason": "Vector store not ready"}, 503
-        
-        return {"ready": True}, 200
+            return JSONResponse(
+                status_code=503,
+                content={"ready": False, "reason": "Vector store not ready"},
+            )
+
+        return JSONResponse(status_code=200, content={"ready": True})
     except Exception as e:
-        logger.error(f"AI readiness check failed: {e}")
-        return {"ready": False, "reason": str(e)}, 503
+        logger.error("AI readiness check failed: %s", e)
+        return JSONResponse(
+            status_code=503,
+            content={"ready": False, "reason": "AI service unavailable"},
+        )
 
 
 __all__ = ["router"]

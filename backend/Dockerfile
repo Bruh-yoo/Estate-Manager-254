@@ -1,4 +1,4 @@
-﻿# Build stage — build context is the repository root
+# Build stage — build context is the repository root
 #   docker build -f backend/Dockerfile .
 FROM dhi.io/python:3.11.16-debian13-dev AS builder
 
@@ -31,6 +31,13 @@ COPY backend/alembic.ini ./
 # Bundle repository AI agents so the image runs without a bind mount
 COPY ai /ai
 ENV PYTHONPATH=/ai:${PYTHONPATH}
+
+# Drop root privileges inside the runtime container
+RUN groupadd --system --gid 1001 appuser \
+  && useradd --system --uid 1001 --gid appuser --home /app --shell /sbin/nologin appuser \
+  && chown -R appuser:appuser /app /ai
+
+USER appuser
 
 EXPOSE 8000
 

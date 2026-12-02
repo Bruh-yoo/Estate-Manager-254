@@ -49,21 +49,21 @@ async def lifespan(app: FastAPI):
     logger = structlog.get_logger()
 
     # Check critical environment variables
-    if not settings.JWT_SECRET_KEY:
-        logger.error("startup_error", message="JWT_SECRET_KEY not set")
-        raise RuntimeError("JWT_SECRET_KEY environment variable is required")
+    if not settings.JWT_PRIVATE_KEY and not settings.JWT_SECRET_KEY:
+        logger.error("startup_error", message="JWT_PRIVATE_KEY not set")
+        raise RuntimeError("JWT_PRIVATE_KEY environment variable is required")
 
     if not settings.SECRET_KEY:
         logger.error("startup_error", message="SECRET_KEY not set")
         raise RuntimeError("SECRET_KEY environment variable is required")
 
-    if settings.ENVIRONMENT == "production":
+    if settings.ENVIRONMENT in ("staging", "production"):
         if settings.DEBUG:
-            logger.error("startup_error", message="DEBUG=True in production")
-            raise RuntimeError("DEBUG must be False in production")
+            logger.error("startup_error", message="DEBUG=True in staging/production")
+            raise RuntimeError("DEBUG must be False in staging/production")
 
         if not settings.SENTRY_DSN:
-            logger.warning("startup_warning", message="SENTRY_DSN not set in production")
+            logger.warning("startup_warning", message="SENTRY_DSN not set in staging/production")
 
     logger.info("startup_complete", environment=settings.ENVIRONMENT)
 
@@ -88,13 +88,15 @@ setup_logging()
 # - openapi_url: Path to OpenAPI schema
 # - docs_url: Path to Swagger UI
 # - redoc_url: Path to ReDoc documentation
+_expose_docs = settings.ENVIRONMENT not in ("production", "staging") or settings.DEBUG
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description="Enterprise estate management platform for Kenyan gated communities",
     version=settings.VERSION,
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
-    docs_url=f"{settings.API_V1_STR}/docs",
-    redoc_url=f"{settings.API_V1_STR}/redoc",
+    openapi_url=f"{settings.API_V1_STR}/openapi.json" if _expose_docs else None,
+    docs_url=f"{settings.API_V1_STR}/docs" if _expose_docs else None,
+    redoc_url=f"{settings.API_V1_STR}/redoc" if _expose_docs else None,
     lifespan=lifespan,
 )
 
@@ -150,6 +152,7 @@ async def ready(db: AsyncSession = Depends(get_db)):
     Readiness probe.
     Checks connections to critical dependencies (Postgres, Redis).
     """
+    ready_logger = structlog.get_logger()
     checks = {}
 
     # Check Postgres
@@ -157,7 +160,8 @@ async def ready(db: AsyncSession = Depends(get_db)):
         await db.execute(text("SELECT 1"))
         checks["postgres"] = "ok"
     except Exception as e:
-        checks["postgres"] = f"fail: {str(e)}"
+        ready_logger.warning("readiness_postgres_failed", error=type(e).__name__)
+        checks["postgres"] = "unavailable"
 
     # Check Redis
     try:
@@ -166,7 +170,8 @@ async def ready(db: AsyncSession = Depends(get_db)):
         await r.close()
         checks["redis"] = "ok"
     except Exception as e:
-        checks["redis"] = f"fail: {str(e)}"
+        ready_logger.warning("readiness_redis_failed", error=type(e).__name__)
+        checks["redis"] = "unavailable"
 
     healthy = all(v == "ok" for v in checks.values())
     return JSONResponse(

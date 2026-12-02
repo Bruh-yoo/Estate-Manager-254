@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     """Enable debug mode for development. Should be False in production."""
 
+    ENVIRONMENT: str = "development"
+    """Current environment: development, staging, production."""
+
     # =========================================================================
     # Server Configuration
     # =========================================================================
@@ -108,11 +111,18 @@ class Settings(BaseSettings):
         if info.data.get("ENVIRONMENT") in ["staging", "production"]:
             query_str = "ssl=require"
 
+        db_user = info.data.get("POSTGRES_USER") or "estate_user"
+        db_password = info.data.get("POSTGRES_PASSWORD")
+        if not db_password:
+            if info.data.get("ENVIRONMENT") in ["staging", "production"]:
+                raise ValueError("POSTGRES_PASSWORD or DATABASE_URL must be set in staging/production")
+            db_password = "estate_password"
+
         return str(
             PostgresDsn.build(
                 scheme="postgresql+asyncpg",
-                username=info.data.get("POSTGRES_USER", "estate_user"),
-                password=info.data.get("POSTGRES_PASSWORD", "estate_password"),
+                username=db_user,
+                password=db_password,
                 host=info.data.get("POSTGRES_HOST", "localhost"),
                 port=info.data.get("POSTGRES_PORT", 5432),
                 path=f"/{info.data.get('POSTGRES_DB') or 'estate_db'}",
@@ -239,19 +249,24 @@ class Settings(BaseSettings):
             file_hint = ""
         if file_hint and file_hint not in candidates:
             candidates.append(file_hint)
-        # Well-known locations (CWD-relative first, then backend-dir-relative).
-        here = _Path(__file__).resolve()
-        backend_dir = here.parents[2]  # backend/app/core/config.py -> backend/
-        candidates.extend(
-            [
-                "certs/private_key.pem",
-                "backend/certs/private_key.pem",
-                "jwt_private.key",
-                "backend/jwt_private.key",
-                str(backend_dir / "certs" / "private_key.pem"),
-                str(backend_dir / "jwt_private.key"),
-            ]
-        )
+        env_name = str(
+            info.data.get("ENVIRONMENT") or _os.environ.get("ENVIRONMENT") or "development"
+        ).lower()
+        if env_name not in ("staging", "production"):
+            # Well-known locations (CWD-relative first, then backend-dir-relative)
+            # are checked ONLY in local development / test environments.
+            here = _Path(__file__).resolve()
+            backend_dir = here.parents[2]  # backend/app/core/config.py -> backend/
+            candidates.extend(
+                [
+                    "certs/private_key.pem",
+                    "backend/certs/private_key.pem",
+                    "jwt_private.key",
+                    "backend/jwt_private.key",
+                    str(backend_dir / "certs" / "private_key.pem"),
+                    str(backend_dir / "jwt_private.key"),
+                ]
+            )
         for cand in candidates:
             if not cand:
                 continue
@@ -312,13 +327,17 @@ class Settings(BaseSettings):
                 return _normalise(pub.decode())
         except Exception:
             pass
-        candidates.extend(
-            [
-                "certs/public_key.pem",
-                "backend/certs/public_key.pem",
-                str(backend_dir / "certs" / "public_key.pem"),
-            ]
-        )
+        env_name = str(
+            info.data.get("ENVIRONMENT") or _os.environ.get("ENVIRONMENT") or "development"
+        ).lower()
+        if env_name not in ("staging", "production"):
+            candidates.extend(
+                [
+                    "certs/public_key.pem",
+                    "backend/certs/public_key.pem",
+                    str(backend_dir / "certs" / "public_key.pem"),
+                ]
+            )
         for cand in candidates:
             if not cand:
                 continue
@@ -333,7 +352,18 @@ class Settings(BaseSettings):
         return v or ""
 
     JWT_ALGORITHM: str = "RS256"
-    """Algorithm used for JWT signing. RS256 is recommended for production."""
+    """Algorithm used for JWT signing. Asymmetric RS256/ES256 required."""
+
+    @field_validator("JWT_ALGORITHM", check_fields=False)
+    @classmethod
+    def validate_jwt_algorithm(cls, v: str) -> str:
+        """Reject symmetric or 'none' JWT algorithms to prevent key/alg confusion."""
+        allowed = {"RS256", "RS384", "RS512", "ES256", "ES384", "ES512", "PS256", "PS384", "PS512"}
+        if v not in allowed:
+            raise ValueError(
+                f"Insecure JWT_ALGORITHM '{v}'. Must be one of: {', '.join(sorted(allowed))}"
+            )
+        return v
 
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     """
@@ -367,6 +397,16 @@ class Settings(BaseSettings):
     requests to the API. In production, this should be restricted
     to your actual frontend domain.
     """
+
+    @field_validator("BACKEND_CORS_ORIGINS", check_fields=False)
+    @classmethod
+    def validate_cors_origins(cls, v: List[str]) -> List[str]:
+        """Reject wildcard CORS origins because allow_credentials=True is enabled."""
+        if "*" in v:
+            raise ValueError(
+                "BACKEND_CORS_ORIGINS cannot contain '*' when allow_credentials=True"
+            )
+        return v
 
     # =========================================================================
     # Email Configuration (SMTP)
@@ -467,11 +507,14 @@ class Settings(BaseSettings):
     # Environment
     # =========================================================================
 
-    ENVIRONMENT: str = "development"
-    """Current environment: development, staging, production."""
-
     SKIP_PRIVILEGED_MFA_ENROLLMENT: bool = False
     """Local dev only: allow privileged login without MFA enrollment first."""
+
+    WEBAUTHN_RP_ID: Optional[str] = None
+    """Optional WebAuthn Relying Party ID (defaults to hostname from FRONTEND_URL)."""
+
+    WEBAUTHN_ORIGIN: Optional[str] = None
+    """Optional WebAuthn expected origin (defaults to FRONTEND_URL)."""
 
     DEFAULT_ESTATE_CODE: str = "SILVERBIRCH"
     """Assign new self-registrations to this estate tenant when it exists."""
@@ -570,22 +613,22 @@ class Settings(BaseSettings):
             if self.COOKIE_SAMESITE.lower() == "strict":
                 object.__setattr__(self, "COOKIE_SAMESITE", "lax")
 
-        if self.ENVIRONMENT == "production":
+        if self.ENVIRONMENT in ("staging", "production"):
             if not self.JWT_PRIVATE_KEY or self.JWT_PRIVATE_KEY == "":
                 raise ValueError(
-                    "JWT_PRIVATE_KEY is required in production. "
+                    "JWT_PRIVATE_KEY is required in staging/production. "
                     "Provide via secure environment/secret injection "
                     "(JWT_PRIVATE_KEY env var). Key files are NOT "
                     "auto-discovered from the filesystem."
                 )
             if not self.JWT_PUBLIC_KEY or self.JWT_PUBLIC_KEY == "":
                 raise ValueError(
-                    "JWT_PUBLIC_KEY is required in production. "
+                    "JWT_PUBLIC_KEY is required in staging/production. "
                     "This should be derived from JWT_PRIVATE_KEY or provided separately."
                 )
             if not self.SECRET_KEY or len(self.SECRET_KEY) < 32:
                 raise ValueError(
-                    f"SECRET_KEY must be at least 32 characters in production. "
+                    f"SECRET_KEY must be at least 32 characters in staging/production. "
                     f"Current length: {len(self.SECRET_KEY)}"
                 )
 

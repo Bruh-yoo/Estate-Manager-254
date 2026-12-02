@@ -214,6 +214,14 @@ async def update_member(
         HTTPException: 404 if member not found
     """
     service = MemberService(db)
+    existing = await service.get_by_id(member_id)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Member not found",
+        )
+    assert_same_estate(current_user, getattr(existing, "estate_id", None))
+
     member = await service.update(member_id, member_data)
 
     if not member:
@@ -248,6 +256,14 @@ async def delete_member(
         HTTPException: 404 if member not found
     """
     service = MemberService(db)
+    existing = await service.get_by_id(member_id)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Member not found",
+        )
+    assert_same_estate(current_user, getattr(existing, "estate_id", None))
+
     deleted = await service.delete(member_id)
 
     if not deleted:

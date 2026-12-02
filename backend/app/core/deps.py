@@ -138,7 +138,7 @@ async def get_current_user(
             )
         from app.services.mfa_state import mfa_state_service
 
-        if jti and not await mfa_state_service.is_mfa_authenticated(jti):
+        if not jti or not await mfa_state_service.is_mfa_authenticated(jti):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="MFA session expired or not verified for this token",
@@ -453,7 +453,7 @@ def get_request_estate_id(request: Any, current_user: User) -> Optional[int]:
     if is_superadmin(current_user):
         return requested if requested is not None else caller_estate
 
-    if requested is not None and caller_estate is not None and requested != caller_estate:
+    if requested is not None and (caller_estate is None or requested != caller_estate):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied: cannot query another estate",

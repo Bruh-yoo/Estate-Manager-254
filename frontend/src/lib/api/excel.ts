@@ -3,6 +3,7 @@
  */
 
 import { getApiV1BaseUrl } from './base-url';
+import { getCsrfTokenFromCookie } from './client';
 
 export interface ExcelValidateResult {
   valid: boolean;
@@ -80,9 +81,11 @@ async function uploadExcel<T>(
     });
   }
 
+  const csrfToken = getCsrfTokenFromCookie();
   const response = await fetch(`${getApiV1BaseUrl()}${endpoint}`, {
     method: 'POST',
     credentials: 'include',
+    headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined,
     body: formData,
   });
 
@@ -140,9 +143,11 @@ export const excelApi = {
     formData.append('sheet_mappings', JSON.stringify(sheetMappings));
     formData.append('preview_only', String(previewOnly));
 
+    const csrfToken = getCsrfTokenFromCookie();
     return fetch(`${getApiV1BaseUrl()}/excel/import`, {
       method: 'POST',
       credentials: 'include',
+      headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : undefined,
       body: formData,
     }).then(async response => {
       const payload = await response.json();

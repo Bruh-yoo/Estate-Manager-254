@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 
 export interface StorageService {
   setToken(token: string): Promise<void>;
@@ -10,20 +11,23 @@ export interface StorageService {
   getAllCachedData(): Promise<Record<string, any>>;
 }
 
-class AsyncStorageService implements StorageService {
-  private readonly TOKEN_KEY = '@estate:auth_token';
+class SecureStorageService implements StorageService {
+  // SecureStore keys must only contain alphanumeric characters, ".", "-", and "_".
+  private readonly TOKEN_KEY = 'estate_auth_token';
   private readonly CACHE_KEY = '@estate:cache';
-  
+
   async setToken(token: string): Promise<void> {
-    await AsyncStorage.setItem(this.TOKEN_KEY, token);
+    await SecureStore.setItemAsync(this.TOKEN_KEY, token, {
+      keychainAccessible: SecureStore.WHEN_UNLOCKED,
+    });
   }
-  
+
   async getToken(): Promise<string | null> {
-    return await AsyncStorage.getItem(this.TOKEN_KEY);
+    return await SecureStore.getItemAsync(this.TOKEN_KEY);
   }
-  
+
   async clearToken(): Promise<void> {
-    await AsyncStorage.removeItem(this.TOKEN_KEY);
+    await SecureStore.deleteItemAsync(this.TOKEN_KEY);
   }
   
   async setCachedData(key: string, data: any, ttl?: number): Promise<void> {
@@ -71,4 +75,4 @@ class AsyncStorageService implements StorageService {
   }
 }
 
-export const storageService = new AsyncStorageService();
+export const storageService = new SecureStorageService();

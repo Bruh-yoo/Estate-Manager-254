@@ -136,7 +136,9 @@ async def create_contribution(
 
     try:
         data = contribution_data.model_dump()
-        if not data.get("estate_id"):
+        if data.get("estate_id") is not None:
+            assert_same_estate(current_user, data["estate_id"])
+        else:
             scope = getattr(current_user, "estate_id", None)
             if scope is None:
                 member = getattr(current_user, "member", None)
@@ -189,8 +191,9 @@ async def update_contribution(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Contribution not found",
         )
-    # BOLA: only the owner or a privileged role may update.
+    # BOLA & tenant isolation: only the owner or same-estate privileged role may update.
     assert_owner_or_privileged(current_user, [getattr(existing, "member_id", None)])
+    assert_same_estate(current_user, getattr(existing, "estate_id", None))
     contribution = await service.update(contribution_id, contribution_data)
 
     if not contribution:
@@ -230,8 +233,9 @@ async def delete_contribution(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Contribution not found",
         )
-    # BOLA: only the owner or a privileged role may delete.
+    # BOLA & tenant isolation: only the owner or same-estate privileged role may delete.
     assert_owner_or_privileged(current_user, [getattr(existing, "member_id", None)])
+    assert_same_estate(current_user, getattr(existing, "estate_id", None))
     deleted = await service.delete(contribution_id)
 
     if not deleted:

@@ -13,9 +13,11 @@ The security module implements a secure authentication system with:
 - Security headers for protection against common attacks
 """
 
+import hmac
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, List, Optional
+from http.cookies import SimpleCookie
+from typing import List, Optional
 
 from fastapi import Header, HTTPException, Request, status
 from fastapi.security.utils import get_authorization_scheme_param
@@ -294,7 +296,7 @@ def assert_token_type(payload: dict, expected_type: str) -> None:
 
     Raises HTTPException(401) on mismatch.
     """
-    token_type = payload.get("type", "access")
+    token_type = payload.get("type")
     if token_type != expected_type:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -404,22 +406,79 @@ async def get_current_user(*args, **kwargs):
     return await _get_current_user(*args, **kwargs)
 
 
+CSRF_EXEMPT_PATHS = frozenset(
+    {
+        f"{settings.API_V1_STR}/auth/login",
+        f"{settings.API_V1_STR}/auth/register",
+        f"{settings.API_V1_STR}/auth/forgot-password",
+        f"{settings.API_V1_STR}/auth/reset-password",
+        f"{settings.API_V1_STR}/auth/mfa/login",
+        f"{settings.API_V1_STR}/auth/mfa/recover",
+        f"{settings.API_V1_STR}/auth/webauthn/login/options",
+        f"{settings.API_V1_STR}/auth/webauthn/login/verify",
+        f"{settings.API_V1_STR}/payments/mpesa/callback",
+    }
+)
+
+
+def parse_cookie_header(cookie_header: Optional[str]) -> dict[str, str]:
+    """Parse a raw Cookie HTTP header into a key->value dict."""
+    if not cookie_header:
+        return {}
+    cookie = SimpleCookie()
+    try:
+        cookie.load(cookie_header)
+    except Exception:
+        return {}
+    return {k: v.value for k, v in cookie.items()}
+
+
+def is_csrf_valid(
+    *,
+    method: str,
+    path: str,
+    authorization_header: Optional[str],
+    cookies: dict[str, str],
+    csrf_header: Optional[str],
+) -> bool:
+    """Validate double-submit CSRF token for cookie-authenticated mutations.
+
+    Requests carrying an explicit ``Authorization: Bearer ...`` header are not
+    vulnerable to ambient cookie CSRF. Public login/callback routes are exempt.
+    """
+    if method.upper() not in ("POST", "PUT", "PATCH", "DELETE"):
+        return True
+    if path.rstrip("/") in CSRF_EXEMPT_PATHS:
+        return True
+    if authorization_header:
+        scheme, param = get_authorization_scheme_param(authorization_header)
+        if scheme.lower() == "bearer" and param:
+            return True
+    has_auth_cookie = bool(cookies.get("access_token") or cookies.get("refresh_token"))
+    if not has_auth_cookie:
+        return True
+    csrf_cookie = cookies.get("csrf_token")
+    if not csrf_cookie or not csrf_header:
+        return False
+    return hmac.compare_digest(csrf_cookie, csrf_header)
+
+
 async def verify_csrf(
+    request: Request,
     x_csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
 ) -> None:
-    """
-    CSRF verification dependency.
-
-    This API uses Bearer tokens in the Authorization header for all
-    state-changing requests. Browser-based CSRF attacks cannot set
-    the Authorization header, so CSRF is not a practical threat for
-    this API-only backend.
-
-    If cookie-based auth is ever added, implement double-submit cookie
-    validation here.
-    """
-    # Bearer-token-only API: CSRF not applicable.
-    # No action required.
+    """Enforce double-submit CSRF protection for cookie-authenticated mutations."""
+    if not is_csrf_valid(
+        method=request.method,
+        path=request.url.path,
+        authorization_header=request.headers.get("Authorization"),
+        cookies=dict(request.cookies),
+        csrf_header=x_csrf_token,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="CSRF token missing or invalid",
+        )
 
 
 async def verify_permission(user, permission: str, db) -> None:

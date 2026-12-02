@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import tempfile
 from pathlib import Path
 from typing import Any, Optional
@@ -35,19 +34,41 @@ from app.models.user import User
 class TabularImportService:
     """Save uploads, validate format, preview rows, and map/import payloads."""
 
+    MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB hard cap on uploaded spreadsheets
+    UPLOAD_CHUNK_BYTES = 64 * 1024
+
     def save_upload(self, file: UploadFile) -> tuple[str, str]:
         if not file.filename:
             raise HTTPException(status_code=400, detail="No file provided")
 
+        safe_filename = Path(file.filename).name
         try:
-            tabular_reader.detect_format(file.filename)
+            tabular_reader.detect_format(safe_filename)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        suffix = Path(file.filename).suffix.lower() or ".csv"
-        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-            shutil.copyfileobj(file.file, tmp)
-            return tmp.name, file.filename
+        suffix = Path(safe_filename).suffix.lower() or ".csv"
+        total_bytes = 0
+        tmp_path: Optional[str] = None
+        try:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+                tmp_path = tmp.name
+                while True:
+                    chunk = file.file.read(self.UPLOAD_CHUNK_BYTES)
+                    if not chunk:
+                        break
+                    total_bytes += len(chunk)
+                    if total_bytes > self.MAX_UPLOAD_BYTES:
+                        raise HTTPException(
+                            status_code=413,
+                            detail="Uploaded file exceeds maximum allowed size of 50 MB",
+                        )
+                    tmp.write(chunk)
+            return tmp_path, safe_filename
+        except Exception:
+            if tmp_path and os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            raise
 
     def validate_upload(self, file: UploadFile) -> dict[str, Any]:
         temp_path, filename = self.save_upload(file)

@@ -10,6 +10,7 @@ Middleware runs on every request and can modify requests/responses
 or perform actions before/after request handling.
 """
 
+import re
 import time
 import uuid
 
@@ -21,6 +22,13 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import settings
+from app.core.security import is_csrf_valid, parse_cookie_header
+
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+class _PayloadTooLargeError(Exception):
+    """Internal signal raised when a streamed request body exceeds MAX_REQUEST_SIZE."""
 
 # =========================================================================
 # Request Size Limits
@@ -53,27 +61,59 @@ class EstateCoreMiddleware:
         for key, value in scope.get("headers", []):
             headers[key.decode("latin-1").lower()] = value.decode("latin-1")
 
-        request_id = headers.get("x-request-id", str(uuid.uuid4()))
+        raw_request_id = headers.get("x-request-id", "")
+        request_id = raw_request_id if _REQUEST_ID_RE.match(raw_request_id) else str(uuid.uuid4())
         scope.setdefault("state", {})["request_id"] = request_id
 
         method = scope.get("method", "")
+        path = scope.get("path", "")
 
-        # Reject oversized requests via Content-Length (primary DoS protection).
+        # Enforce double-submit CSRF protection for cookie-authenticated mutations.
+        cookies = parse_cookie_header(headers.get("cookie"))
+        if not is_csrf_valid(
+            method=method,
+            path=path,
+            authorization_header=headers.get("authorization"),
+            cookies=cookies,
+            csrf_header=headers.get("x-csrf-token"),
+        ):
+            response = JSONResponse(
+                status_code=status.HTTP_403_FORBIDDEN,
+                content={"success": False, "message": "CSRF token missing or invalid"},
+            )
+            await response(scope, receive, send)
+            return
+
+        # Reject oversized requests via Content-Length and streamed byte counting.
         if method in ("POST", "PUT", "PATCH"):
             content_length = headers.get("content-length")
             if content_length and content_length.isdigit() and int(content_length) > MAX_REQUEST_SIZE:
                 response = JSONResponse(
-                    status_code=status.HTTP_413_PAYLOAD_TOO_LARGE,
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                     content={"success": False, "message": "Request body too large"},
                 )
                 await response(scope, receive, send)
                 return
 
+        bytes_received = 0
+
+        async def bounded_receive() -> Message:
+            nonlocal bytes_received
+            message = await receive()
+            if message["type"] == "http.request":
+                bytes_received += len(message.get("body", b""))
+                if bytes_received > MAX_REQUEST_SIZE:
+                    raise _PayloadTooLargeError()
+            return message
+
         start_time = time.time()
         status_holder = {"code": None}
+        response_started = False
 
         async def send_with_meta(message: Message) -> None:
+            nonlocal response_started
             if message["type"] == "http.response.start":
+                response_started = True
                 status_holder["code"] = message.get("status", 200)
                 mheaders = list(message.get("headers") or [])
                 mheaders.append((b"x-request-id", request_id.encode("latin-1")))
@@ -81,7 +121,15 @@ class EstateCoreMiddleware:
             await send(message)
 
         try:
-            await self.app(scope, receive, send_with_meta)
+            await self.app(scope, bounded_receive, send_with_meta)
+        except _PayloadTooLargeError:
+            if not response_started:
+                response = JSONResponse(
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    content={"success": False, "message": "Request body too large"},
+                )
+                await response(scope, receive, send)
+            return
         except Exception as exc:
             logger.error(
                 "request_failed",

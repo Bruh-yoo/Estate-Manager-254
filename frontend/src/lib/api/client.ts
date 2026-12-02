@@ -64,6 +64,14 @@ export interface ApiResponse<T = any> {
   errors?: Record<string, string[]>;
 }
 
+export function getCsrfTokenFromCookie(): string | null {
+  if (typeof document === 'undefined' || !document.cookie) {
+    return null;
+  }
+  const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 export class ApiClient {
   private timeout: number;
 
@@ -94,9 +102,15 @@ export class ApiClient {
       });
     }
 
-    // Get auth token
+    // Get auth / CSRF headers
+    const method = (options.method || 'GET').toUpperCase();
+    const csrfToken =
+      method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE'
+        ? getCsrfTokenFromCookie()
+        : null;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
+      ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
       ...(options.headers as Record<string, string>),
     };
 
@@ -170,7 +184,7 @@ export class ApiClient {
 
       // Auth endpoints use { success, data, message }; CRUD endpoints return raw JSON
       if (payload && typeof payload === 'object' && 'success' in payload && 'data' in payload) {
-        return (payload as ApiResponse<T>).data;
+        return (payload as unknown as ApiResponse<T>).data;
       }
 
       return payload as T;

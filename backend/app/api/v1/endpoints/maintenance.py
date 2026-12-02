@@ -119,17 +119,28 @@ async def create_maintenance_request(
         UUID(str(current_user.id)) if isinstance(current_user.id, str) else current_user.id
     )
     data["requested_at"] = datetime.utcnow()
-    # Tenant scope follows the caller's estate (User row, then linked member).
-    if not data.get("estate_id"):
+    # Prevent non-privileged callers from spoofing another member_id.
+    if data.get("member_id") is not None:
+        if isinstance(data["member_id"], str):
+            data["member_id"] = UUID(data["member_id"])
+        if not is_privileged(current_user) and str(data["member_id"]) != str(current_user.id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: cannot create maintenance request for another member",
+            )
+    else:
+        data["member_id"] = data["requested_by"]
+
+    # Tenant scope follows the caller's estate; cross-estate writes are rejected.
+    if data.get("estate_id") is not None:
+        assert_same_estate(current_user, data["estate_id"])
+    else:
         scope = getattr(current_user, "estate_id", None)
         if scope is None:
             member = getattr(current_user, "member", None)
             scope = getattr(member, "estate_id", None) if member is not None else None
         if scope is not None:
             data["estate_id"] = scope
-
-    if isinstance(data.get("member_id"), str):
-        data["member_id"] = UUID(data["member_id"])
 
     request = MaintenanceRequest(**data)
     db.add(request)
@@ -206,7 +217,18 @@ async def update_maintenance_request(
     )
     assert_same_estate(current_user, getattr(request, "estate_id", None))
 
-    for field, value in request_data.model_dump(exclude_unset=True).items():
+    updates = request_data.model_dump(exclude_unset=True)
+    if not is_privileged(current_user):
+        # Prevent mass assignment of workflow/tenant fields by non-privileged callers.
+        allowed_owner_fields = {"title", "description", "category", "priority", "photo_urls"}
+        updates = {k: v for k, v in updates.items() if k in allowed_owner_fields}
+    elif "estate_id" in updates and updates["estate_id"] is not None:
+        assert_same_estate(current_user, updates["estate_id"])
+
+    if "category" in updates:
+        updates["issue_type"] = updates.pop("category")
+
+    for field, value in updates.items():
         setattr(request, field, value)
 
     await db.commit()

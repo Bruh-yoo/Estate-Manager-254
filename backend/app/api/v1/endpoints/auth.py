@@ -10,8 +10,10 @@ This module provides the authentication API endpoints:
 All endpoints return responses in the standardized envelope format.
 """
 
+import hmac
+import secrets
 import time
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import structlog
@@ -24,6 +26,7 @@ from app.core.cache import CacheService, get_cache
 from app.core.config import settings
 from app.core.limiter import limiter
 from app.core.security import (
+    assert_token_type,
     create_access_token,
     create_refresh_token,
     get_password_hash,
@@ -53,8 +56,60 @@ from app.schemas.auth import (
     WebAuthnRegisterVerifyRequest,
 )
 from app.services.mfa import MFAService
+from app.services.mfa_state import mfa_state_service
 from app.services.token_blacklist import blacklist_service
 from app.services.webauthn import WebAuthnService
+
+# In-process fallback for pending MFA setup secrets when Redis is unavailable.
+_PENDING_MFA_SECRETS: dict[str, tuple[str, float]] = {}
+
+
+def _cookie_samesite() -> Literal["lax", "strict", "none"]:
+    raw = settings.COOKIE_SAMESITE.lower()
+    if raw == "lax":
+        return "lax"
+    if raw == "none":
+        return "none"
+    return "strict"
+
+
+def _set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
+    """Set HttpOnly auth cookies and a double-submit CSRF cookie."""
+    samesite = _cookie_samesite()
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        secure=settings.COOKIE_SECURE,
+        httponly=settings.COOKIE_HTTPONLY,
+        samesite=samesite,
+        path="/",
+    )
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        secure=settings.COOKIE_SECURE,
+        httponly=settings.COOKIE_HTTPONLY,
+        samesite=samesite,
+        path="/",
+    )
+    response.set_cookie(
+        key="csrf_token",
+        value=secrets.token_urlsafe(32),
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        secure=settings.COOKIE_SECURE,
+        httponly=False,
+        samesite=samesite,
+        path="/",
+    )
+
+
+def _clear_auth_cookies(response: Response) -> None:
+    """Clear auth and CSRF cookies."""
+    response.delete_cookie(key="access_token", path="/")
+    response.delete_cookie(key="refresh_token", path="/")
+    response.delete_cookie(key="csrf_token", path="/")
 
 logger = structlog.get_logger()
 
@@ -210,34 +265,7 @@ async def login(
     access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
 
-    # Set secure HttpOnly cookies — settings values are now properly defined
-    from typing import Literal
-
-
-    samesite: Literal["lax", "strict", "none"] = (
-        "lax"
-        if settings.COOKIE_SAMESITE.lower() == "lax"
-        else ("strict" if settings.COOKIE_SAMESITE.lower() == "strict" else "none")
-    )
-
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        secure=settings.COOKIE_SECURE,
-        httponly=settings.COOKIE_HTTPONLY,
-        samesite=samesite,
-        path="/",
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
-        secure=settings.COOKIE_SECURE,
-        httponly=settings.COOKIE_HTTPONLY,
-        samesite=samesite,
-        path="/",
-    )
+    _set_auth_cookies(response, access_token, refresh_token)
 
     return LoginResponse(
         success=True,
@@ -464,25 +492,7 @@ async def refresh_token(
     )
     new_refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=mfa_auth)
 
-    # Set cookies
-    response.set_cookie(
-        key="access_token",
-        value=new_access_token,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        secure=True,
-        httponly=True,
-        samesite="strict",
-        path="/",
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=new_refresh_token,
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
-        secure=True,
-        httponly=True,
-        samesite="strict",
-        path="/",
-    )
+    _set_auth_cookies(response, new_access_token, new_refresh_token)
 
     return LoginResponse(
         success=True,
@@ -542,9 +552,10 @@ async def logout(
         jti = payload.get("jti")
         user_id = payload.get("sub")
 
-        # Blacklist access token JTI
+        # Blacklist access token JTI and clear MFA session state
         if jti:
             await blacklist_service.blacklist_jti(jti, expires_in)
+            await mfa_state_service.clear_mfa_state(jti)
 
         # Blacklist the full token as well for immediate rejection
         await blacklist_service.blacklist_token(token, expires_in)
@@ -574,8 +585,7 @@ async def logout(
 
     # Clear cookies
     if response:
-        response.delete_cookie(key="access_token", path="/")
-        response.delete_cookie(key="refresh_token", path="/")
+        _clear_auth_cookies(response)
 
     return {
         "success": True,
@@ -609,8 +619,7 @@ async def logout_all(
 
     # Clear cookies
     if response:
-        response.delete_cookie(key="access_token", path="/")
-        response.delete_cookie(key="refresh_token", path="/")
+        _clear_auth_cookies(response)
 
     return {
         "success": True,
@@ -622,6 +631,7 @@ async def logout_all(
 @router.post("/mfa/setup", response_model=MFASetupResponse)
 async def mfa_setup(
     current_user: User = Depends(get_current_user),
+    cache: CacheService = Depends(get_cache),
 ) -> Any:
     """
     Generate MFA secret and QR code for setup.
@@ -636,6 +646,12 @@ async def mfa_setup(
     uri = MFAService.get_totp_uri(current_user.email, secret)
     qr_code = MFAService.generate_qr_code_base64(uri)
     backup_codes = MFAService.generate_backup_codes()
+
+    # Bind the issued TOTP secret to this user server-side so /mfa/verify
+    # cannot accept an arbitrary client-chosen secret.
+    stored = await cache.set_cached(f"mfa_setup:{current_user.id}", secret, ttl=600)
+    if not stored:
+        _PENDING_MFA_SECRETS[str(current_user.id)] = (secret, time.time() + 600)
 
     return MFASetupResponse(
         success=True,
@@ -653,6 +669,7 @@ async def mfa_verify(
     verify_data: MFAVerifyRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    cache: CacheService = Depends(get_cache),
 ) -> Any:
     """
     Verify MFA code and enable it for the user.
@@ -663,7 +680,18 @@ async def mfa_verify(
             detail="MFA is already enabled",
         )
 
-    if not MFAService.verify_totp(verify_data.secret, verify_data.code):
+    expected_secret = await cache.get_cached(f"mfa_setup:{current_user.id}")
+    if not expected_secret:
+        entry = _PENDING_MFA_SECRETS.get(str(current_user.id))
+        if entry and entry[1] > time.time():
+            expected_secret = entry[0]
+    if not expected_secret or not hmac.compare_digest(str(expected_secret), verify_data.secret):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="MFA setup session expired or secret mismatch; run /mfa/setup again",
+        )
+
+    if not MFAService.verify_totp(str(expected_secret), verify_data.code):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid MFA code",
@@ -671,7 +699,7 @@ async def mfa_verify(
 
     # Enable MFA for user
     current_user.mfa_enabled = True
-    current_user.mfa_secret = verify_data.secret
+    current_user.mfa_secret = str(expected_secret)
     current_user.mfa_type = "totp"
 
     # Generate and store backup codes (hashed for security)
@@ -685,6 +713,8 @@ async def mfa_verify(
 
     await db.flush()
     await db.commit()
+    await cache.delete(f"mfa_setup:{current_user.id}")
+    _PENDING_MFA_SECRETS.pop(str(current_user.id), None)
 
     return {
         "success": True,
@@ -694,7 +724,9 @@ async def mfa_verify(
 
 
 @router.post("/mfa/login", response_model=LoginResponse)
+@limiter.limit("10/minute")
 async def mfa_login(
+    request: Request,
     login_data: MFALoginRequest,
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -712,10 +744,13 @@ async def mfa_login(
             detail="Invalid or expired MFA token",
         )
 
-    if payload.get("type") != "mfa":
+    assert_token_type(payload, "mfa")
+
+    jti = payload.get("jti")
+    if jti and await blacklist_service.is_jti_blacklisted(jti):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token type",
+            detail="MFA token already used or revoked",
         )
 
     user_id = payload.get("sub")
@@ -726,9 +761,12 @@ async def mfa_login(
     from app.services.user import UserService
 
     user_service = UserService(db)
-    user = await user_service.get_by_id(UUID(user_id))
+    try:
+        user = await user_service.get_by_id(UUID(str(user_id)))
+    except ValueError:
+        user = None
 
-    if not user or not user.mfa_enabled or not user.mfa_secret:
+    if not user or not user.is_active or not user.mfa_enabled or not user.mfa_secret:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="MFA not configured for this user",
@@ -741,6 +779,10 @@ async def mfa_login(
             detail="Invalid MFA code",
         )
 
+    if jti:
+        exp = payload.get("exp", 0)
+        await blacklist_service.blacklist_jti(jti, max(60, int(exp - time.time())))
+
     from app.services.session_tokens import create_access_token_for_user
 
     pwd_flags = record_password_change_prompt(user)
@@ -749,25 +791,7 @@ async def mfa_login(
     access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
 
-    # Set cookies
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        secure=True,
-        httponly=True,
-        samesite="strict",
-        path="/",
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
-        secure=True,
-        httponly=True,
-        samesite="strict",
-        path="/",
-    )
+    _set_auth_cookies(response, access_token, refresh_token)
 
     return LoginResponse(
         success=True,
@@ -783,7 +807,9 @@ async def mfa_login(
 
 
 @router.post("/mfa/recover", response_model=LoginResponse)
+@limiter.limit("5/minute")
 async def mfa_recover(
+    request: Request,
     recovery_data: MFARecoveryRequest,
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -806,10 +832,13 @@ async def mfa_recover(
             detail="Invalid or expired recovery token",
         )
 
-    if payload.get("type") != "mfa":
+    assert_token_type(payload, "mfa")
+
+    jti = payload.get("jti")
+    if jti and await blacklist_service.is_jti_blacklisted(jti):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token type",
+            detail="MFA token already used or revoked",
         )
 
     user_id = payload.get("sub")
@@ -820,9 +849,12 @@ async def mfa_recover(
     from app.services.user import UserService
 
     user_service = UserService(db)
-    user = await user_service.get_by_id(UUID(user_id))
+    try:
+        user = await user_service.get_by_id(UUID(str(user_id)))
+    except ValueError:
+        user = None
 
-    if not user or not user.mfa_enabled or not user.backup_codes:
+    if not user or not user.is_active or not user.mfa_enabled or not user.backup_codes:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Recovery not configured for this user",
@@ -836,7 +868,7 @@ async def mfa_recover(
     new_codes = []
 
     for hashed_code in codes:
-        if verify_password(recovery_data.backup_code, hashed_code):
+        if not match_found and verify_password(recovery_data.backup_code, hashed_code):
             match_found = True
             used_codes.append(hashed_code)
             # Code is used, don't include in new_codes
@@ -850,37 +882,19 @@ async def mfa_recover(
             detail="Invalid recovery code",
         )
 
+    if jti:
+        exp = payload.get("exp", 0)
+        await blacklist_service.blacklist_jti(jti, max(60, int(exp - time.time())))
+
     # Update user backup codes
     user.backup_codes = {"codes": new_codes, "used": used_codes}
-
-    # SECURITY: Force MFA re-enrollment or just warn?
-    # The plan says "Forced MFA re-registration" after recovery.
-    # For now, we'll allow login but we should ideally flag this.
 
     from app.services.session_tokens import create_access_token_for_user
 
     access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
 
-    # Set cookies
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        secure=True,
-        httponly=True,
-        samesite="strict",
-        path="/",
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
-        secure=True,
-        httponly=True,
-        samesite="strict",
-        path="/",
-    )
+    _set_auth_cookies(response, access_token, refresh_token)
 
     await db.flush()
     await db.commit()
@@ -964,7 +978,9 @@ async def webauthn_register_verify(
 
 
 @router.post("/webauthn/login/options")
+@limiter.limit("10/minute")
 async def webauthn_login_options(
+    request: Request,
     mfa_token: str,
     db: AsyncSession = Depends(get_db),
     cache: CacheService = Depends(get_cache),
@@ -977,16 +993,25 @@ async def webauthn_login_options(
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid token")
 
+    assert_token_type(payload, "mfa")
+
+    jti = payload.get("jti")
+    if jti and await blacklist_service.is_jti_blacklisted(jti):
+        raise HTTPException(status_code=401, detail="MFA token already used or revoked")
+
     user_id_raw = payload.get("sub")
-    user_id = UUID(str(user_id_raw)) if user_id_raw else UUID(int=0)
+    try:
+        user_id = UUID(str(user_id_raw))
+    except ValueError:
+        raise HTTPException(status_code=401, detail="Invalid token subject")
 
     from app.services.user import UserService
 
     user_service = UserService(db)
     user = await user_service.get_by_id(user_id)
 
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+    if not user or not user.is_active:
+        raise HTTPException(status_code=401, detail="User not found or disabled")
 
     options = WebAuthnService.get_authentication_options(
         existing_credentials=user.webauthn_credentials or []
@@ -998,7 +1023,9 @@ async def webauthn_login_options(
 
 
 @router.post("/webauthn/login/verify", response_model=LoginResponse)
+@limiter.limit("10/minute")
 async def webauthn_login_verify(
+    request: Request,
     verify_data: WebAuthnLoginVerifyRequest,
     response: Response,
     db: AsyncSession = Depends(get_db),
@@ -1012,8 +1039,18 @@ async def webauthn_login_verify(
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid token")
 
+    assert_token_type(payload, "mfa")
+
+    jti = payload.get("jti")
+    if jti and await blacklist_service.is_jti_blacklisted(jti):
+        raise HTTPException(status_code=401, detail="MFA token already used or revoked")
+
     user_id_raw = payload.get("sub")
-    user_id: UUID = UUID(str(user_id_raw)) if user_id_raw else UUID(int=0)
+    try:
+        user_id = UUID(str(user_id_raw))
+    except ValueError:
+        raise HTTPException(status_code=401, detail="Invalid token subject")
+
     challenge = await cache.get_cached(f"webauthn_login:{user_id}")
     if not challenge:
         raise HTTPException(status_code=400, detail="Challenge expired or not found")
@@ -1025,8 +1062,8 @@ async def webauthn_login_verify(
 
     # Find credential
     credential_id = verify_data.response["id"]
-    if not user or not user.webauthn_credentials:
-        raise HTTPException(status_code=400, detail="No credentials found")
+    if not user or not user.is_active or not user.webauthn_credentials:
+        raise HTTPException(status_code=401, detail="No active credentials found")
 
     credential = next((c for c in user.webauthn_credentials if c["id"] == credential_id), None)
 
@@ -1042,6 +1079,10 @@ async def webauthn_login_verify(
     except Exception as e:
         raise HTTPException(status_code=400, detail=type(e).__name__)
 
+    if jti:
+        exp = payload.get("exp", 0)
+        await blacklist_service.blacklist_jti(jti, max(60, int(exp - time.time())))
+
     # Update sign count on a fresh list so SQLAlchemy persists JSON mutation
     from sqlalchemy.orm.attributes import flag_modified
 
@@ -1056,34 +1097,12 @@ async def webauthn_login_verify(
     user.webauthn_credentials = updated_credentials
     flag_modified(user, "webauthn_credentials")
 
-    # Issue tokens
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-
     from app.services.session_tokens import create_access_token_for_user
 
     access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
     refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
 
-    # Set cookies
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        secure=True,
-        httponly=True,
-        samesite="strict",
-        path="/",
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
-        secure=True,
-        httponly=True,
-        samesite="strict",
-        path="/",
-    )
+    _set_auth_cookies(response, access_token, refresh_token)
 
     await db.flush()
     await db.commit()

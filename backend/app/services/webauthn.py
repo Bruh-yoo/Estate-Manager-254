@@ -1,5 +1,6 @@
 import json
 from typing import Any, Dict, Sequence, cast
+from urllib.parse import urlparse
 
 from webauthn import (
     generate_authentication_options,
@@ -19,13 +20,34 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
+from app.core.config import settings
+
+
+def _resolve_origin() -> str:
+    return (settings.WEBAUTHN_ORIGIN or settings.FRONTEND_URL or "http://localhost:4028").rstrip("/")
+
+
+def _resolve_rp_id() -> str:
+    if settings.WEBAUTHN_RP_ID:
+        return settings.WEBAUTHN_RP_ID
+    parsed = urlparse(_resolve_origin())
+    return parsed.hostname or "localhost"
+
 
 class WebAuthnService:
     """Service for WebAuthn (Passkeys) logic."""
 
-    RP_ID = "localhost"  # Should be configurable in production
-    RP_NAME = "Estate Manager"
-    ORIGIN = "http://localhost:3000"  # Should be configurable in production
+    RP_ID = _resolve_rp_id()
+    RP_NAME = settings.PROJECT_NAME or "Estate Manager"
+    ORIGIN = _resolve_origin()
+
+    @classmethod
+    def _rp_id(cls) -> str:
+        return _resolve_rp_id()
+
+    @classmethod
+    def _origin(cls) -> str:
+        return _resolve_origin()
 
     @classmethod
     def get_registration_options(
@@ -38,7 +60,7 @@ class WebAuthnService:
         """Generate registration options for the frontend."""
         existing_credentials = list(existing_credentials or [])
         options = generate_registration_options(
-            rp_id=cls.RP_ID,
+            rp_id=cls._rp_id(),
             rp_name=cls.RP_NAME,
             user_name=user_email,
             user_id=user_id.encode("utf-8"),
@@ -65,8 +87,8 @@ class WebAuthnService:
         return verify_registration_response(
             credential=response,
             expected_challenge=base64url_to_bytes(challenge),
-            expected_origin=cls.ORIGIN,
-            expected_rp_id=cls.RP_ID,
+            expected_origin=cls._origin(),
+            expected_rp_id=cls._rp_id(),
             require_user_verification=True,
         )
 
@@ -78,7 +100,7 @@ class WebAuthnService:
         """Generate authentication options for the login challenge."""
         existing_credentials = list(existing_credentials or [])
         options = generate_authentication_options(
-            rp_id=cls.RP_ID,
+            rp_id=cls._rp_id(),
             allow_credentials=[
                 PublicKeyCredentialDescriptor(
                     id=base64url_to_bytes(str(credential["id"])),
@@ -101,8 +123,8 @@ class WebAuthnService:
         return verify_authentication_response(
             credential=response,
             expected_challenge=base64url_to_bytes(challenge),
-            expected_origin=cls.ORIGIN,
-            expected_rp_id=cls.RP_ID,
+            expected_origin=cls._origin(),
+            expected_rp_id=cls._rp_id(),
             credential_public_key=base64url_to_bytes(str(credential["public_key"])),
             credential_current_sign_count=int(credential["sign_count"]),
             require_user_verification=True,

@@ -75,6 +75,9 @@ async def chat_with_estategpt(
         await db.commit()
         return response
 
+    except HTTPException:
+        await db.rollback()
+        raise
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail="Operation failed")
@@ -109,6 +112,9 @@ async def stream_chat_with_estategpt(
 
         return StreamingResponse(generate(), media_type="text/event-stream")
 
+    except HTTPException:
+        await db.rollback()
+        raise
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail="Operation failed")
@@ -141,6 +147,8 @@ async def list_conversations(
             "limit": limit,
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail="Operation failed")
 
@@ -193,6 +201,8 @@ async def get_conversation(
 
     except HTTPException:
         raise
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail="Operation failed")
 
@@ -213,6 +223,8 @@ async def clear_conversation_context(
 
         return None
 
+    except HTTPException:
+        raise
     except HTTPException:
         raise
     except Exception as e:
@@ -261,6 +273,8 @@ async def list_findings(
             "limit": limit,
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail="Operation failed")
 
@@ -309,6 +323,9 @@ async def create_finding(
             created_at=finding.created_at,
         )
 
+    except HTTPException:
+        await db.rollback()
+        raise
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail="Operation failed")
@@ -363,6 +380,9 @@ async def resolve_finding(
 
     except HTTPException:
         raise
+    except HTTPException:
+        await db.rollback()
+        raise
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail="Operation failed")
@@ -408,6 +428,8 @@ async def get_findings_summary(
             unresolved_count=unresolved,
         )
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail="Operation failed")
 
@@ -435,6 +457,8 @@ async def get_user_context(
             last_conversation=context["last_conversation"],
         )
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail="Operation failed")
 
@@ -486,5 +510,7 @@ async def get_usage_summary(
             average_conversation_length=0,
         )
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail="Operation failed")

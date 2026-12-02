@@ -47,6 +47,20 @@ async def mpesa_stk_push(
     _: List[str] = Depends(require_permissions("payments:manage")),
 ) -> Any:
     """Initiate M-PESA STK push for levy collection."""
+    from sqlalchemy import select as _select
+    from app.models.member import Member as _Member
+
+    if not is_privileged(current_user) and str(data.member_id) != str(current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: cannot initiate STK push for another member",
+        )
+    member_row = (
+        await db.execute(_select(_Member).where(_Member.id == data.member_id))
+    ).scalar_one_or_none()
+    if member_row is not None:
+        assert_same_estate(current_user, getattr(member_row, "estate_id", None))
+
     service = MpesaPaymentService(db)
     try:
         return await service.initiate_stk_push(data)
@@ -101,6 +115,16 @@ async def mpesa_status(
     status_response = await service.get_status(checkout_request_id)
     if not status_response:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="M-PESA transaction not found")
+    if status_response.payment_id:
+        payment = await PaymentService(db).get_by_id(status_response.payment_id)
+        if payment:
+            assert_owner_or_privileged(current_user, [getattr(payment, "member_id", None)])
+            assert_same_estate(current_user, getattr(payment, "estate_id", None))
+    elif not is_privileged(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not own this resource",
+        )
     return status_response
 
 
@@ -205,8 +229,11 @@ async def create_payment(
 
     try:
         data = payment_data.model_dump()
-        # Tenant scope follows the caller's estate when the payload omits it.
-        if not data.get("estate_id"):
+        # Tenant scope follows the caller's estate when the payload omits it;
+        # explicit cross-estate writes are rejected for non-superadmins.
+        if data.get("estate_id") is not None:
+            assert_same_estate(current_user, data["estate_id"])
+        else:
             scope = getattr(current_user, "estate_id", None)
             if scope is None:
                 member = getattr(current_user, "member", None)
@@ -254,8 +281,9 @@ async def delete_payment(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Payment not found",
         )
-    # BOLA: only the owner or a privileged role may delete.
+    # BOLA & tenant isolation: only the owner or same-estate privileged role may delete.
     assert_owner_or_privileged(current_user, [getattr(existing, "member_id", None)])
+    assert_same_estate(current_user, getattr(existing, "estate_id", None))
     deleted = await service.delete(payment_id)
 
     if not deleted:

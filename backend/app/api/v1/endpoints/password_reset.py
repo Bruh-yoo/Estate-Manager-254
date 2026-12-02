@@ -2,13 +2,22 @@
 
 from datetime import timedelta
 from typing import Any
-from fastapi import APIRouter, Depends, HTTPException, status
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, EmailStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.security import get_password_hash, create_access_token, create_password_reset_token, decode_token, assert_token_type
+from app.core.default_passwords import clear_must_change_password, is_default_password
+from app.core.limiter import limiter
+from app.core.security import (
+    assert_token_type,
+    create_password_reset_token,
+    decode_token,
+    get_password_hash,
+)
 from app.db.session import get_db
 from app.models.user import User
 from app.services.email import EmailService
@@ -24,17 +33,19 @@ class PasswordResetRequest(BaseModel):
 class PasswordReset(BaseModel):
     """Reset password with token."""
     token: str
-    new_password: str = Field(..., min_length=8)
+    new_password: str = Field(..., min_length=8, max_length=128)
 
 
 class PasswordChange(BaseModel):
     """Change password for authenticated user."""
     current_password: str
-    new_password: str = Field(..., min_length=8)
+    new_password: str = Field(..., min_length=8, max_length=128)
 
 
 @router.post("/forgot-password")
+@limiter.limit("5/minute")
 async def request_password_reset(
+    request: Request,
     data: PasswordResetRequest,
     db: AsyncSession = Depends(get_db),
 ) -> Any:
@@ -71,7 +82,9 @@ async def request_password_reset(
 
 
 @router.post("/reset-password")
+@limiter.limit("5/minute")
 async def reset_password(
+    request: Request,
     data: PasswordReset,
     db: AsyncSession = Depends(get_db),
 ) -> Any:
@@ -79,9 +92,9 @@ async def reset_password(
 
     The token MUST carry ``type == password_reset``.  Generic access tokens
     are rejected.  The token is single-use: its JTI is blacklisted after a
-    successful reset so it cannot be replayed.
+    successful reset so it cannot be replayed, and all prior user sessions
+    are revoked.
     """
-    from app.core.security import decode_token
     from app.services.token_blacklist import blacklist_service
     import time
 
@@ -97,12 +110,20 @@ async def reset_password(
     assert_token_type(payload, "password_reset")
 
     jti = payload.get("jti")
-    user_id = payload.get("sub")
+    user_id_raw = payload.get("sub")
 
-    if not user_id:
+    if not user_id_raw:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid reset token: no subject",
+        )
+
+    try:
+        user_uuid = UUID(str(user_id_raw))
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid reset token: malformed subject",
         )
 
     # 2. Single-use: reject if JTI already blacklisted
@@ -112,25 +133,35 @@ async def reset_password(
             detail="Reset token already used",
         )
 
-    # 3. Load user
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalar_one_or_none()
-
-    if not user:
+    if is_default_password(data.new_password):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Choose a password that is not a temporary estate default",
         )
 
-    # 4. Update password
+    # 3. Load user
+    result = await db.execute(select(User).where(User.id == user_uuid))
+    user = result.scalar_one_or_none()
+
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found or disabled",
+        )
+
+    # 4. Update password, clear temporary-password flags and lockout state
     user.password_hash = get_password_hash(data.new_password)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    clear_must_change_password(user)
     db.add(user)
 
-    # 5. Blacklist the reset token JTI (single-use enforcement)
+    # 5. Blacklist the reset token JTI (single-use) and revoke existing sessions
     if jti:
         exp = payload.get("exp", 0)
         expires_in = max(0, int(exp - time.time()))
         await blacklist_service.blacklist_jti(jti, expires_in)
+    await blacklist_service.revoke_user_sessions(str(user.id))
 
     await db.commit()
 

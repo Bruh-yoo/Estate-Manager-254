@@ -55,7 +55,7 @@ When you don't know something, say so clearly and suggest escalation."""
         """Process a chat message from user."""
         try:
             if conversation_id:
-                conversation = await self._get_conversation(conversation_id)
+                conversation = await self._get_conversation(conversation_id, user_id)
             else:
                 conversation = await self._create_conversation(user_id, user)
 
@@ -173,10 +173,14 @@ When you don't know something, say so clearly and suggest escalation."""
             f"USER MESSAGE: {message}"
         )
 
-    async def _get_conversation(self, conversation_id: int) -> AIConversation:
+    async def _get_conversation(self, conversation_id: int, user_id: UUID) -> AIConversation:
         from sqlalchemy import select
 
-        stmt = select(AIConversation).where(AIConversation.id == conversation_id)
+        stmt = (
+            select(AIConversation)
+            .where(AIConversation.id == conversation_id)
+            .where(AIConversation.user_id == user_id)
+        )
         conversation = (await self.db.execute(stmt)).scalar_one_or_none()
         if not conversation:
             raise ValueError(f"Conversation {conversation_id} not found")
