@@ -75,7 +75,7 @@ async def list_messages(
         channel=channel,
         skip=skip,
         limit=limit,
-        estate_id=get_caller_estate_id(current_user),
+        current_user=current_user,
     )
     return {
         "items": messages,

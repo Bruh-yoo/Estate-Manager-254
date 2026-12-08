@@ -143,11 +143,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract version
+      - name: Extract version and lowercase image repo
         id: version
         run: |
           VERSION=$(grep -oP 'version = "\K[^"]+' backend/pyproject.toml || echo "1.0.0")
-          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "IMAGE_LOWER=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
 
       - name: Build and push Backend image
         id: backend
@@ -156,8 +157,8 @@ jobs:
           context: .
           file: ./backend/Dockerfile
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-backend:${{ steps.version.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ steps.version.outputs.version }}
           push: true
 
       - name: Build and push Frontend image
@@ -167,6 +168,6 @@ jobs:
           context: .
           file: ./frontend/Dockerfile
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ steps.version.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:${{ steps.version.outputs.version }}
           push: true

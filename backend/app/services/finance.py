@@ -19,6 +19,7 @@ from app.models.finance import (
     TrialBalance,
     CashFlowForecast,
 )
+from app.models.user import User
 from app.schemas.finance import (
     GLAccountCreate,
     GLAccountUpdate,
@@ -39,7 +40,7 @@ class FinanceService:
     # ==================== GL ACCOUNTS ====================
 
     async def create_gl_account(
-        self, data: GLAccountCreate, estate_id: Optional[UUID] = None
+        self, data: GLAccountCreate, estate_id: Optional[int] = None
     ) -> GLAccount:
         """Create a new GL account."""
         db_account = GLAccount(
@@ -74,15 +75,19 @@ class FinanceService:
         is_active: Optional[bool] = None,
         skip: int = 0,
         limit: int = 100,
-        estate_id: Optional[UUID] = None,
+        estate_id: Optional[int] = None,
+        current_user: Optional[User] = None,
     ) -> Tuple[List[GLAccount], int]:
         """List GL accounts with filtering."""
         query = select(GLAccount)
         count_stmt = select(func.count(GLAccount.id))
 
-        if estate_id is not None:
-            query = apply_optional_estate_scope(query, GLAccount.estate_id, estate_id)
-            count_stmt = apply_optional_estate_scope(count_stmt, GLAccount.estate_id, estate_id)
+        if current_user is not None:
+            query = apply_optional_estate_scope(query, GLAccount, current_user)
+            count_stmt = apply_optional_estate_scope(count_stmt, GLAccount, current_user)
+        elif estate_id is not None:
+            query = query.where(GLAccount.estate_id == estate_id)
+            count_stmt = count_stmt.where(GLAccount.estate_id == estate_id)
         if account_type:
             query = query.where(GLAccount.account_type == account_type)
             count_stmt = count_stmt.where(GLAccount.account_type == account_type)
@@ -122,7 +127,7 @@ class FinanceService:
     # ==================== TRANSACTIONS ====================
 
     async def create_transaction(
-        self, data: TransactionCreate, user_id: UUID, estate_id: Optional[UUID] = None
+        self, data: TransactionCreate, user_id: UUID, estate_id: Optional[int] = None
     ) -> Optional[Transaction]:
         """Create a new transaction and update GL account balance."""
         # Verify account exists
@@ -174,15 +179,19 @@ class FinanceService:
         is_reconciled: Optional[bool] = None,
         skip: int = 0,
         limit: int = 100,
-        estate_id: Optional[UUID] = None,
+        estate_id: Optional[int] = None,
+        current_user: Optional[User] = None,
     ) -> Tuple[List[Transaction], int]:
         """List transactions with filtering."""
         query = select(Transaction)
         count_stmt = select(func.count(Transaction.id))
 
-        if estate_id is not None:
-            query = apply_optional_estate_scope(query, Transaction.estate_id, estate_id)
-            count_stmt = apply_optional_estate_scope(count_stmt, Transaction.estate_id, estate_id)
+        if current_user is not None:
+            query = apply_optional_estate_scope(query, Transaction, current_user)
+            count_stmt = apply_optional_estate_scope(count_stmt, Transaction, current_user)
+        elif estate_id is not None:
+            query = query.where(Transaction.estate_id == estate_id)
+            count_stmt = count_stmt.where(Transaction.estate_id == estate_id)
         if account_id:
             query = query.where(Transaction.gl_account_id == account_id)
             count_stmt = count_stmt.where(Transaction.gl_account_id == account_id)
@@ -231,7 +240,7 @@ class FinanceService:
         self,
         data: ReconciliationCreate,
         user_id: UUID,
-        estate_id: Optional[UUID] = None,
+        estate_id: Optional[int] = None,
     ) -> Reconciliation:
         """Create account reconciliation record."""
         difference = data.book_balance - data.bank_balance
@@ -283,15 +292,19 @@ class FinanceService:
         is_balanced: Optional[bool] = None,
         skip: int = 0,
         limit: int = 100,
-        estate_id: Optional[UUID] = None,
+        estate_id: Optional[int] = None,
+        current_user: Optional[User] = None,
     ) -> Tuple[List[Reconciliation], int]:
         """List reconciliation records."""
         query = select(Reconciliation)
         count_stmt = select(func.count(Reconciliation.id))
 
-        if estate_id is not None:
-            query = apply_optional_estate_scope(query, Reconciliation.estate_id, estate_id)
-            count_stmt = apply_optional_estate_scope(count_stmt, Reconciliation.estate_id, estate_id)
+        if current_user is not None:
+            query = apply_optional_estate_scope(query, Reconciliation, current_user)
+            count_stmt = apply_optional_estate_scope(count_stmt, Reconciliation, current_user)
+        elif estate_id is not None:
+            query = query.where(Reconciliation.estate_id == estate_id)
+            count_stmt = count_stmt.where(Reconciliation.estate_id == estate_id)
         if account_id:
             query = query.where(Reconciliation.gl_account_id == account_id)
             count_stmt = count_stmt.where(Reconciliation.gl_account_id == account_id)
@@ -459,13 +472,18 @@ class FinanceService:
         )
 
     async def get_financial_summary(
-        self, as_of_date: date, estate_id: Optional[UUID] = None
+        self,
+        as_of_date: date,
+        estate_id: Optional[int] = None,
+        current_user: Optional[User] = None,
     ) -> Optional[FinancialSummary]:
         """Get overall financial summary."""
         # Get all active accounts
         stmt = select(GLAccount).where(GLAccount.is_active)
-        if estate_id is not None:
-            stmt = apply_optional_estate_scope(stmt, GLAccount.estate_id, estate_id)
+        if current_user is not None:
+            stmt = apply_optional_estate_scope(stmt, GLAccount, current_user)
+        elif estate_id is not None:
+            stmt = stmt.where(GLAccount.estate_id == estate_id)
         result = await self.db.execute(stmt)
         accounts = result.scalars().all()
 

@@ -14,6 +14,7 @@ from app.core.deps import apply_optional_estate_scope
 from app.models.maintenance import (
     MaintenanceRequest,
 )
+from app.models.user import User
 from app.models.visitor import VisitorRegistration, VisitorLog
 from app.models.communications import (
     CommunicationsMessage,
@@ -167,7 +168,7 @@ class DomainServicesHub:
         channel: str,
         content: str,
         subject: Optional[str] = None,
-        estate_id: Optional[UUID] = None,
+        estate_id: Optional[int] = None,
     ) -> CommunicationsMessage:
         """Send message."""
         message = CommunicationsMessage(
@@ -192,15 +193,21 @@ class DomainServicesHub:
         channel: Optional[str] = None,
         skip: int = 0,
         limit: int = 100,
-        estate_id: Optional[UUID] = None,
+        estate_id: Optional[int] = None,
+        current_user: Optional[User] = None,
     ) -> Tuple[List[CommunicationsMessage], int]:
         """List messages."""
         query = select(CommunicationsMessage)
         count_stmt = select(func.count(CommunicationsMessage.id))
 
-        if estate_id is not None:
-            query = apply_optional_estate_scope(query, CommunicationsMessage.estate_id, estate_id)
-            count_stmt = apply_optional_estate_scope(count_stmt, CommunicationsMessage.estate_id, estate_id)
+        if current_user is not None:
+            query = apply_optional_estate_scope(query, CommunicationsMessage, current_user)
+            count_stmt = apply_optional_estate_scope(
+                count_stmt, CommunicationsMessage, current_user
+            )
+        elif estate_id is not None:
+            query = query.where(CommunicationsMessage.estate_id == estate_id)
+            count_stmt = count_stmt.where(CommunicationsMessage.estate_id == estate_id)
         if recipient_id:
             query = query.where(CommunicationsMessage.recipient_id == recipient_id)
             count_stmt = count_stmt.where(CommunicationsMessage.recipient_id == recipient_id)
@@ -226,7 +233,7 @@ class DomainServicesHub:
         content: str,
         user_id: UUID,
         subject: Optional[str] = None,
-        estate_id: Optional[UUID] = None,
+        estate_id: Optional[int] = None,
     ) -> CommunicationsTemplate:
         """Create message template."""
         template = CommunicationsTemplate(

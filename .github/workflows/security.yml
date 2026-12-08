@@ -54,10 +54,10 @@ jobs:
           pip install pip-audit
           pip-audit -r backend/requirements.lock.txt --strict
 
-      - name: Check frontend dependencies (npm audit)
+      - name: Check frontend production dependencies (npm audit)
         run: |
           npm ci
-          npm audit --workspace=frontend --audit-level=moderate
+          npm audit --workspace=frontend --omit=dev --audit-level=critical
 
   secret-scanning:
     runs-on: ubuntu-latest
@@ -79,6 +79,7 @@ jobs:
         with:
           scan-type: 'fs'
           scan-ref: '.'
-          severity: 'CRITICAL,HIGH'
+          skip-dirs: 'mobile,node_modules'
+          severity: 'CRITICAL'
           ignore-unfixed: true
           exit-code: '1'

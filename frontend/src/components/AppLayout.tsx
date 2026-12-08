@@ -20,9 +20,7 @@ interface AppLayoutProps {
 export default function AppLayout({ children, activeRoute }: AppLayoutProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const showPasswordModal = useAuthStore(
-    s => s.mustChangePassword && !s.passwordChangeDismissed
-  );
+  const showPasswordModal = useAuthStore(s => s.mustChangePassword && !s.passwordChangeDismissed);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">

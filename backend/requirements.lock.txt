@@ -29,7 +29,7 @@ asyncpg==0.31.0
     # via -r requirements.txt
 attrs==26.1.0
     # via aiohttp
-authlib==1.7.2
+authlib==1.9.11
     # via weaviate-client
 bcrypt==4.0.1
     # via
@@ -85,7 +85,7 @@ distro==1.9.0
     # via
     #   langsmith
     #   openai
-dnspython==2.8.0
+dnspython==2.9.2
     # via email-validator
 email-validator==2.3.0
     # via pydantic
@@ -131,7 +131,7 @@ jmespath==1.1.0
     # via
     #   boto3
     #   botocore
-joserfc==1.7.4
+joserfc==1.8.0
     # via authlib
 jsonpatch==1.33
     # via langchain-core
@@ -175,7 +175,7 @@ langgraph-checkpoint==4.1.1
     #   langgraph-prebuilt
 langgraph-prebuilt==1.1.0
     # via langgraph
-langgraph-sdk==0.4.4
+langgraph-sdk==0.4.14
     # via langgraph
 langsmith==0.10.16
     # via
@@ -232,7 +232,7 @@ protobuf==6.33.6
     # via weaviate-client
 psycopg2-binary==2.9.12
     # via -r requirements.txt
-pyasn1==0.6.4
+pyasn1==0.6.5
     # via
     #   python-jose
     #   rsa
@@ -398,7 +398,7 @@ xxhash==3.8.1
     # via
     #   langgraph
     #   langsmith
-yarl==1.24.5
+yarl==1.25.1
     # via aiohttp
 zstandard==0.25.0
     # via langsmith

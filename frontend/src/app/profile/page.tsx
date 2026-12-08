@@ -158,7 +158,9 @@ export default function ProfilePage() {
       resetPwd();
     },
     onError: (err: unknown) =>
-      toast.error(err instanceof Error ? err.message : 'Failed to update password. Please try again.'),
+      toast.error(
+        err instanceof Error ? err.message : 'Failed to update password. Please try again.'
+      ),
   });
 
   // ── Contact prefs mutation ─────────────────────────────────────────────────
