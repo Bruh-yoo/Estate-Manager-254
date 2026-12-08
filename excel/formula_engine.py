@@ -7,7 +7,6 @@ Parses and resolves Excel formulas for migration to database calculations.
 import re
 from decimal import Decimal
 from typing import Any, Dict, Optional
-from datetime import datetime
 
 
 class FormulaEngine:
@@ -207,7 +206,7 @@ class FormulaEngine:
             cleaned = value.replace(",", "").replace(self.KSH_SYMBOL, "").strip()
             try:
                 return Decimal(cleaned)
-            except:
+            except Exception:
                 pass
         
         return None
@@ -285,7 +284,7 @@ class FormulaEngine:
                     cleaned = cleaned.replace(match.group(), val, 1)
                 # Don't actually eval - return placeholder
                 return Decimal("0")
-            except:
+            except Exception:
                 pass
         
         return None

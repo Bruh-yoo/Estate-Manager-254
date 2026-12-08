@@ -110,7 +110,7 @@ class TokenBlacklistService:
             return False
         try:
             return await self.redis.exists(f"jti_blacklist:{jti}") > 0
-        except Exception as e:
+        except Exception:
             return False
 
     async def revoke_user_sessions(self, user_id: str) -> bool:
@@ -129,7 +129,7 @@ class TokenBlacklistService:
             # Revoke for 24 hours; value = revocation epoch seconds.
             await self.redis.setex(key, 86400, str(now))
             return True
-        except Exception as e:
+        except Exception:
             return False
 
     async def is_user_revoked(

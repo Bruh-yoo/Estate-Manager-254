@@ -32,7 +32,11 @@ except ImportError:
                 "collection_exists": False,
             }
 
-        async def query(self, question: str, context: Any = None, k: int = 5) -> dict[str, Any]:
+        async def query(
+            self, question: str, context: Any = None, k: int = 5, organization_id: str = ""
+        ) -> dict[str, Any]:
+            if not organization_id:
+                raise ValueError("organization_id is required")
             return {"response": f"Answer to: {question}", "confidence": 0.95, "sources": []}
 
         async def summarize(self, text: str, max_length: int = 500) -> str:

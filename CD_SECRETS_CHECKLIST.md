@@ -27,7 +27,12 @@ That file **must** include at least:
 | `SECRET_KEY` | ≥32 chars, non-placeholder |
 | `JWT_SECRET_KEY` | ≥32 chars |
 | `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY` | RS256 PEM content (`\n`-escaped OK) |
+| `JWT_KEY_ID` | Key ID (`kid`) emitted in JWT headers for key rotation |
+| `MFA_ENCRYPTION_KEY` | Dedicated secret for Fernet TOTP seed encryption at rest |
 | `REDIS_URL` | Reachable Redis for sessions / Celery / blacklist |
+| `TRUSTED_PROXY_CIDRS` | Reverse-proxy CIDRs allowed to supply `X-Forwarded-For` |
+| `MPESA_CALLBACK_ALLOWED_IPS` | Safaricom Daraja callback IP/CIDR allowlist |
+| `MPESA_CALLBACK_TOKEN` | Shared callback verification token for `/payments/mpesa/callback` |
 | `BACKEND_CORS_ORIGINS` | JSON list or comma origins for the real HTTPS frontend |
 | `FRONTEND_URL` | Public site URL (password-reset links) |
 | `ENVIRONMENT=production` | Auto-appended by CD if missing |

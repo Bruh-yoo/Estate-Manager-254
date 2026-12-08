@@ -9,7 +9,7 @@ This module provides the security API endpoints:
 """
 
 from datetime import datetime, timezone
-from typing import Any, List
+from typing import Any, List, Optional
 
 from fastapi import Query, APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -131,8 +131,6 @@ async def update_camera(
 # ============================================================================
 # Security Incident Endpoints
 # ============================================================================
-
-from typing import Optional
 
 
 @router.get("/incidents", response_model=List[SecurityIncidentResponse])

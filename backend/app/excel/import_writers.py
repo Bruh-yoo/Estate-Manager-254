@@ -14,7 +14,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import get_password_hash
-from app.models.member import Member
 from app.models.user import User
 from app.repositories.member import MemberRepository
 from app.schemas.finance import ContributionCreate

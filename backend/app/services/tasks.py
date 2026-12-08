@@ -8,7 +8,6 @@ import asyncio
 from datetime import datetime, timezone
 
 import structlog
-from sqlalchemy import select
 
 from app.core.celery_app import celery_app
 from app.core.config import settings

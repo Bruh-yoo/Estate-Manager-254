@@ -29,7 +29,6 @@ from app.core.limiter import limiter
 from app.services.audit import AuditService
 from app.core.security import (
     assert_token_type,
-    create_access_token,
     create_refresh_token,
     decrypt_sensitive_value,
     encrypt_sensitive_value,
@@ -233,13 +232,7 @@ async def login(
             detail="User account is disabled",
         )
 
-    # Get user permissions from their roles
-    from app.services.user import UserService
-
-    user_service = UserService(db)
-    permissions = await user_service.get_user_permissions(user.id)
-
-    # ✅ NEW: Check for MFA
+    # Verify user permissions / roles before checking MFA enforcement
     privileged_roles = {"superadmin", "admin", "finance", "board", "security"}
     user_roles = {r.role.name for r in user.roles}
     is_privileged = bool(user_roles & privileged_roles)
@@ -446,7 +439,7 @@ async def refresh_token(
     """
     import time
 
-    from app.core.security import create_access_token, create_refresh_token, decode_token
+    from app.core.security import create_refresh_token, decode_token
     from app.services.token_blacklist import blacklist_service
 
     # Decode refresh token
@@ -764,7 +757,7 @@ async def mfa_login(
     """
     Verify MFA code for login challenge.
     """
-    from app.core.security import create_access_token, create_refresh_token, decode_token
+    from app.core.security import create_refresh_token, decode_token
 
     try:
         payload = decode_token(login_data.mfa_token)
@@ -862,7 +855,6 @@ async def mfa_recover(
     Recover account using a one-time backup code.
     """
     from app.core.security import (
-        create_access_token,
         create_refresh_token,
         decode_token,
         verify_password,
@@ -1076,7 +1068,7 @@ async def webauthn_login_verify(
     cache: CacheService = Depends(get_cache),
 ) -> Any:
     """Verify WebAuthn login assertion."""
-    from app.core.security import create_access_token, create_refresh_token, decode_token
+    from app.core.security import create_refresh_token, decode_token
 
     try:
         payload = decode_token(verify_data.mfa_token)

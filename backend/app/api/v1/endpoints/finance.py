@@ -53,6 +53,7 @@ from app.schemas.finance import (
     TransactionUpdate,
     TrialBalanceResponse,
 )
+from app.services.audit import AuditService
 from app.services.finance import FinanceService
 
 router = APIRouter(tags=["Finance"])
@@ -73,6 +74,14 @@ async def create_gl_account(
     service = FinanceService(db)
     account = await service.create_gl_account(
         data, estate_id=get_caller_estate_id(current_user)
+    )
+    await AuditService.log_safe(
+        db=db,
+        action="finance.gl_account_created",
+        user_id=current_user.id,
+        resource_type="gl_account",
+        resource_id=str(account.id),
+        new_values={"code": account.code, "account_type": account.account_type},
     )
     await db.commit()
     return GLAccountResponse.model_validate(account)
@@ -96,6 +105,14 @@ async def delete_gl_account(
         success = await service.delete_gl_account(account_id)
         if not success:
             raise HTTPException(status_code=404, detail="GL account not found")
+        await AuditService.log_safe(
+            db=db,
+            action="finance.gl_account_deleted",
+            user_id=current_user.id,
+            resource_type="gl_account",
+            resource_id=str(account_id),
+            risk_score=0.5,
+        )
         await db.commit()
     except ValueError as e:
         raise HTTPException(status_code=400, detail=type(e).__name__)
@@ -168,6 +185,15 @@ async def update_gl_account(
     if not account:
         raise HTTPException(status_code=404, detail="GL account not found")
 
+    await AuditService.log_safe(
+        db=db,
+        action="finance.gl_account_updated",
+        user_id=current_user.id,
+        resource_type="gl_account",
+        resource_id=str(account.id),
+        new_values=data.model_dump(exclude_unset=True),
+        risk_score=0.3,
+    )
     await db.commit()
     return GLAccountResponse.model_validate(account)
 
@@ -193,6 +219,19 @@ async def create_transaction(
             assert_same_estate(current_user, account.estate_id)
         transaction = await service.create_transaction(
             data, current_user.id, estate_id=get_caller_estate_id(current_user)
+        )
+        await AuditService.log_safe(
+            db=db,
+            action="finance.transaction_created",
+            user_id=current_user.id,
+            resource_type="transaction",
+            resource_id=str(transaction.id) if transaction else None,
+            new_values={
+                "gl_account_id": data.gl_account_id,
+                "amount": str(data.amount),
+                "transaction_type": data.transaction_type,
+            },
+            risk_score=0.3,
         )
         await db.commit()
         return TransactionResponse.model_validate(transaction)
@@ -292,6 +331,14 @@ async def delete_transaction(
     success = await service.delete_transaction(transaction_id)
     if not success:
         raise HTTPException(status_code=404, detail="Transaction not found")
+    await AuditService.log_safe(
+        db=db,
+        action="finance.transaction_deleted",
+        user_id=current_user.id,
+        resource_type="transaction",
+        resource_id=str(transaction_id),
+        risk_score=0.6,
+    )
     await db.commit()
 
 
@@ -315,6 +362,18 @@ async def create_reconciliation(
         assert_same_estate(current_user, account.estate_id)
     reconciliation = await service.create_reconciliation(
         data, current_user.id, estate_id=get_caller_estate_id(current_user)
+    )
+    await AuditService.log_safe(
+        db=db,
+        action="finance.reconciliation_created",
+        user_id=current_user.id,
+        resource_type="reconciliation",
+        resource_id=str(reconciliation.id),
+        new_values={
+            "gl_account_id": data.gl_account_id,
+            "is_balanced": reconciliation.is_balanced,
+        },
+        risk_score=0.3,
     )
     await db.commit()
     return ReconciliationResponse.model_validate(reconciliation)

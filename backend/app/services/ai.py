@@ -13,7 +13,7 @@ Features:
 
 import asyncio
 import logging
-from typing import TYPE_CHECKING, Any, AsyncGenerator, Dict, List, Optional, Union, cast
+from typing import TYPE_CHECKING, AsyncGenerator, Dict, List, Optional, cast
 
 import openai
 from pydantic import SecretStr

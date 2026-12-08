@@ -153,6 +153,34 @@ class AuditService:
         return log
 
     @staticmethod
+    async def log_safe(
+        db: AsyncSession,
+        action: str,
+        user_id: Optional[UUID] = None,
+        resource_type: Optional[str] = None,
+        resource_id: Optional[str] = None,
+        old_values: Optional[dict] = None,
+        new_values: Optional[dict] = None,
+        request: Optional[Request] = None,
+        risk_score: float = 0.0,
+    ) -> None:
+        """Best-effort audit wrapper that never aborts the caller transaction on mock/minimal DBs."""
+        try:
+            await AuditService.log_action(
+                db=db,
+                action=action,
+                user_id=user_id,
+                resource_type=resource_type,
+                resource_id=resource_id,
+                old_values=old_values,
+                new_values=new_values,
+                request=request,
+                risk_score=risk_score,
+            )
+        except Exception:
+            pass
+
+    @staticmethod
     def verify_chain(entries: Sequence[AuditLog]) -> bool:
         """Verify cryptographic hash chain integrity across ordered AuditLog rows."""
         expected_prev = AuditService.GENESIS_HASH

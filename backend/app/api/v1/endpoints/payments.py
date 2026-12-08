@@ -32,6 +32,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.finance import PaymentCreate, PaymentResponse
 from app.schemas.mpesa import MpesaStkPushRequest, MpesaStkPushResponse, MpesaStatusResponse
+from app.services.audit import AuditService
 from app.services.payment import PaymentService
 from app.services.mpesa_daraja import MpesaDarajaError
 from app.services.mpesa_payment import MpesaPaymentService
@@ -139,7 +140,18 @@ async def mpesa_callback(
     if not existing:
         return {"ResultCode": 0, "ResultDesc": "Accepted"}
 
-    return await service.handle_callback(payload)
+    result = await service.handle_callback(payload)
+    await AuditService.log_safe(
+        db=db,
+        action="payments.mpesa_callback",
+        resource_type="mpesa_transaction",
+        resource_id=str(checkout_id),
+        new_values={"result_code": parsed.get("result_code")},
+        request=request,
+        risk_score=0.2,
+    )
+    await db.commit()
+    return result
 
 
 @router.get("/mpesa/status/{checkout_request_id}", response_model=MpesaStatusResponse)
@@ -284,6 +296,15 @@ async def create_payment(
         from app.schemas.finance import PaymentCreate as _PaymentCreate
 
         payment = await service.create(_PaymentCreate(**data))
+        await AuditService.log_safe(
+            db=db,
+            action="payments.created",
+            user_id=current_user.id,
+            resource_type="payment",
+            resource_id=str(payment.id),
+            new_values={"amount": str(data.get("amount", "")), "estate_id": data.get("estate_id")},
+            risk_score=0.3,
+        )
         return PaymentResponse.model_validate(payment)
     except ValueError as e:
         raise HTTPException(
@@ -330,3 +351,11 @@ async def delete_payment(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Payment not found",
         )
+    await AuditService.log_safe(
+        db=db,
+        action="payments.deleted",
+        user_id=current_user.id,
+        resource_type="payment",
+        resource_id=str(payment_id),
+        risk_score=0.6,
+    )

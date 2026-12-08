@@ -233,7 +233,7 @@ class SecurityService:
             "SecurityAlert",
             alert.id,
             user_id,
-            f"Acknowledged alert",
+            "Acknowledged alert",
         )
 
         return alert
@@ -333,7 +333,7 @@ class SecurityService:
             "SecurityResponse",
             response.id,
             user_id,
-            f"Updated response effectiveness",
+            "Updated response effectiveness",
         )
 
         return response

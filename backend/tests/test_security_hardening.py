@@ -399,3 +399,40 @@ def test_rag_scrub_pii_redacts_sensitive_tokens() -> None:
     assert "[ID_REDACTED]" in cleaned
     assert "[TOKEN_REDACTED]" in cleaned
     assert "[API_KEY_REDACTED]" in cleaned
+
+
+@pytest.mark.asyncio
+async def test_audit_log_safe_swallows_db_failures() -> None:
+    from app.services.audit import AuditService
+
+    class BrokenSession:
+        def add(self, _obj) -> None:
+            raise RuntimeError("mock db offline")
+
+        async def execute(self, _stmt):
+            raise RuntimeError("mock db offline")
+
+        async def flush(self) -> None:
+            raise RuntimeError("mock db offline")
+
+    await AuditService.log_safe(
+        db=BrokenSession(),  # type: ignore[arg-type]
+        action="finance.transaction_created",
+        resource_type="transaction",
+        resource_id="99",
+    )
+
+
+def test_audit_router_mounted_on_api_v1() -> None:
+    from app.api.v1.api import api_router
+    from app.api.v1.endpoints.audit import router as audit_router
+
+    audit_paths = {getattr(route, "path", None) for route in audit_router.routes}
+    assert "/logs" in audit_paths
+    assert "/verify-chain" in audit_paths
+    included_prefixes = {
+        getattr(getattr(route, "include_context", None), "prefix", None)
+        or getattr(route, "prefix", None)
+        for route in api_router.routes
+    }
+    assert "/audit" in included_prefixes

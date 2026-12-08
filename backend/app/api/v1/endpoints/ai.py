@@ -231,8 +231,9 @@ async def analyze_members(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_analysis_failed"); raise HTTPException(status_code=500, detail="Analysis operation failed")
+    except Exception:
+        logger.exception("ai_analysis_failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed")
 
 
 @router.post("/analyze/properties")
@@ -252,8 +253,9 @@ async def analyze_properties(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_analysis_failed"); raise HTTPException(status_code=500, detail="Analysis operation failed")
+    except Exception:
+        logger.exception("ai_analysis_failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed")
 
 
 @router.post("/analyze/financial")
@@ -273,8 +275,9 @@ async def analyze_financial(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_analysis_failed"); raise HTTPException(status_code=500, detail="Analysis operation failed")
+    except Exception:
+        logger.exception("ai_analysis_failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed")
 
 
 # ============================================================================
@@ -298,8 +301,9 @@ async def analyze_cash_flow(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_analysis_failed"); raise HTTPException(status_code=500, detail="Analysis operation failed")
+    except Exception:
+        logger.exception("ai_analysis_failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed")
 
 
 @router.post("/finance/health")
@@ -319,8 +323,9 @@ async def analyze_financial_health(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_analysis_failed"); raise HTTPException(status_code=500, detail="Analysis operation failed")
+    except Exception:
+        logger.exception("ai_analysis_failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed")
 
 
 # ============================================================================
@@ -439,8 +444,9 @@ async def analyze_deliveries(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_analysis_failed"); raise HTTPException(status_code=500, detail="Analysis operation failed")
+    except Exception:
+        logger.exception("ai_analysis_failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed")
 
 
 @router.post("/collections/reminder")
@@ -462,8 +468,9 @@ async def generate_reminder(
             "member_id": member_id,
             "message": message,
         }
-    except Exception as e:
-        logger.exception("ai_operation_failed"); raise HTTPException(status_code=500, detail="Operation failed")
+    except Exception:
+        logger.exception("ai_operation_failed")
+        raise HTTPException(status_code=500, detail="Operation failed")
 
 
 # ============================================================================
@@ -485,8 +492,9 @@ async def audit_transactions(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_audit_failed"); raise HTTPException(status_code=500, detail="Audit operation failed")
+    except Exception:
+        logger.exception("ai_audit_failed")
+        raise HTTPException(status_code=500, detail="Audit operation failed")
 
 
 @router.post("/audit/members")
@@ -503,8 +511,9 @@ async def audit_members(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_audit_failed"); raise HTTPException(status_code=500, detail="Audit operation failed")
+    except Exception:
+        logger.exception("ai_audit_failed")
+        raise HTTPException(status_code=500, detail="Audit operation failed")
 
 
 # ============================================================================
@@ -525,8 +534,9 @@ async def check_data_protection(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_compliance_failed"); raise HTTPException(status_code=500, detail="Compliance operation failed")
+    except Exception:
+        logger.exception("ai_compliance_failed")
+        raise HTTPException(status_code=500, detail="Compliance operation failed")
 
 
 @router.post("/compliance/financial")
@@ -543,8 +553,9 @@ async def check_financial_compliance(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_compliance_failed"); raise HTTPException(status_code=500, detail="Compliance operation failed")
+    except Exception:
+        logger.exception("ai_compliance_failed")
+        raise HTTPException(status_code=500, detail="Compliance operation failed")
 
 
 # ============================================================================
@@ -565,8 +576,9 @@ async def predict_payment_default(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_risk_assessment_failed"); raise HTTPException(status_code=500, detail="Risk assessment failed")
+    except Exception:
+        logger.exception("ai_risk_assessment_failed")
+        raise HTTPException(status_code=500, detail="Risk assessment failed")
 
 
 @router.post("/risk/security")
@@ -583,8 +595,9 @@ async def assess_security_risk(
             "status": "success",
             "analysis": analysis,
         }
-    except Exception as e:
-        logger.exception("ai_risk_assessment_failed"); raise HTTPException(status_code=500, detail="Risk assessment failed")
+    except Exception:
+        logger.exception("ai_risk_assessment_failed")
+        raise HTTPException(status_code=500, detail="Risk assessment failed")
 
 
 # ============================================================================
@@ -608,8 +621,9 @@ async def forecast_cash_flow(
             "status": "success",
             "forecast": forecast,
         }
-    except Exception as e:
-        logger.exception("ai_forecast_failed"); raise HTTPException(status_code=500, detail="Forecast generation failed")
+    except Exception:
+        logger.exception("ai_forecast_failed")
+        raise HTTPException(status_code=500, detail="Forecast generation failed")
 
 
 @router.post("/forecast/collections")
@@ -626,8 +640,9 @@ async def forecast_collections(
             "status": "success",
             "forecast": forecast,
         }
-    except Exception as e:
-        logger.exception("ai_forecast_failed"); raise HTTPException(status_code=500, detail="Forecast generation failed")
+    except Exception:
+        logger.exception("ai_forecast_failed")
+        raise HTTPException(status_code=500, detail="Forecast generation failed")
 
 
 @router.post("/forecast/member-growth")
@@ -648,8 +663,9 @@ async def forecast_member_growth(
             "status": "success",
             "forecast": forecast,
         }
-    except Exception as e:
-        logger.exception("ai_forecast_failed"); raise HTTPException(status_code=500, detail="Forecast generation failed")
+    except Exception:
+        logger.exception("ai_forecast_failed")
+        raise HTTPException(status_code=500, detail="Forecast generation failed")
 
 
 # ============================================================================
@@ -692,7 +708,7 @@ async def run_agent(
         }
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception:
         raise HTTPException(status_code=500, detail="Operation failed")
 
 
@@ -750,7 +766,7 @@ async def upload_knowledge(
         return {"status": "success", **result}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=type(e).__name__)
-    except Exception as e:
+    except Exception:
         raise HTTPException(status_code=500, detail="Operation failed")
 
 
@@ -767,7 +783,7 @@ async def list_knowledge_documents(
             "total": len(documents),
             "documents": documents,
         }
-    except Exception as e:
+    except Exception:
         raise HTTPException(status_code=500, detail="Operation failed")
 
 
@@ -791,7 +807,7 @@ async def search_knowledge(
             "sources": rag_result.get("sources", []),
             "results": structured,
         }
-    except Exception as e:
+    except Exception:
         raise HTTPException(status_code=500, detail="Operation failed")
 
 
@@ -812,7 +828,7 @@ async def generate_faq(
             "status": "success",
             "faq": faq,
         }
-    except Exception as e:
+    except Exception:
         raise HTTPException(status_code=500, detail="Operation failed")
 
 
@@ -837,5 +853,5 @@ async def summarize_document(
             "status": "success",
             "summary": summary,
         }
-    except Exception as e:
+    except Exception:
         raise HTTPException(status_code=500, detail="Operation failed")
