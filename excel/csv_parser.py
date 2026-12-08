@@ -15,6 +15,16 @@ class CSVParser:
     """Parse CSV files into a normalized tabular sheet."""
 
     ENCODINGS = ("utf-8-sig", "utf-8", "latin-1")
+    MAX_ROWS = 50_000
+    MAX_COLS = 200
+
+    @staticmethod
+    def sanitize_cell(value: Any) -> str:
+        """Neutralize leading spreadsheet formula triggers on CSV export."""
+        text = "" if value is None else str(value)
+        if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+            return f"'{text}"
+        return text
 
     def read(self, file_path: str, sheet_name: str | None = None) -> TabularSheet:
         path = Path(file_path)
@@ -22,9 +32,15 @@ class CSVParser:
         delimiter = self._detect_delimiter(path)
         encoding = self._detect_encoding(path)
 
+        rows: list[list[str]] = []
         with path.open("r", encoding=encoding, newline="") as handle:
             reader = csv.reader(handle, delimiter=delimiter)
-            rows = [self._normalize_row(row) for row in reader]
+            for idx, row in enumerate(reader, start=1):
+                if idx > self.MAX_ROWS:
+                    raise ValueError(f"CSV file exceeds maximum row limit ({self.MAX_ROWS})")
+                if len(row) > self.MAX_COLS:
+                    raise ValueError(f"CSV row exceeds maximum column limit ({self.MAX_COLS})")
+                rows.append(self._normalize_row(row))
 
         if not rows:
             return TabularSheet(name=name, headers=[], rows=[], records=[], row_count=0)

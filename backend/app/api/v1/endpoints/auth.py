@@ -24,11 +24,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_current_user, get_db
 from app.core.cache import CacheService, get_cache
 from app.core.config import settings
+from app.core.deps import get_mfa_enrollment_user
 from app.core.limiter import limiter
+from app.services.audit import AuditService
 from app.core.security import (
     assert_token_type,
     create_access_token,
     create_refresh_token,
+    decrypt_sensitive_value,
+    encrypt_sensitive_value,
     get_password_hash,
     oauth2_scheme,
     verify_password,
@@ -192,6 +196,19 @@ async def login(
             logger.warning("login_account_locked", user_id=str(user.id), attempts=attempts)
         else:
             logger.warning("login_failed_invalid_password", user_id=str(user.id))
+        try:
+            await AuditService.log_action(
+                db=db,
+                action="auth.account_locked" if attempts >= 5 else "auth.login_failed",
+                user_id=user.id,
+                resource_type="user",
+                resource_id=str(user.id),
+                new_values={"attempts": attempts, "locked": attempts >= 5},
+                request=request,
+                risk_score=0.8 if attempts >= 5 else 0.4,
+            )
+        except Exception:
+            pass
         await db.commit()
         if attempts >= 5:
             raise HTTPException(
@@ -345,6 +362,18 @@ async def change_password(
 
     current_user.password_hash = get_password_hash(body.new_password)
     clear_must_change_password(current_user)
+    try:
+        await AuditService.log_action(
+            db=db,
+            action="auth.password_changed",
+            user_id=current_user.id,
+            resource_type="user",
+            resource_id=str(current_user.id),
+            request=request,
+            risk_score=0.3,
+        )
+    except Exception:
+        pass
     await db.commit()
 
     return LoginResponse(
@@ -630,7 +659,7 @@ async def logout_all(
 
 @router.post("/mfa/setup", response_model=MFASetupResponse)
 async def mfa_setup(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_mfa_enrollment_user),
     cache: CacheService = Depends(get_cache),
 ) -> Any:
     """
@@ -667,7 +696,7 @@ async def mfa_setup(
 @router.post("/mfa/verify", response_model=dict)
 async def mfa_verify(
     verify_data: MFAVerifyRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_mfa_enrollment_user),
     db: AsyncSession = Depends(get_db),
     cache: CacheService = Depends(get_cache),
 ) -> Any:
@@ -697,9 +726,10 @@ async def mfa_verify(
             detail="Invalid MFA code",
         )
 
-    # Enable MFA for user
+    # Enable MFA for user (encrypt TOTP seed at rest)
     current_user.mfa_enabled = True
-    current_user.mfa_secret = str(expected_secret)
+    current_user.mfa_secret = encrypt_sensitive_value(str(expected_secret))
+    current_user.pending_mfa_secret = None
     current_user.mfa_type = "totp"
 
     # Generate and store backup codes (hashed for security)
@@ -772,8 +802,22 @@ async def mfa_login(
             detail="MFA not configured for this user",
         )
 
-    # Verify code
-    if not MFAService.verify_totp(user.mfa_secret, login_data.code):
+    # Verify code (decrypt stored TOTP seed if encrypted at rest)
+    plaintext_secret = decrypt_sensitive_value(user.mfa_secret) or ""
+    if not MFAService.verify_totp(plaintext_secret, login_data.code):
+        try:
+            await AuditService.log_action(
+                db=db,
+                action="auth.mfa_failed",
+                user_id=user.id,
+                resource_type="user",
+                resource_id=str(user.id),
+                request=request,
+                risk_score=0.6,
+            )
+            await db.commit()
+        except Exception:
+            pass
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid MFA code",

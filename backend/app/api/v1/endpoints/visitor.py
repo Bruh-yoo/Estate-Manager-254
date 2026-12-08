@@ -13,7 +13,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, require_roles
+from app.core.deps import (
+    assert_same_estate,
+    get_caller_estate_id,
+    get_current_user,
+    require_roles,
+)
 from app.db.session import get_db
 from app.models.user import User
 from app.models.visitor import VisitorRegistration
@@ -48,6 +53,7 @@ async def register_visitor(
         user_id=current_user.id,
         visitor_phone=data.visitor_phone,
     )
+    registration.estate_id = get_caller_estate_id(current_user)
     await db.commit()
     return registration
 
@@ -74,6 +80,7 @@ async def check_in_visitor(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Visitor registration not found",
         )
+    assert_same_estate(current_user, getattr(registration, "estate_id", None))
     service = DomainServicesHub(db)
     log = await service.check_in_visitor(registration_id, current_user.id)
     await db.commit()
@@ -102,6 +109,7 @@ async def check_out_visitor(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Visitor registration not found",
         )
+    assert_same_estate(current_user, getattr(registration, "estate_id", None))
     service = DomainServicesHub(db)
     log = await service.check_out_visitor(registration_id, current_user.id)
     await db.commit()

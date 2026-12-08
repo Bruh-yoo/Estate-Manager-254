@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.services import rag_service
+from app.ai.services.rag_impl import scrub_pii
 from app.core.ai_config import ai_settings, openai_client
 from app.models.ai import AIConversation
 from app.models.ai import AIMessage as DBMessage
@@ -60,15 +61,17 @@ When you don't know something, say so clearly and suggest escalation."""
                 conversation = await self._create_conversation(user_id, user)
 
             context = await self._build_context(user, conversation)
+            org_id = str(getattr(user, "estate_id", None) or user_id)
 
             if use_rag:
                 rag_result = await rag_service.query(
                     question=message,
                     context=context,
+                    organization_id=org_id,
                 )
                 response_text = rag_result.get("response", "")
             else:
-                augmented_query = self._build_prompt(message, user, context)
+                augmented_query = scrub_pii(self._build_prompt(message, user, context))
                 response_text = await openai_client.chat_completion(
                     [
                         {"role": "system", "content": self.system_prompt},

@@ -17,9 +17,15 @@ from fastapi import Query, APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, require_permissions
+from app.core.deps import (
+    apply_optional_estate_scope,
+    assert_same_estate,
+    get_current_user,
+    require_permissions,
+    resolve_write_estate_id,
+)
 from app.db.session import get_db
-from app.models.property import PlotOwner
+from app.models.property import Plot, PlotOwner
 from app.models.user import User
 from app.schemas.property import (
     PlotCreate,
@@ -48,11 +54,12 @@ async def get_plots(
     Staff (admin/finance/board/superadmin) see the estate inventory.
     Members only see plots they own.
     """
-    service = PropertyService(db)
     role_names = {ur.role.name for ur in (current_user.roles or []) if ur.role}
     staff = role_names & {"superadmin", "admin", "finance", "board"}
     if staff:
-        plots = await service.get_all_plots(skip=skip, limit=limit)
+        query = apply_optional_estate_scope(select(Plot), Plot, current_user)
+        result = await db.execute(query.offset(skip).limit(limit))
+        plots = list(result.scalars().all())
         return [plot_response(p) for p in plots]
 
     owned = await db.execute(
@@ -61,9 +68,10 @@ async def get_plots(
     plot_ids = [row[0] for row in owned.all()]
     if not plot_ids:
         return []
-    plots = await service.get_all_plots(skip=0, limit=1000)
-    owned_plots = [p for p in plots if p.id in plot_ids]
-    return [plot_response(p) for p in owned_plots[skip : skip + limit]]
+    result = await db.execute(
+        select(Plot).where(Plot.id.in_(plot_ids)).offset(skip).limit(limit)
+    )
+    return [plot_response(p) for p in result.scalars().all()]
 
 
 @router.get("/{plot_id}", response_model=PlotDetailResponse)
@@ -99,6 +107,8 @@ async def get_plot(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have permission to view this property",
         )
+    if not is_owner:
+        assert_same_estate(current_user, getattr(plot, "estate_id", None))
 
     return plot_detail_response(plot)
 
@@ -127,7 +137,10 @@ async def create_plot(
     service = PropertyService(db)
 
     try:
-        plot = await service.create_plot(plot_data)
+        plot = await service.create_plot(plot_data, commit=False)
+        plot.estate_id = resolve_write_estate_id(current_user, getattr(plot_data, "estate_id", None))
+        await db.commit()
+        await db.refresh(plot)
         return plot_response(plot)
     except ValueError as e:
         raise HTTPException(
@@ -163,6 +176,13 @@ async def update_plot(
         HTTPException: 404 if plot not found
     """
     service = PropertyService(db)
+    existing = await service.get_plot_by_id(plot_id)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Plot not found",
+        )
+    assert_same_estate(current_user, getattr(existing, "estate_id", None))
     plot = await service.update_plot(plot_id, plot_data)
 
     if not plot:
@@ -196,6 +216,13 @@ async def delete_plot(
         HTTPException: 404 if plot not found
     """
     service = PropertyService(db)
+    existing = await service.get_plot_by_id(plot_id)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Plot not found",
+        )
+    assert_same_estate(current_user, getattr(existing, "estate_id", None))
     deleted = await service.delete_plot(plot_id)
 
     if not deleted:

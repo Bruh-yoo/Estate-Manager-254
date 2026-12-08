@@ -30,7 +30,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user
+from app.core.deps import (
+    assert_same_estate,
+    get_caller_estate_id,
+    get_current_user,
+)
 from app.core.security import verify_permission
 from app.db.session import get_db
 from app.models.user import User
@@ -67,7 +71,9 @@ async def create_gl_account(
     await verify_permission(current_user, "finance:write", db)
 
     service = FinanceService(db)
-    account = await service.create_gl_account(data)
+    account = await service.create_gl_account(
+        data, estate_id=get_caller_estate_id(current_user)
+    )
     await db.commit()
     return GLAccountResponse.model_validate(account)
 
@@ -82,6 +88,10 @@ async def delete_gl_account(
     await verify_permission(current_user, "finance:write", db)
 
     service = FinanceService(db)
+    existing = await service.get_gl_account(account_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="GL account not found")
+    assert_same_estate(existing.estate_id, current_user)
     try:
         success = await service.delete_gl_account(account_id)
         if not success:
@@ -109,6 +119,7 @@ async def list_gl_accounts(
         is_active=is_active,
         skip=skip,
         limit=limit,
+        estate_id=get_caller_estate_id(current_user),
     )
     return {
         "items": accounts,
@@ -132,6 +143,7 @@ async def get_gl_account(
 
     if not account:
         raise HTTPException(status_code=404, detail="GL account not found")
+    assert_same_estate(account.estate_id, current_user)
 
     return GLAccountResponse.model_validate(account)
 
@@ -147,6 +159,10 @@ async def update_gl_account(
     await verify_permission(current_user, "finance:write", db)
 
     service = FinanceService(db)
+    existing = await service.get_gl_account(account_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="GL account not found")
+    assert_same_estate(existing.estate_id, current_user)
     account = await service.update_gl_account(account_id, data)
 
     if not account:
@@ -172,7 +188,12 @@ async def create_transaction(
 
     service = FinanceService(db)
     try:
-        transaction = await service.create_transaction(data, current_user.id)
+        account = await service.get_gl_account(data.gl_account_id)
+        if account:
+            assert_same_estate(account.estate_id, current_user)
+        transaction = await service.create_transaction(
+            data, current_user.id, estate_id=get_caller_estate_id(current_user)
+        )
         await db.commit()
         return TransactionResponse.model_validate(transaction)
     except ValueError as e:
@@ -201,6 +222,7 @@ async def list_transactions(
         is_reconciled=is_reconciled,
         skip=skip,
         limit=limit,
+        estate_id=get_caller_estate_id(current_user),
     )
     return {
         "items": transactions,
@@ -224,6 +246,7 @@ async def get_transaction(
 
     if not transaction:
         raise HTTPException(status_code=404, detail="Transaction not found")
+    assert_same_estate(transaction.estate_id, current_user)
 
     return TransactionResponse.model_validate(transaction)
 
@@ -239,6 +262,10 @@ async def update_transaction(
     await verify_permission(current_user, "finance:write", db)
 
     service = FinanceService(db)
+    existing = await service.get_transaction(transaction_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    assert_same_estate(existing.estate_id, current_user)
     transaction = await service.update_transaction(transaction_id, data)
 
     if not transaction:
@@ -258,6 +285,10 @@ async def delete_transaction(
     await verify_permission(current_user, "finance:write", db)
 
     service = FinanceService(db)
+    existing = await service.get_transaction(transaction_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    assert_same_estate(existing.estate_id, current_user)
     success = await service.delete_transaction(transaction_id)
     if not success:
         raise HTTPException(status_code=404, detail="Transaction not found")
@@ -279,7 +310,12 @@ async def create_reconciliation(
     await verify_permission(current_user, "finance:reconcile", db)
 
     service = FinanceService(db)
-    reconciliation = await service.create_reconciliation(data, current_user.id)
+    account = await service.get_gl_account(data.gl_account_id)
+    if account:
+        assert_same_estate(account.estate_id, current_user)
+    reconciliation = await service.create_reconciliation(
+        data, current_user.id, estate_id=get_caller_estate_id(current_user)
+    )
     await db.commit()
     return ReconciliationResponse.model_validate(reconciliation)
 
@@ -306,6 +342,7 @@ async def list_reconciliations(
         is_balanced=is_balanced,
         skip=skip,
         limit=limit,
+        estate_id=get_caller_estate_id(current_user),
     )
     return {
         "items": reconciliations,
@@ -407,7 +444,9 @@ async def get_financial_summary(
     await verify_permission(current_user, "finance:read", db)
 
     service = FinanceService(db)
-    summary = await service.get_financial_summary(as_of_date)
+    summary = await service.get_financial_summary(
+        as_of_date, estate_id=get_caller_estate_id(current_user)
+    )
 
     if not summary:
         raise HTTPException(status_code=404, detail="No accounts found")
@@ -427,6 +466,10 @@ async def get_account_summary(
     await verify_permission(current_user, "finance:read", db)
 
     service = FinanceService(db)
+    account = await service.get_gl_account(account_id)
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+    assert_same_estate(account.estate_id, current_user)
     summary = await service.get_account_summary(account_id, start_date, end_date)
 
     if not summary:

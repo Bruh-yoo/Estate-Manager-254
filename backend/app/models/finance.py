@@ -545,6 +545,9 @@ class GLAccount(Base):
     __tablename__ = "gl_accounts"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     code: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     account_type: Mapped[str] = mapped_column(
@@ -588,6 +591,9 @@ class Transaction(Base):
     __tablename__ = "transactions"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     gl_account_id: Mapped[int] = mapped_column(
         ForeignKey("gl_accounts.id", ondelete="CASCADE"), nullable=False, index=True
     )
@@ -643,6 +649,9 @@ class Reconciliation(Base):
     __tablename__ = "reconciliations"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     gl_account_id: Mapped[int] = mapped_column(
         ForeignKey("gl_accounts.id", ondelete="CASCADE"), nullable=False, index=True
     )

@@ -11,6 +11,7 @@ from sqlalchemy import and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.deps import apply_optional_estate_scope
 from app.models.finance import (
     GLAccount,
     Transaction,
@@ -38,7 +39,7 @@ class FinanceService:
     # ==================== GL ACCOUNTS ====================
 
     async def create_gl_account(
-        self, data: GLAccountCreate
+        self, data: GLAccountCreate, estate_id: Optional[UUID] = None
     ) -> GLAccount:
         """Create a new GL account."""
         db_account = GLAccount(
@@ -48,6 +49,7 @@ class FinanceService:
             description=data.description,
             requires_reconciliation=data.requires_reconciliation,
             is_active=data.is_active,
+            estate_id=estate_id,
         )
         self.db.add(db_account)
         await self.db.flush()
@@ -72,20 +74,20 @@ class FinanceService:
         is_active: Optional[bool] = None,
         skip: int = 0,
         limit: int = 100,
+        estate_id: Optional[UUID] = None,
     ) -> Tuple[List[GLAccount], int]:
         """List GL accounts with filtering."""
         query = select(GLAccount)
+        count_stmt = select(func.count(GLAccount.id))
 
+        if estate_id is not None:
+            query = apply_optional_estate_scope(query, GLAccount.estate_id, estate_id)
+            count_stmt = apply_optional_estate_scope(count_stmt, GLAccount.estate_id, estate_id)
         if account_type:
             query = query.where(GLAccount.account_type == account_type)
-        if is_active is not None:
-            query = query.where(GLAccount.is_active == is_active)
-
-        # Get total count
-        count_stmt = select(func.count(GLAccount.id))
-        if account_type:
             count_stmt = count_stmt.where(GLAccount.account_type == account_type)
         if is_active is not None:
+            query = query.where(GLAccount.is_active == is_active)
             count_stmt = count_stmt.where(GLAccount.is_active == is_active)
 
         count_result = await self.db.execute(count_stmt)
@@ -120,7 +122,7 @@ class FinanceService:
     # ==================== TRANSACTIONS ====================
 
     async def create_transaction(
-        self, data: TransactionCreate, user_id: UUID
+        self, data: TransactionCreate, user_id: UUID, estate_id: Optional[UUID] = None
     ) -> Optional[Transaction]:
         """Create a new transaction and update GL account balance."""
         # Verify account exists
@@ -138,6 +140,7 @@ class FinanceService:
             reference=data.reference,
             source=data.source or "manual",
             created_by=user_id,
+            estate_id=estate_id if estate_id is not None else getattr(account, "estate_id", None),
         )
         self.db.add(db_transaction)
 
@@ -171,28 +174,26 @@ class FinanceService:
         is_reconciled: Optional[bool] = None,
         skip: int = 0,
         limit: int = 100,
+        estate_id: Optional[UUID] = None,
     ) -> Tuple[List[Transaction], int]:
         """List transactions with filtering."""
         query = select(Transaction)
+        count_stmt = select(func.count(Transaction.id))
 
+        if estate_id is not None:
+            query = apply_optional_estate_scope(query, Transaction.estate_id, estate_id)
+            count_stmt = apply_optional_estate_scope(count_stmt, Transaction.estate_id, estate_id)
         if account_id:
             query = query.where(Transaction.gl_account_id == account_id)
-        if start_date:
-            query = query.where(Transaction.date >= start_date)
-        if end_date:
-            query = query.where(Transaction.date <= end_date)
-        if is_reconciled is not None:
-            query = query.where(Transaction.is_reconciled == is_reconciled)
-
-        # Get total count
-        count_stmt = select(func.count(Transaction.id))
-        if account_id:
             count_stmt = count_stmt.where(Transaction.gl_account_id == account_id)
         if start_date:
+            query = query.where(Transaction.date >= start_date)
             count_stmt = count_stmt.where(Transaction.date >= start_date)
         if end_date:
+            query = query.where(Transaction.date <= end_date)
             count_stmt = count_stmt.where(Transaction.date <= end_date)
         if is_reconciled is not None:
+            query = query.where(Transaction.is_reconciled == is_reconciled)
             count_stmt = count_stmt.where(Transaction.is_reconciled == is_reconciled)
 
         count_result = await self.db.execute(count_stmt)
@@ -230,6 +231,7 @@ class FinanceService:
         self,
         data: ReconciliationCreate,
         user_id: UUID,
+        estate_id: Optional[UUID] = None,
     ) -> Reconciliation:
         """Create account reconciliation record."""
         difference = data.book_balance - data.bank_balance
@@ -244,6 +246,7 @@ class FinanceService:
             is_balanced=is_balanced,
             reconciled_by=user_id,
             notes=data.notes,
+            estate_id=estate_id,
         )
         self.db.add(db_recon)
 
@@ -280,27 +283,26 @@ class FinanceService:
         is_balanced: Optional[bool] = None,
         skip: int = 0,
         limit: int = 100,
+        estate_id: Optional[UUID] = None,
     ) -> Tuple[List[Reconciliation], int]:
         """List reconciliation records."""
         query = select(Reconciliation)
+        count_stmt = select(func.count(Reconciliation.id))
 
+        if estate_id is not None:
+            query = apply_optional_estate_scope(query, Reconciliation.estate_id, estate_id)
+            count_stmt = apply_optional_estate_scope(count_stmt, Reconciliation.estate_id, estate_id)
         if account_id:
             query = query.where(Reconciliation.gl_account_id == account_id)
-        if start_date:
-            query = query.where(Reconciliation.reconciliation_date >= start_date)
-        if end_date:
-            query = query.where(Reconciliation.reconciliation_date <= end_date)
-        if is_balanced is not None:
-            query = query.where(Reconciliation.is_balanced == is_balanced)
-
-        count_stmt = select(func.count(Reconciliation.id))
-        if account_id:
             count_stmt = count_stmt.where(Reconciliation.gl_account_id == account_id)
         if start_date:
+            query = query.where(Reconciliation.reconciliation_date >= start_date)
             count_stmt = count_stmt.where(Reconciliation.reconciliation_date >= start_date)
         if end_date:
+            query = query.where(Reconciliation.reconciliation_date <= end_date)
             count_stmt = count_stmt.where(Reconciliation.reconciliation_date <= end_date)
         if is_balanced is not None:
+            query = query.where(Reconciliation.is_balanced == is_balanced)
             count_stmt = count_stmt.where(Reconciliation.is_balanced == is_balanced)
 
         count_result = await self.db.execute(count_stmt)
@@ -457,11 +459,13 @@ class FinanceService:
         )
 
     async def get_financial_summary(
-        self, as_of_date: date
+        self, as_of_date: date, estate_id: Optional[UUID] = None
     ) -> Optional[FinancialSummary]:
         """Get overall financial summary."""
         # Get all active accounts
         stmt = select(GLAccount).where(GLAccount.is_active)
+        if estate_id is not None:
+            stmt = apply_optional_estate_scope(stmt, GLAccount.estate_id, estate_id)
         result = await self.db.execute(stmt)
         accounts = result.scalars().all()
 

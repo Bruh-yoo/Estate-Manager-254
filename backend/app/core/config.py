@@ -208,6 +208,12 @@ class Settings(BaseSettings):
     JWT_PUBLIC_KEY: Optional[str] = None
     """RSA Public Key for RS256 verification (PEM content or path to PEM file)."""
 
+    JWT_KEY_ID: Optional[str] = None
+    """Optional Key ID (kid) emitted in JWT headers for key rotation."""
+
+    MFA_ENCRYPTION_KEY: str = ""
+    """Dedicated secret for encrypting MFA TOTP secrets at rest (falls back to SECRET_KEY)."""
+
     @field_validator("JWT_PRIVATE_KEY", check_fields=False)
     @classmethod
     def load_private_key(cls, v: Optional[str], info: ValidationInfo) -> str:
@@ -448,6 +454,15 @@ class Settings(BaseSettings):
 
     MPESA_ENVIRONMENT: str = "sandbox"
     """M-PESA environment: 'sandbox' for testing, 'production' for live."""
+
+    MPESA_CALLBACK_ALLOWED_IPS: List[str] = []
+    """Optional allowlist of Safaricom Daraja callback IPv4/IPv6 addresses or CIDRs."""
+
+    MPESA_CALLBACK_TOKEN: str = ""
+    """Optional secret token required on M-PESA callback URL (?token= or X-Callback-Token)."""
+
+    TRUSTED_PROXY_CIDRS: List[str] = ["127.0.0.1/32", "::1/128"]
+    """CIDRs of trusted reverse proxies allowed to supply X-Forwarded-For."""
 
     # =========================================================================
     # AI Configuration (OpenAI)

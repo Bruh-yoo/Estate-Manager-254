@@ -9,7 +9,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, require_roles
+from app.core.deps import (
+    assert_same_estate,
+    get_caller_estate_id,
+    get_current_user,
+    require_roles,
+)
 from app.db.session import get_db
 from app.models.gate import GateAccess
 from app.models.user import User
@@ -55,6 +60,7 @@ async def grant_access(
         expires_at=data.expires_at,
         reason=data.reason,
     )
+    access.estate_id = get_caller_estate_id(current_user)
     await db.commit()
     return access
 
@@ -81,6 +87,7 @@ async def validate_access(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Access record not found",
         )
+    assert_same_estate(current_user, getattr(access, "estate_id", None))
     service = DomainServicesHub(db)
     is_valid, reason = await service.validate_access(data.access_id)
 

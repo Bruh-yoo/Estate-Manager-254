@@ -53,6 +53,9 @@ class Camera(Base):
     __tablename__ = "cameras"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(String(500))
@@ -85,6 +88,9 @@ class GateEntry(Base):
     __tablename__ = "gate_entries"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     member_id: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("members.id")
     )
@@ -122,6 +128,9 @@ class PatrolLog(Base):
     __tablename__ = "patrol_logs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     # Schema-contract fields
     area: Mapped[str] = mapped_column(String(255), nullable=False, default="")
@@ -170,6 +179,9 @@ class SecurityIncident(Base):
     __tablename__ = "security_incidents"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     # Retained from Phase 1 – optional link to a camera
     camera_id: Mapped[Optional[int]] = mapped_column(

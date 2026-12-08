@@ -23,6 +23,9 @@ class GateAccess(Base):
     __tablename__ = "gate_access"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     access_type: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True

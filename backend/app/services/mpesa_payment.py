@@ -138,7 +138,9 @@ class MpesaPaymentService:
             return {"ResultCode": 1, "ResultDesc": "Missing checkout request ID"}
 
         result = await self.db.execute(
-            select(MPESTATransaction).where(MPESTATransaction.checkout_request_id == checkout_id)
+            select(MPESTATransaction)
+            .where(MPESTATransaction.checkout_request_id == checkout_id)
+            .with_for_update()
         )
         mpesa_tx = result.scalar_one_or_none()
         if not mpesa_tx:

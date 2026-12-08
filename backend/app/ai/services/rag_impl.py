@@ -7,7 +7,6 @@ ChromaDB is only available as an explicitly selected test/local provider.
 
 from __future__ import annotations
 
-import json
 import re
 import uuid
 from typing import Any, Optional
@@ -22,6 +21,24 @@ from app.ai.vector_stores.factory import get_vector_store
 from app.ai.vector_stores.weaviate_store import DEFAULT_COLLECTION
 
 logger = structlog.get_logger()
+
+_PII_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[EMAIL_REDACTED]"),
+    (re.compile(r"(?:\+?254|0)[\s-]?(?:7|1)\d{2}[\s-]?\d{3}[\s-]?\d{3}"), "[PHONE_REDACTED]"),
+    (re.compile(r"(?i)\b(?:id|national\s*id|passport|kra\s*pin|pin)\s*[:#-]?\s*[A-Z0-9-]{6,14}\b"), "[ID_REDACTED]"),
+    (re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"), "[TOKEN_REDACTED]"),
+    (re.compile(r"\bsk-[A-Za-z0-9]{16,}\b"), "[API_KEY_REDACTED]"),
+)
+
+
+def scrub_pii(text: str) -> str:
+    """Redact common PII and credential patterns before sending text to external LLMs."""
+    if not text:
+        return text
+    cleaned = text
+    for pattern, replacement in _PII_PATTERNS:
+        cleaned = pattern.sub(replacement, cleaned)
+    return cleaned
 
 DEFAULT_KNOWLEDGE = [
     {
@@ -245,8 +262,10 @@ class RAGImplementation:
         if not organization_id:
             raise ValueError("organization_id is required")
         try:
-            documents, sources = await self.retrieve(question, k=k, organization_id=organization_id)
-            retrieved_context = "\n\n".join(documents)
+            safe_question = scrub_pii(question)
+            safe_context = scrub_pii(context) if context else None
+            documents, sources = await self.retrieve(safe_question, k=k, organization_id=organization_id)
+            retrieved_context = "\n\n".join(scrub_pii(doc) for doc in documents)
             system_prompt = (
                 "You are EstateGPT, a helpful AI assistant for Estate Manager — "
                 "an enterprise platform for Kenyan gated communities. "
@@ -257,9 +276,9 @@ class RAGImplementation:
             user_parts = []
             if retrieved_context:
                 user_parts.append(f"CONTEXT:\n{retrieved_context}")
-            if context:
-                user_parts.append(f"ADDITIONAL CONTEXT:\n{context}")
-            user_parts.append(f"QUESTION:\n{question}")
+            if safe_context:
+                user_parts.append(f"ADDITIONAL CONTEXT:\n{safe_context}")
+            user_parts.append(f"QUESTION:\n{safe_question}")
             user_message = "\n\n".join(user_parts)
             response = await self.client.chat.completions.create(
                 model=self.model,
@@ -280,11 +299,12 @@ class RAGImplementation:
     async def summarize(self, text: str, max_length: int = 500) -> str:
         """Summarize text using OpenAI."""
         try:
+            safe_text = scrub_pii(text)
             response = await self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": f"Summarize the following text in {max_length} characters or less."},
-                    {"role": "user", "content": text},
+                    {"role": "user", "content": safe_text},
                 ],
                 temperature=0.5, max_tokens=max(100, int(max_length / 4)),
             )
@@ -321,4 +341,4 @@ class RAGImplementation:
 rag_service = RAGImplementation()
 RAGService = RAGImplementation
 
-__all__ = ["RAGImplementation", "RAGService", "rag_service"]
+__all__ = ["RAGImplementation", "RAGService", "rag_service", "scrub_pii"]

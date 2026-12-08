@@ -166,6 +166,61 @@ async def get_current_user(
     return user
 
 
+async def get_mfa_enrollment_user(
+    request: Request,
+    token: str = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    """Authenticate an active user for MFA enrollment (/mfa/setup, /mfa/verify).
+
+    Accepts either a full ``access`` token (validated via ``get_current_user``)
+    or a short-lived ``mfa`` enrollment token returned by ``POST /auth/login``
+    when ``mfa_enrollment_required=True``.
+    """
+    from app.services.token_blacklist import blacklist_service
+
+    if await blacklist_service.is_blacklisted(token):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked",
+        )
+    payload = decode_token(token)
+    if payload.get("type") == "mfa":
+        jti = payload.get("jti")
+        user_id = payload.get("sub")
+        if jti and await blacklist_service.is_jti_blacklisted(jti):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="MFA token already used or revoked",
+            )
+        if not user_id:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid token: no subject",
+            )
+        try:
+            user_uuid = UUID(str(user_id))
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid token: malformed subject",
+            ) from exc
+        result = await db.execute(
+            select(User)
+            .where(User.id == user_uuid)
+            .options(selectinload(User.roles).selectinload(UserRole.role))
+        )
+        user = result.scalar_one_or_none()
+        if not user or not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User not found or disabled",
+            )
+        return user
+
+    return await get_current_user(request=request, token=token, db=db)
+
+
 def require_permissions(*required_permissions: str):
     """
     Dependency factory that checks if user has required permissions.
@@ -468,6 +523,36 @@ def is_privileged(user: User) -> bool:
     return bool(role_names & {"superadmin", "admin", "finance"})
 
 
+def is_staff(user: User) -> bool:
+    """Return True when the user holds any operational/board/security staff role."""
+    role_names = {ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)}
+    return bool(role_names & {"superadmin", "admin", "finance", "board", "security"})
+
+
+def apply_optional_estate_scope(query: Any, model: Any, current_user: User) -> Any:
+    """Apply tenant isolation when the caller is scoped to an estate.
+
+    Superadmins see all rows; estate-scoped callers only see their estate's rows;
+    unscoped legacy callers (estate_id is None) only see unscoped rows.
+    """
+    if not hasattr(model, "estate_id") or is_superadmin(current_user):
+        return query
+    caller_estate = get_caller_estate_id(current_user)
+    if caller_estate is None:
+        return query.where(model.estate_id.is_(None))
+    return query.where(model.estate_id == caller_estate)
+
+
+def resolve_write_estate_id(
+    current_user: User, requested_estate_id: Optional[int] = None
+) -> Optional[int]:
+    """Validate and resolve estate_id for create operations."""
+    if requested_estate_id is not None:
+        assert_same_estate(current_user, requested_estate_id)
+        return requested_estate_id
+    return get_caller_estate_id(current_user)
+
+
 def apply_estate_filter(query: Any, model: Any, estate_id: Optional[int]) -> Any:
     """Apply tenant isolation to a SELECT query when the model is scoped.
 
@@ -489,9 +574,9 @@ def assert_same_estate(user: User, resource_estate_id: Optional[int]) -> None:
         return
     if resource_estate_id is None:
         # Legacy unscoped rows: only superadmin may touch them beyond ownership.
-        # Privileged same-estate admins still need a matching estate.
+        # Privileged/staff same-estate users still need a matching estate.
         caller = get_caller_estate_id(user)
-        if caller is None and is_privileged(user):
+        if caller is None and is_staff(user):
             return
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

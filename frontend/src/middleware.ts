@@ -105,12 +105,11 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  const response = NextResponse.next();
-
+  const nonce = btoa(crypto.randomUUID());
   const isDev = process.env.NODE_ENV === 'development';
   const scriptSrc = isDev
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-    : "script-src 'self' 'unsafe-inline'";
+    : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`;
   const connectSrc = isDev
     ? "connect-src 'self' http://127.0.0.1:8000 http://localhost:8000 ws://127.0.0.1:8000 ws://localhost:8000"
     : "connect-src 'self'";
@@ -129,6 +128,16 @@ export function middleware(request: NextRequest) {
   `
     .replace(/\s{2,}/g, ' ')
     .trim();
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', cspHeader);
+
+  const response = NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
 
   response.headers.set('Content-Security-Policy', cspHeader);
   response.headers.set('X-Content-Type-Options', 'nosniff');

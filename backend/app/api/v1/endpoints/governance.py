@@ -14,8 +14,15 @@ from fastapi import Query, APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import require_permissions
+from app.core.deps import (
+    apply_optional_estate_scope,
+    assert_same_estate,
+    get_current_user,
+    require_permissions,
+    resolve_write_estate_id,
+)
 from app.db.session import get_db
+from app.models.user import User
 from app.models.governance import (
     Meeting,
     MeetingAttendee,
@@ -47,26 +54,15 @@ router = APIRouter()
 @router.get("/meetings", response_model=List[MeetingResponse])
 async def list_meetings(
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:access")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
-    """
-    List all meetings.
-
-    Args:
-        db: Database session
-        skip: Number of records to skip
-        limit: Maximum number of records to return
-
-    Returns:
-        List of MeetingResponse objects
-    """
+    """List all meetings scoped to caller estate."""
+    query = apply_optional_estate_scope(select(Meeting), Meeting, current_user)
     result = await db.execute(
-        select(Meeting)
-        .order_by(Meeting.scheduled_at.desc())
-        .offset(skip)
-        .limit(limit)
+        query.order_by(Meeting.scheduled_at.desc()).offset(skip).limit(limit)
     )
     meetings = result.scalars().all()
     return meetings
@@ -76,19 +72,13 @@ async def list_meetings(
 async def create_meeting(
     meeting_data: MeetingCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
-    """
-    Create a new meeting.
-
-    Args:
-        meeting_data: Meeting creation data
-        db: Database session
-
-    Returns:
-        Created MeetingResponse
-    """
-    meeting = Meeting(**meeting_data.model_dump())
+    """Create a new meeting."""
+    payload = meeting_data.model_dump()
+    payload["estate_id"] = resolve_write_estate_id(current_user, payload.get("estate_id"))
+    meeting = Meeting(**payload)
     db.add(meeting)
     await db.commit()
     await db.refresh(meeting)
@@ -99,18 +89,10 @@ async def create_meeting(
 async def get_meeting(
     meeting_id: int,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:access")),
 ) -> Any:
-    """
-    Get a specific meeting.
-
-    Args:
-        meeting_id: Meeting ID
-        db: Database session
-
-    Returns:
-        MeetingResponse
-    """
+    """Get a specific meeting."""
     result = await db.execute(select(Meeting).where(Meeting.id == meeting_id))
     meeting = result.scalar_one_or_none()
 
@@ -119,6 +101,7 @@ async def get_meeting(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Meeting not found",
         )
+    assert_same_estate(current_user, getattr(meeting, "estate_id", None))
 
     return meeting
 
@@ -128,19 +111,10 @@ async def update_meeting(
     meeting_id: int,
     meeting_data: MeetingUpdate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
-    """
-    Update a meeting.
-
-    Args:
-        meeting_id: Meeting ID
-        meeting_data: Update data
-        db: Database session
-
-    Returns:
-        Updated MeetingResponse
-    """
+    """Update a meeting."""
     result = await db.execute(select(Meeting).where(Meeting.id == meeting_id))
     meeting = result.scalar_one_or_none()
 
@@ -149,6 +123,7 @@ async def update_meeting(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Meeting not found",
         )
+    assert_same_estate(current_user, getattr(meeting, "estate_id", None))
 
     for field, value in meeting_data.model_dump(exclude_unset=True).items():
         setattr(meeting, field, value)
@@ -167,20 +142,19 @@ async def add_attendee(
     meeting_id: int,
     attendee_data: MeetingAttendeeCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
-    """
-    Add an attendee to a meeting.
-
-    Args:
-        meeting_id: Meeting ID
-        attendee_data: Attendee creation data
-        db: Database session
-
-    Returns:
-        Created MeetingAttendeeResponse
-    """
+    """Add an attendee to a meeting."""
     from uuid import UUID
+
+    meeting = (
+        await db.execute(select(Meeting).where(Meeting.id == meeting_id))
+    ).scalar_one_or_none()
+    if not meeting:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Meeting not found")
+    assert_same_estate(current_user, getattr(meeting, "estate_id", None))
+
     data = attendee_data.model_dump()
     data.pop("meeting_id", None)
     if isinstance(data.get("member_id"), str):
@@ -196,18 +170,16 @@ async def add_attendee(
 async def list_attendees(
     meeting_id: int,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:access")),
 ) -> Any:
-    """
-    List attendees for a meeting.
+    """List attendees for a meeting."""
+    meeting = (
+        await db.execute(select(Meeting).where(Meeting.id == meeting_id))
+    ).scalar_one_or_none()
+    if meeting is not None:
+        assert_same_estate(current_user, getattr(meeting, "estate_id", None))
 
-    Args:
-        meeting_id: Meeting ID
-        db: Database session
-
-    Returns:
-        List of MeetingAttendeeResponse objects
-    """
     result = await db.execute(
         select(MeetingAttendee).where(MeetingAttendee.meeting_id == meeting_id)
     )
@@ -222,26 +194,15 @@ async def list_attendees(
 @router.get("/resolutions", response_model=List[ResolutionResponse])
 async def list_resolutions(
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:access")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
-    """
-    List all resolutions.
-
-    Args:
-        db: Database session
-        skip: Number of records to skip
-        limit: Maximum number of records to return
-
-    Returns:
-        List of ResolutionResponse objects
-    """
+    """List resolutions scoped to caller estate."""
+    query = apply_optional_estate_scope(select(Resolution), Resolution, current_user)
     result = await db.execute(
-        select(Resolution)
-        .order_by(Resolution.created_at.desc())
-        .offset(skip)
-        .limit(limit)
+        query.order_by(Resolution.created_at.desc()).offset(skip).limit(limit)
     )
     resolutions = result.scalars().all()
     return resolutions
@@ -251,23 +212,16 @@ async def list_resolutions(
 async def create_resolution(
     resolution_data: ResolutionCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
-    """
-    Create a new resolution.
-
-    Args:
-        resolution_data: Resolution creation data
-        db: Database session
-
-    Returns:
-        Created ResolutionResponse
-    """
+    """Create a new resolution."""
     from datetime import datetime
     data = resolution_data.model_dump()
     if not data.get("resolution_number"):
         # Generate a temporary resolution number for compatibility
         data["resolution_number"] = f"RES-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+    data["estate_id"] = resolve_write_estate_id(current_user, data.get("estate_id"))
 
     resolution = Resolution(**data)
     db.add(resolution)
@@ -280,18 +234,10 @@ async def create_resolution(
 async def get_resolution(
     resolution_id: int,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:access")),
 ) -> Any:
-    """
-    Get a specific resolution.
-
-    Args:
-        resolution_id: Resolution ID
-        db: Database session
-
-    Returns:
-        ResolutionResponse
-    """
+    """Get a specific resolution."""
     result = await db.execute(select(Resolution).where(Resolution.id == resolution_id))
     resolution = result.scalar_one_or_none()
 
@@ -300,6 +246,7 @@ async def get_resolution(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Resolution not found",
         )
+    assert_same_estate(current_user, getattr(resolution, "estate_id", None))
 
     return resolution
 
@@ -309,20 +256,19 @@ async def vote_on_resolution(
     resolution_id: int,
     vote_data: ResolutionVoteCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
-    """
-    Vote on a resolution.
-
-    Args:
-        resolution_id: Resolution ID
-        vote_data: Vote data
-        db: Database session
-
-    Returns:
-        Created ResolutionVoteResponse
-    """
+    """Vote on a resolution."""
     from uuid import UUID
+
+    resolution = (
+        await db.execute(select(Resolution).where(Resolution.id == resolution_id))
+    ).scalar_one_or_none()
+    if not resolution:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resolution not found")
+    assert_same_estate(current_user, getattr(resolution, "estate_id", None))
+
     data = vote_data.model_dump()
     if isinstance(data.get("member_id"), str):
         data["member_id"] = UUID(data["member_id"])
@@ -356,27 +302,14 @@ async def vote_on_resolution(
 @router.get("/board-roles", response_model=List[BoardRoleResponse])
 async def list_board_roles(
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:access")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
-    """
-    List all board roles.
-
-    Args:
-        db: Database session
-        skip: Number of records to skip
-        limit: Maximum number of records to return
-
-    Returns:
-        List of BoardRoleResponse objects
-    """
-    result = await db.execute(
-        select(BoardRole)
-        .where(BoardRole.is_active)
-        .offset(skip)
-        .limit(limit)
-    )
+    """List board roles scoped to caller estate."""
+    query = apply_optional_estate_scope(select(BoardRole).where(BoardRole.is_active), BoardRole, current_user)
+    result = await db.execute(query.offset(skip).limit(limit))
     roles = result.scalars().all()
     return roles
 
@@ -385,22 +318,15 @@ async def list_board_roles(
 async def create_board_role(
     role_data: BoardRoleCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _perms: list = Depends(require_permissions("governance:manage")),
 ) -> Any:
-    """
-    Create a new board role.
-
-    Args:
-        role_data: Board role creation data
-        db: Database session
-
-    Returns:
-        Created BoardRoleResponse
-    """
+    """Create a new board role."""
     from uuid import UUID
     data = role_data.model_dump()
     if isinstance(data.get("member_id"), str):
         data["member_id"] = UUID(data["member_id"])
+    data["estate_id"] = resolve_write_estate_id(current_user, data.get("estate_id"))
 
     role = BoardRole(**data)
     db.add(role)

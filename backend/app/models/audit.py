@@ -30,6 +30,8 @@ class AuditLog(Base):
     request_id: Mapped[Optional[str]] = mapped_column(String(100))
     correlation_id: Mapped[Optional[str]] = mapped_column(String(100))
     risk_score: Mapped[float] = mapped_column(default=0.0)
+    previous_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    entry_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

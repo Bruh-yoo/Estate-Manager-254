@@ -13,15 +13,19 @@ The security module implements a secure authentication system with:
 - Security headers for protection against common attacks
 """
 
+import base64
+import hashlib
 import hmac
 import uuid
 from datetime import datetime, timedelta, timezone
 from http.cookies import SimpleCookie
 from typing import List, Optional
 
+import jwt
+from cryptography.fernet import Fernet, InvalidToken
 from fastapi import Header, HTTPException, Request, status
 from fastapi.security.utils import get_authorization_scheme_param
-from jose import JWTError, jwt
+from jwt.exceptions import PyJWTError
 from passlib.context import CryptContext
 
 from app.core.config import settings
@@ -118,8 +122,77 @@ def get_password_hash(password: str) -> str:
 
 
 # =========================================================================
+# Encryption-at-Rest Utilities (MFA secrets, OAuth tokens)
+# =========================================================================
+
+_ENC_PREFIX = "enc:v1:"
+
+
+def _get_fernet() -> Fernet:
+    """Derive a Fernet key from dedicated MFA_ENCRYPTION_KEY or SECRET_KEY."""
+    material = (
+        settings.MFA_ENCRYPTION_KEY
+        or settings.SECRET_KEY
+        or settings.JWT_PRIVATE_KEY
+        or "estate-dev-fallback-key"
+    )
+    digest = hashlib.sha256(material.encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(digest))
+
+
+def encrypt_sensitive_value(plaintext: Optional[str]) -> Optional[str]:
+    """Encrypt a sensitive string (e.g., TOTP seed) for database storage."""
+    if not plaintext:
+        return plaintext
+    if plaintext.startswith(_ENC_PREFIX):
+        return plaintext
+    token = _get_fernet().encrypt(plaintext.encode("utf-8")).decode("ascii")
+    return f"{_ENC_PREFIX}{token}"
+
+
+def decrypt_sensitive_value(stored: Optional[str]) -> Optional[str]:
+    """Decrypt a value encrypted by :func:`encrypt_sensitive_value`.
+
+    Legacy plaintext values (without the ``enc:v1:`` prefix) pass through
+    unchanged so existing rows and test fixtures remain compatible.
+    """
+    if not stored or not stored.startswith(_ENC_PREFIX):
+        return stored
+    raw_token = stored[len(_ENC_PREFIX) :].encode("ascii")
+    try:
+        return _get_fernet().decrypt(raw_token).decode("utf-8")
+    except InvalidToken as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to decrypt protected credential material",
+        ) from exc
+
+
+# =========================================================================
 # JWT Token Utilities
 # =========================================================================
+
+
+def _jwt_key_id() -> str:
+    """Return configured kid or a deterministic fingerprint of JWT_PUBLIC_KEY."""
+    if settings.JWT_KEY_ID:
+        return settings.JWT_KEY_ID
+    key_material = (settings.JWT_PUBLIC_KEY or settings.JWT_PRIVATE_KEY or "").encode("utf-8")
+    return hashlib.sha256(key_material).hexdigest()[:16]
+
+
+def _encode_jwt(payload: dict) -> str:
+    """Sign a JWT payload with the configured asymmetric private key and kid header."""
+    signing_key = settings.JWT_PRIVATE_KEY
+    if not signing_key:
+        raise RuntimeError("JWT_PRIVATE_KEY must be set for asymmetric JWT signing")
+    encoded_jwt = jwt.encode(
+        payload,
+        signing_key,
+        algorithm=settings.JWT_ALGORITHM,
+        headers={"kid": _jwt_key_id()},
+    )
+    return str(encoded_jwt)
 
 
 def create_access_token(
@@ -135,9 +208,7 @@ def create_access_token(
     first_name: Optional[str] = None,
     last_name: Optional[str] = None,
 ) -> str:
-    """
-    Create a JWT access token for authenticated users using RS256.
-    """
+    """Create a JWT access token for authenticated users using RS256."""
     if expires_delta:
         expire = datetime.now(timezone.utc) + expires_delta
     else:
@@ -145,12 +216,8 @@ def create_access_token(
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
 
-    to_encode = {
+    to_encode: dict[str, object] = {
         "exp": expire,
-        # Explicit issued-at timestamp: session revocation (logout/all) is
-        # timestamp-based — tokens issued before the marker are rejected,
-        # tokens from a fresh login afterwards are accepted. PyJWT does NOT
-        # add iat automatically.
         "iat": int(datetime.now(timezone.utc).timestamp()),
         "sub": str(subject),
         "permissions": permissions or [],
@@ -175,17 +242,7 @@ def create_access_token(
     if last_name:
         to_encode["last_name"] = last_name
 
-    # Use Private Key for RS256 signing
-    signing_key = settings.JWT_PRIVATE_KEY
-    if not signing_key:
-        raise RuntimeError("JWT_PRIVATE_KEY must be set for RS256 signing")
-
-    encoded_jwt = jwt.encode(
-        to_encode,
-        signing_key,
-        algorithm=settings.JWT_ALGORITHM,
-    )
-    return str(encoded_jwt)
+    return _encode_jwt(to_encode)
 
 
 def create_refresh_token(
@@ -193,12 +250,10 @@ def create_refresh_token(
     mfa_authenticated: bool = False,
     device_id: Optional[str] = None,
 ) -> str:
-    """
-    Create a JWT refresh token with RS256.
-    """
+    """Create a JWT refresh token with RS256."""
     expire = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
-    to_encode = {
+    to_encode: dict[str, object] = {
         "exp": expire,
         "iat": int(datetime.now(timezone.utc).timestamp()),
         "sub": str(subject),
@@ -212,22 +267,11 @@ def create_refresh_token(
     if device_id:
         to_encode["device_id"] = device_id
 
-    signing_key = settings.JWT_PRIVATE_KEY
-    if not signing_key:
-        raise RuntimeError("JWT_PRIVATE_KEY must be set for RS256 signing")
-
-    encoded_jwt = jwt.encode(
-        to_encode,
-        signing_key,
-        algorithm=settings.JWT_ALGORITHM,
-    )
-    return str(encoded_jwt)
+    return _encode_jwt(to_encode)
 
 
 def create_mfa_token(subject: str) -> str:
-    """
-    Create a short-lived token for MFA challenge.
-    """
+    """Create a short-lived token for MFA challenge or enrollment."""
     expire = datetime.now(timezone.utc) + timedelta(minutes=5)
 
     to_encode = {
@@ -239,28 +283,13 @@ def create_mfa_token(subject: str) -> str:
         "aud": "estatemanager-api",
     }
 
-    signing_key = settings.JWT_PRIVATE_KEY
-    if not signing_key:
-        raise RuntimeError("JWT_PRIVATE_KEY must be set for RS256 signing")
-
-    encoded_jwt = jwt.encode(
-        to_encode,
-        signing_key,
-        algorithm=settings.JWT_ALGORITHM,
-    )
-    return str(encoded_jwt)
+    return _encode_jwt(to_encode)
 
 
 def create_password_reset_token(
     subject: str, expires_delta: Optional[timedelta] = None
 ) -> str:
-    """
-    Create a short-lived, single-use password-reset token.
-
-    This is intentionally a **separate** token type so that password-reset
-    tokens cannot be replayed against general access-token endpoints and
-    vice-versa.
-    """
+    """Create a short-lived, single-use password-reset token."""
     if expires_delta:
         expire = datetime.now(timezone.utc) + expires_delta
     else:
@@ -275,16 +304,7 @@ def create_password_reset_token(
         "aud": "estatemanager-api",
     }
 
-    signing_key = settings.JWT_PRIVATE_KEY
-    if not signing_key:
-        raise RuntimeError("JWT_PRIVATE_KEY must be set for RS256 signing")
-
-    encoded_jwt = jwt.encode(
-        to_encode,
-        signing_key,
-        algorithm=settings.JWT_ALGORITHM,
-    )
-    return str(encoded_jwt)
+    return _encode_jwt(to_encode)
 
 
 def assert_token_type(payload: dict, expected_type: str) -> None:
@@ -305,11 +325,8 @@ def assert_token_type(payload: dict, expected_type: str) -> None:
 
 
 def decode_token(token: str) -> dict:
-    """
-    Decode and validate a JWT token using Public Key for RS256.
-    """
+    """Decode and validate a JWT token using Public Key for RS256."""
     try:
-        # Use Public Key for verification
         verifying_key = settings.JWT_PUBLIC_KEY
         if not verifying_key:
             raise RuntimeError("JWT_PUBLIC_KEY must be set for RS256 verification")
@@ -321,9 +338,8 @@ def decode_token(token: str) -> dict:
             audience="estatemanager-api",
             issuer="estatemanager.co.ke",
         )
-        # Cast to dict to satisfy mypy - jwt.decode returns Any
         return dict(payload)
-    except JWTError as exc:
+    except PyJWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",

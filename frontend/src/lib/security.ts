@@ -5,10 +5,12 @@ import DOMPurify from 'dompurify';
  * Use this before rendering any content with dangerouslySetInnerHTML.
  */
 export function sanitizeHtml(html: string): string {
+  if (!html) return '';
   if (typeof window === 'undefined') {
-    // In SSR, return as is (DOMPurify needs a DOM)
-    // For full SSR support, use isomorphic-dompurify
-    return html;
+    // Strip executable/embedded blocks and all HTML tags during SSR where DOMPurify has no DOM.
+    return html
+      .replace(/<(script|style|iframe|object|embed|svg|math)[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<[^>]+>/g, '');
   }
   return DOMPurify.sanitize(html);
 }
@@ -18,12 +20,19 @@ export function sanitizeHtml(html: string): string {
  */
 export function isSafeUrl(url: string): boolean {
   if (!url) return false;
+  if (url.startsWith('//')) return false;
   if (url.startsWith('/') || url.startsWith('./') || url.startsWith('../')) {
     return true;
   }
 
   try {
     const parsed = new URL(url);
+    if (
+      parsed.protocol !== 'https:' &&
+      !(parsed.protocol === 'http:' && parsed.hostname === 'localhost')
+    ) {
+      return false;
+    }
     const safeDomains = [
       'localhost',
       'estatemanager.co.ke',

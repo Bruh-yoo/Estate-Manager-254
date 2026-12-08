@@ -7,10 +7,18 @@ used in estate management data import.
 
 from typing import Any, Optional
 from datetime import date, datetime
+import os
+import zipfile
 
 import openpyxl
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
+
+
+MAX_XLSX_ENTRIES = 250
+MAX_XLSX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024  # 100 MB decompressed ceiling
+MAX_XLSX_COMPRESSION_RATIO = 100
+ZIP_MAGIC_PREFIXES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
 
 
 class ExcelParser:
@@ -27,6 +35,36 @@ class ExcelParser:
     
     def __init__(self, max_file_size_mb: int = 50):
         self.max_file_size = max_file_size_mb * 1024 * 1024
+
+    def _verify_xlsx_container(self, file_path: str) -> None:
+        """Verify ZIP magic bytes and guard against zip-bombs or XXE declarations."""
+        with open(file_path, "rb") as handle:
+            magic = handle.read(4)
+        if not any(magic.startswith(prefix) for prefix in ZIP_MAGIC_PREFIXES):
+            raise ValueError("Invalid Excel file: bad file signature")
+
+        try:
+            with zipfile.ZipFile(file_path, "r") as zf:
+                infos = zf.infolist()
+                if len(infos) > MAX_XLSX_ENTRIES:
+                    raise ValueError(
+                        f"Excel archive contains too many entries ({len(infos)} > {MAX_XLSX_ENTRIES})"
+                    )
+                total_uncompressed = 0
+                for info in infos:
+                    total_uncompressed += info.file_size
+                    if total_uncompressed > MAX_XLSX_UNCOMPRESSED_BYTES:
+                        raise ValueError("Excel archive decompressed size exceeds safety limit")
+                    if info.compress_size > 0 and (
+                        info.file_size / info.compress_size
+                    ) > MAX_XLSX_COMPRESSION_RATIO:
+                        raise ValueError("Excel archive compression ratio exceeds safety limit")
+                    if info.filename.lower().endswith((".xml", ".rels")) and info.file_size <= 2 * 1024 * 1024:
+                        sample = zf.read(info.filename)[:4096].upper()
+                        if b"<!ENTITY" in sample or b"<!DOCTYPE" in sample:
+                            raise ValueError("Excel XML contains prohibited DOCTYPE or ENTITY declaration")
+        except zipfile.BadZipFile as exc:
+            raise ValueError(f"Invalid Excel file: corrupt archive ({exc})") from exc
     
     def validate_file(self, file_path: str) -> bool:
         """
@@ -38,8 +76,6 @@ class ExcelParser:
         Returns:
             True if file is valid and within size limits
         """
-        import os
-        
         # Check file exists
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"File not found: {file_path}")
@@ -48,6 +84,8 @@ class ExcelParser:
         file_size = os.path.getsize(file_path)
         if file_size > self.max_file_size:
             raise ValueError(f"File exceeds maximum size of {self.max_file_size} bytes")
+
+        self._verify_xlsx_container(file_path)
         
         # Validate Excel format
         try:
@@ -67,6 +105,7 @@ class ExcelParser:
         Returns:
             Loaded workbook object
         """
+        self._verify_xlsx_container(file_path)
         return openpyxl.load_workbook(file_path, data_only=True)
     
     def get_sheet_names(self, workbook: Workbook) -> list[str]:

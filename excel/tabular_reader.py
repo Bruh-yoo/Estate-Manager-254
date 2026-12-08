@@ -28,6 +28,17 @@ ALLOWED_CONTENT_TYPES: set[str] = {
     "application/csv",
     "text/plain",
 }
+MAX_IMPORT_ROWS = 50_000
+MAX_IMPORT_COLS = 200
+OLE2_MAGIC = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"
+
+
+def sanitize_csv_cell(value: Any) -> str:
+    """Neutralize leading spreadsheet formula triggers on CSV/Excel export."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{text}"
+    return text
 
 
 class TabularReader:
@@ -160,6 +171,10 @@ class TabularReader:
 
     def _workbook_sheet_to_tabular(self, workbook: Any, sheet_name: str) -> TabularSheet:
         worksheet = workbook[sheet_name]
+        if (worksheet.max_row or 0) > MAX_IMPORT_ROWS:
+            raise ValueError(f"Sheet '{sheet_name}' exceeds maximum row limit ({MAX_IMPORT_ROWS})")
+        if (worksheet.max_column or 0) > MAX_IMPORT_COLS:
+            raise ValueError(f"Sheet '{sheet_name}' exceeds maximum column limit ({MAX_IMPORT_COLS})")
         raw_records = excel_parser._extract_sheet_values(worksheet)
         headers = list(raw_records[0].keys()) if raw_records else []
         if not headers:
@@ -182,6 +197,9 @@ class TabularReader:
         )
 
     def _read_legacy_excel(self, file_path: str, filename: str) -> TabularDocument:
+        with open(file_path, "rb") as handle:
+            if not handle.read(len(OLE2_MAGIC)).startswith(OLE2_MAGIC):
+                raise ValueError("Invalid legacy .xls file: bad file signature")
         try:
             import pandas as pd
         except ImportError as exc:

@@ -15,7 +15,13 @@ from fastapi import Query, APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, require_roles
+from app.core.deps import (
+    apply_optional_estate_scope,
+    assert_same_estate,
+    get_current_user,
+    require_roles,
+    resolve_write_estate_id,
+)
 from app.db.session import get_db
 from app.models.security import Camera, GateEntry, PatrolLog, SecurityIncident
 from app.models.user import User
@@ -45,22 +51,14 @@ router = APIRouter()
 @router.get("/cameras", response_model=List[CameraResponse])
 async def list_cameras(
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
-    """
-    List all CCTV cameras.
-
-    Args:
-        db: Database session
-        skip: Number of records to skip
-        limit: Maximum number of records to return
-
-    Returns:
-        List of CameraResponse objects
-    """
-    result = await db.execute(select(Camera).offset(skip).limit(limit).order_by(Camera.name))
+    """List CCTV cameras scoped to caller estate."""
+    query = apply_optional_estate_scope(select(Camera), Camera, current_user)
+    result = await db.execute(query.offset(skip).limit(limit).order_by(Camera.name))
     cameras = result.scalars().all()
     return cameras
 
@@ -69,19 +67,13 @@ async def list_cameras(
 async def create_camera(
     camera_data: CameraCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """
-    Create a new CCTV camera.
-
-    Args:
-        camera_data: Camera creation data
-        db: Database session
-
-    Returns:
-        Created CameraResponse
-    """
-    camera = Camera(**camera_data.model_dump())
+    """Create a new CCTV camera."""
+    payload = camera_data.model_dump()
+    payload["estate_id"] = resolve_write_estate_id(current_user, payload.get("estate_id"))
+    camera = Camera(**payload)
     db.add(camera)
     await db.commit()
     await db.refresh(camera)
@@ -92,18 +84,10 @@ async def create_camera(
 async def get_camera(
     camera_id: int,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """
-    Get a specific camera by ID.
-
-    Args:
-        camera_id: Camera ID
-        db: Database session
-
-    Returns:
-        CameraResponse
-    """
+    """Get a specific camera by ID."""
     result = await db.execute(select(Camera).where(Camera.id == camera_id))
     camera = result.scalar_one_or_none()
 
@@ -112,6 +96,7 @@ async def get_camera(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Camera not found",
         )
+    assert_same_estate(current_user, getattr(camera, "estate_id", None))
 
     return camera
 
@@ -121,19 +106,10 @@ async def update_camera(
     camera_id: int,
     camera_data: CameraUpdate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """
-    Update a CCTV camera.
-
-    Args:
-        camera_id: Camera ID
-        camera_data: Update data
-        db: Database session
-
-    Returns:
-        Updated CameraResponse
-    """
+    """Update a CCTV camera."""
     result = await db.execute(select(Camera).where(Camera.id == camera_id))
     camera = result.scalar_one_or_none()
 
@@ -142,6 +118,7 @@ async def update_camera(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Camera not found",
         )
+    assert_same_estate(current_user, getattr(camera, "estate_id", None))
 
     for field, value in camera_data.model_dump(exclude_unset=True).items():
         setattr(camera, field, value)
@@ -161,24 +138,15 @@ from typing import Optional
 @router.get("/incidents", response_model=List[SecurityIncidentResponse])
 async def list_incidents(
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
     status: Optional[str] = None,
     severity: Optional[str] = None,
 ) -> Any:
-    """
-    List security incidents with optional filtering.
-
-    Args:
-        db: Database session
-        status: Filter by status
-        severity: Filter by severity
-
-    Returns:
-        List of SecurityIncidentResponse objects
-    """
-    query = select(SecurityIncident)
+    """List security incidents scoped to caller estate."""
+    query = apply_optional_estate_scope(select(SecurityIncident), SecurityIncident, current_user)
 
     if status:
         query = query.where(SecurityIncident.status == status)
@@ -196,20 +164,14 @@ async def list_incidents(
 async def create_incident(
     incident_data: SecurityIncidentCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """
-    Report a new security incident.
-
-    Args:
-        incident_data: Incident creation data
-        db: Database session
-
-    Returns:
-        Created SecurityIncidentResponse
-    """
+    """Report a new security incident."""
+    payload = incident_data.model_dump()
+    payload["estate_id"] = resolve_write_estate_id(current_user, payload.get("estate_id"))
     incident = SecurityIncident(
-        **incident_data.model_dump(),
+        **payload,
         reported_at=datetime.now(timezone.utc),
     )
     db.add(incident)
@@ -222,18 +184,10 @@ async def create_incident(
 async def get_incident(
     incident_id: int,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """
-    Get a specific security incident.
-
-    Args:
-        incident_id: Incident ID
-        db: Database session
-
-    Returns:
-        SecurityIncidentResponse
-    """
+    """Get a specific security incident."""
     result = await db.execute(select(SecurityIncident).where(SecurityIncident.id == incident_id))
     incident = result.scalar_one_or_none()
 
@@ -242,6 +196,7 @@ async def get_incident(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Incident not found",
         )
+    assert_same_estate(current_user, getattr(incident, "estate_id", None))
 
     return incident
 
@@ -251,19 +206,10 @@ async def update_incident(
     incident_id: int,
     incident_data: SecurityIncidentUpdate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """
-    Update a security incident.
-
-    Args:
-        incident_id: Incident ID
-        incident_data: Update data
-        db: Database session
-
-    Returns:
-        Updated SecurityIncidentResponse
-    """
+    """Update a security incident."""
     result = await db.execute(select(SecurityIncident).where(SecurityIncident.id == incident_id))
     incident = result.scalar_one_or_none()
 
@@ -272,6 +218,7 @@ async def update_incident(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Incident not found",
         )
+    assert_same_estate(current_user, getattr(incident, "estate_id", None))
 
     for field, value in incident_data.model_dump(exclude_unset=True).items():
         setattr(incident, field, value)
@@ -302,6 +249,7 @@ async def gate_entry(
     payload = entry_data.model_dump(exclude_unset=True)
     if not payload.get("entry_time"):
         payload["entry_time"] = datetime.now(timezone.utc)
+    payload["estate_id"] = resolve_write_estate_id(current_user, payload.get("estate_id"))
     entry = GateEntry(**payload, is_inbound=True)
     db.add(entry)
     await db.commit()
@@ -330,6 +278,7 @@ async def gate_checkout(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Entry not found",
         )
+    assert_same_estate(current_user, getattr(entry, "estate_id", None))
 
     entry.exit_time = checkout_data.exit_time
     await db.commit()
@@ -340,23 +289,15 @@ async def gate_checkout(
 @router.get("/gate/entries", response_model=List[GateEntryResponse])
 async def list_gate_entries(
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
-    """
-    List gate entries.
-
-    Args:
-        db: Database session
-        skip: Number of records to skip
-        limit: Maximum number of records to return
-
-    Returns:
-        List of GateEntryResponse objects
-    """
+    """List gate entries scoped to caller estate."""
+    query = apply_optional_estate_scope(select(GateEntry), GateEntry, current_user)
     result = await db.execute(
-        select(GateEntry).order_by(GateEntry.entry_time.desc()).offset(skip).limit(limit)
+        query.order_by(GateEntry.entry_time.desc()).offset(skip).limit(limit)
     )
     entries = result.scalars().all()
     return entries
@@ -371,19 +312,13 @@ async def list_gate_entries(
 async def create_patrol(
     patrol_data: PatrolLogCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """
-    Create a new patrol log entry.
-
-    Args:
-        patrol_data: Patrol data
-        db: Database session
-
-    Returns:
-        Created PatrolLogResponse
-    """
-    patrol = PatrolLog(**patrol_data.model_dump())
+    """Create a new patrol log entry."""
+    payload = patrol_data.model_dump()
+    payload["estate_id"] = resolve_write_estate_id(current_user, payload.get("estate_id"))
+    patrol = PatrolLog(**payload)
     db.add(patrol)
     await db.commit()
     await db.refresh(patrol)
@@ -395,19 +330,10 @@ async def update_patrol(
     patrol_id: int,
     patrol_data: PatrolLogUpdate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
-    """
-    Update a patrol log.
-
-    Args:
-        patrol_id: Patrol ID
-        patrol_data: Update data
-        db: Database session
-
-    Returns:
-        Updated PatrolLogResponse
-    """
+    """Update a patrol log."""
     result = await db.execute(select(PatrolLog).where(PatrolLog.id == patrol_id))
     patrol = result.scalar_one_or_none()
 
@@ -416,6 +342,7 @@ async def update_patrol(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Patrol log not found",
         )
+    assert_same_estate(current_user, getattr(patrol, "estate_id", None))
 
     for field, value in patrol_data.model_dump(exclude_unset=True).items():
         setattr(patrol, field, value)
@@ -428,23 +355,15 @@ async def update_patrol(
 @router.get("/patrol", response_model=List[PatrolLogResponse])
 async def list_patrols(
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
-    """
-    List patrol logs.
-
-    Args:
-        db: Database session
-        skip: Number of records to skip
-        limit: Maximum number of records to return
-
-    Returns:
-        List of PatrolLogResponse objects
-    """
+    """List patrol logs scoped to caller estate."""
+    query = apply_optional_estate_scope(select(PatrolLog), PatrolLog, current_user)
     result = await db.execute(
-        select(PatrolLog).order_by(PatrolLog.patrol_time.desc()).offset(skip).limit(limit)
+        query.order_by(PatrolLog.patrol_time.desc()).offset(skip).limit(limit)
     )
     patrols = result.scalars().all()
     return patrols

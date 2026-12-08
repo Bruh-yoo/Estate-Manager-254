@@ -7,7 +7,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, require_roles
+from app.core.deps import (
+    get_caller_estate_id,
+    get_current_user,
+    require_roles,
+)
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.combined_modules import (
@@ -38,6 +42,7 @@ async def send_message(
         channel=data.channel,
         content=data.content,
         subject=data.subject,
+        estate_id=get_caller_estate_id(current_user),
     )
     await db.commit()
 
@@ -70,6 +75,7 @@ async def list_messages(
         channel=channel,
         skip=skip,
         limit=limit,
+        estate_id=get_caller_estate_id(current_user),
     )
     return {
         "items": messages,
@@ -94,6 +100,7 @@ async def create_template(
         content=data.content,
         user_id=current_user.id,
         subject=data.subject,
+        estate_id=get_caller_estate_id(current_user),
     )
     await db.commit()
     return template

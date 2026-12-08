@@ -10,11 +10,14 @@ This module provides the Payment API endpoints:
 All endpoints require authentication via JWT token and appropriate permissions.
 """
 
+import hmac
+import ipaddress
 from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.deps import (
     apply_estate_filter,
     assert_owner_or_privileged,
@@ -24,7 +27,7 @@ from app.core.deps import (
     is_privileged,
     require_permissions,
 )
-from app.core.limiter import limiter
+from app.core.limiter import get_client_ip, limiter
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.finance import PaymentCreate, PaymentResponse
@@ -68,6 +71,40 @@ async def mpesa_stk_push(
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
 
 
+def _verify_mpesa_callback_origin(request: Request) -> None:
+    """Enforce optional Safaricom IP allowlist and shared callback token."""
+    if settings.MPESA_CALLBACK_TOKEN:
+        provided = (
+            request.query_params.get("token")
+            or request.headers.get("X-Callback-Token")
+            or ""
+        )
+        if not hmac.compare_digest(provided, settings.MPESA_CALLBACK_TOKEN):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid M-PESA callback token",
+            )
+
+    if settings.MPESA_CALLBACK_ALLOWED_IPS:
+        client_ip = get_client_ip(request)
+        try:
+            ip_obj = ipaddress.ip_address(client_ip)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Callback IP rejected",
+            ) from exc
+        allowed = any(
+            ip_obj in ipaddress.ip_network(cidr, strict=False)
+            for cidr in settings.MPESA_CALLBACK_ALLOWED_IPS
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Callback source IP not allowlisted",
+            )
+
+
 @router.post("/mpesa/callback")
 @limiter.limit("60/minute")
 async def mpesa_callback(
@@ -78,9 +115,11 @@ async def mpesa_callback(
 
     Security:
     - Rate limited to 60/minute to prevent resource exhaustion.
+    - Enforces Safaricom IP allowlist and callback token when configured.
     - Cross-checks CheckoutRequestID against a pending DB record
       before updating payment status, preventing forged callback attacks.
     """
+    _verify_mpesa_callback_origin(request)
     payload = await request.json()
 
     # Extract callback data before touching the DB

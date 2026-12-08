@@ -60,6 +60,9 @@ class Plot(Base):
     __tablename__ = "plots"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     # Unique plot number assigned by the estate
     plot_number: Mapped[str] = mapped_column(

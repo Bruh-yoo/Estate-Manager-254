@@ -112,6 +112,9 @@ class MaintenanceWorkOrder(Base):
     __tablename__ = "maintenance_work_orders"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     request_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("maintenance_requests.id", ondelete="CASCADE"), nullable=True, index=True
     )
@@ -172,6 +175,9 @@ class MaintenanceAsset(Base):
     __tablename__ = "maintenance_assets"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     plot_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("plots.id", ondelete="CASCADE"), nullable=True, index=True
@@ -214,6 +220,9 @@ class Vendor(Base):
     __tablename__ = "maintenance_vendors"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     contact_person: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)

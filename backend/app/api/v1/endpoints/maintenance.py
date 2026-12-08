@@ -16,13 +16,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import (
     apply_estate_filter,
+    apply_optional_estate_scope,
     assert_owner_or_privileged,
     assert_same_estate,
-    check_resource_ownership,
     get_current_user,
     get_request_estate_id,
     is_privileged,
     require_roles,
+    resolve_write_estate_id,
 )
 from app.db.session import get_db
 from app.models.maintenance import Asset, MaintenanceRequest, MaintenanceWorkOrder, Vendor
@@ -244,22 +245,14 @@ async def update_maintenance_request(
 @router.get("/work-orders", response_model=List[WorkOrderResponse])
 async def list_work_orders(
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
     status: Optional[str] = None,
 ) -> Any:
-    """
-    List work orders.
-
-    Args:
-        db: Database session
-        status: Filter by status
-
-    Returns:
-        List of WorkOrderResponse objects
-    """
-    query = select(MaintenanceWorkOrder)
+    """List work orders scoped to caller estate."""
+    query = apply_optional_estate_scope(select(MaintenanceWorkOrder), MaintenanceWorkOrder, current_user)
 
     if status:
         query = query.where(MaintenanceWorkOrder.status == status)
@@ -275,23 +268,16 @@ async def list_work_orders(
 async def create_work_order(
     order_data: WorkOrderCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
-    """
-    Create a new work order.
-
-    Args:
-        order_data: Work order creation data
-        db: Database session
-
-    Returns:
-        Created WorkOrderResponse
-    """
+    """Create a new work order."""
     from datetime import datetime
 
     data = order_data.model_dump()
     if not data.get("work_order_number"):
         data["work_order_number"] = f"WO-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+    data["estate_id"] = resolve_write_estate_id(current_user, data.get("estate_id"))
 
     order = MaintenanceWorkOrder(**data)
     db.add(order)
@@ -304,18 +290,10 @@ async def create_work_order(
 async def get_work_order(
     order_id: int,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
-    """
-    Get a specific work order.
-
-    Args:
-        order_id: Work order ID
-        db: Database session
-
-    Returns:
-        WorkOrderResponse
-    """
+    """Get a specific work order."""
     result = await db.execute(
         select(MaintenanceWorkOrder).where(MaintenanceWorkOrder.id == order_id)
     )
@@ -326,6 +304,7 @@ async def get_work_order(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Work order not found",
         )
+    assert_same_estate(current_user, getattr(order, "estate_id", None))
 
     return order
 
@@ -335,19 +314,10 @@ async def update_work_order(
     order_id: int,
     order_data: WorkOrderUpdate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
-    """
-    Update a work order.
-
-    Args:
-        order_id: Work order ID
-        order_data: Update data
-        db: Database session
-
-    Returns:
-        Updated WorkOrderResponse
-    """
+    """Update a work order."""
     result = await db.execute(
         select(MaintenanceWorkOrder).where(MaintenanceWorkOrder.id == order_id)
     )
@@ -358,6 +328,7 @@ async def update_work_order(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Work order not found",
         )
+    assert_same_estate(current_user, getattr(order, "estate_id", None))
 
     for field, value in order_data.model_dump(exclude_unset=True).items():
         setattr(order, field, value)
@@ -375,22 +346,14 @@ async def update_work_order(
 @router.get("/vendors", response_model=List[VendorResponse])
 async def list_vendors(
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
-    """
-    List vendors.
-
-    Args:
-        db: Database session
-        skip: Number of records to skip
-        limit: Maximum number of records to return
-
-    Returns:
-        List of VendorResponse objects
-    """
-    result = await db.execute(select(Vendor).where(Vendor.is_active).offset(skip).limit(limit))
+    """List vendors scoped to caller estate."""
+    query = apply_optional_estate_scope(select(Vendor).where(Vendor.is_active), Vendor, current_user)
+    result = await db.execute(query.offset(skip).limit(limit))
     vendors = result.scalars().all()
     return vendors
 
@@ -399,19 +362,13 @@ async def list_vendors(
 async def create_vendor(
     vendor_data: VendorCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
-    """
-    Create a new vendor.
-
-    Args:
-        vendor_data: Vendor creation data
-        db: Database session
-
-    Returns:
-        Created VendorResponse
-    """
-    vendor = Vendor(**vendor_data.model_dump())
+    """Create a new vendor."""
+    data = vendor_data.model_dump()
+    data["estate_id"] = resolve_write_estate_id(current_user, data.get("estate_id"))
+    vendor = Vendor(**data)
     db.add(vendor)
     await db.commit()
     await db.refresh(vendor)
@@ -422,18 +379,10 @@ async def create_vendor(
 async def get_vendor(
     vendor_id: int,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
-    """
-    Get a specific vendor.
-
-    Args:
-        vendor_id: Vendor ID
-        db: Database session
-
-    Returns:
-        VendorResponse
-    """
+    """Get a specific vendor."""
     result = await db.execute(select(Vendor).where(Vendor.id == vendor_id))
     vendor = result.scalar_one_or_none()
 
@@ -442,6 +391,7 @@ async def get_vendor(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Vendor not found",
         )
+    assert_same_estate(current_user, getattr(vendor, "estate_id", None))
 
     return vendor
 
@@ -451,19 +401,10 @@ async def update_vendor(
     vendor_id: int,
     vendor_data: VendorUpdate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
-    """
-    Update a vendor.
-
-    Args:
-        vendor_id: Vendor ID
-        vendor_data: Update data
-        db: Database session
-
-    Returns:
-        Updated VendorResponse
-    """
+    """Update a vendor."""
     result = await db.execute(select(Vendor).where(Vendor.id == vendor_id))
     vendor = result.scalar_one_or_none()
 
@@ -472,6 +413,7 @@ async def update_vendor(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Vendor not found",
         )
+    assert_same_estate(current_user, getattr(vendor, "estate_id", None))
 
     for field, value in vendor_data.model_dump(exclude_unset=True).items():
         setattr(vendor, field, value)
@@ -489,22 +431,14 @@ async def update_vendor(
 @router.get("/assets", response_model=List[AssetResponse])
 async def list_assets(
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
-    """
-    List assets.
-
-    Args:
-        db: Database session
-        skip: Number of records to skip
-        limit: Maximum number of records to return
-
-    Returns:
-        List of AssetResponse objects
-    """
-    result = await db.execute(select(Asset).offset(skip).limit(limit).order_by(Asset.name))
+    """List assets scoped to caller estate."""
+    query = apply_optional_estate_scope(select(Asset), Asset, current_user)
+    result = await db.execute(query.offset(skip).limit(limit).order_by(Asset.name))
     assets = result.scalars().all()
     return assets
 
@@ -513,19 +447,13 @@ async def list_assets(
 async def create_asset(
     asset_data: AssetCreate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
-    """
-    Create a new asset.
-
-    Args:
-        asset_data: Asset creation data
-        db: Database session
-
-    Returns:
-        Created AssetResponse
-    """
-    asset = Asset(**asset_data.model_dump())
+    """Create a new asset."""
+    data = asset_data.model_dump()
+    data["estate_id"] = resolve_write_estate_id(current_user, data.get("estate_id"))
+    asset = Asset(**data)
     db.add(asset)
     await db.commit()
     await db.refresh(asset)
@@ -536,18 +464,10 @@ async def create_asset(
 async def get_asset(
     asset_id: int,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
-    """
-    Get a specific asset.
-
-    Args:
-        asset_id: Asset ID
-        db: Database session
-
-    Returns:
-        AssetResponse
-    """
+    """Get a specific asset."""
     result = await db.execute(select(Asset).where(Asset.id == asset_id))
     asset = result.scalar_one_or_none()
 
@@ -556,6 +476,7 @@ async def get_asset(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Asset not found",
         )
+    assert_same_estate(current_user, getattr(asset, "estate_id", None))
 
     return asset
 
@@ -565,19 +486,10 @@ async def update_asset(
     asset_id: int,
     asset_data: AssetUpdate,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
 ) -> Any:
-    """
-    Update an asset.
-
-    Args:
-        asset_id: Asset ID
-        asset_data: Update data
-        db: Database session
-
-    Returns:
-        Updated AssetResponse
-    """
+    """Update an asset."""
     result = await db.execute(select(Asset).where(Asset.id == asset_id))
     asset = result.scalar_one_or_none()
 
@@ -586,6 +498,7 @@ async def update_asset(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Asset not found",
         )
+    assert_same_estate(current_user, getattr(asset, "estate_id", None))
 
     for field, value in asset_data.model_dump(exclude_unset=True).items():
         setattr(asset, field, value)

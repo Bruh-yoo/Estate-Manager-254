@@ -2,6 +2,8 @@
 QuickBooks OAuth2 authentication.
 """
 
+from urllib.parse import urlencode
+
 import httpx
 import structlog
 from app.core.config import settings
@@ -37,7 +39,7 @@ class QuickBooksOAuth:
             "state": state,
         }
 
-        query_string = "&".join(f"{k}={v}" for k, v in params.items())
+        query_string = urlencode(params)
         return f"{self.AUTH_URL}?{query_string}"
 
     async def exchange_code_for_token(self, code: str, realm_id: str) -> dict:

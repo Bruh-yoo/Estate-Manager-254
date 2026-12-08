@@ -183,3 +183,219 @@ async def test_middleware_rejects_oversized_chunked_body_and_sanitizes_request_i
 
     await mw(scope_csrf, empty_receive, csrf_send)
     assert csrf_responses[0]["status"] == 403
+
+
+def test_jwt_tokens_include_kid_header_and_roundtrip() -> None:
+    import jwt
+
+    from app.core.security import _jwt_key_id, create_access_token, decode_token
+
+    token = create_access_token(subject="user-42", mfa_authenticated=True)
+    header = jwt.get_unverified_header(token)
+    assert header.get("kid") == _jwt_key_id()
+    payload = decode_token(token)
+    assert payload["sub"] == "user-42"
+    assert payload["type"] == "access"
+    assert payload["mfa_auth"] is True
+
+
+def test_fernet_sensitive_value_roundtrip_and_legacy_plaintext() -> None:
+    from app.core.security import decrypt_sensitive_value, encrypt_sensitive_value
+
+    raw = "JBSWY3DPEHPK3PXP"
+    encrypted = encrypt_sensitive_value(raw)
+    assert encrypted is not None and encrypted.startswith("enc:v1:")
+    assert raw not in encrypted
+    assert decrypt_sensitive_value(encrypted) == raw
+    # Legacy unencrypted secret still readable cleanly
+    assert decrypt_sensitive_value(raw) == raw
+
+
+@pytest.mark.asyncio
+async def test_token_blacklist_hashes_tokens_before_storage() -> None:
+    from app.services.token_blacklist import _FALLBACK_BLACKLIST, TokenBlacklistService
+
+    _FALLBACK_BLACKLIST.clear()
+    svc = TokenBlacklistService()
+    svc.redis = None
+    raw_token = "header.payload.signature-secret"
+    digest = svc._token_digest(raw_token)
+
+    await svc.blacklist_token(raw_token, expires_in_seconds=120)
+    assert raw_token not in _FALLBACK_BLACKLIST
+    assert digest in _FALLBACK_BLACKLIST
+    assert await svc.is_blacklisted(raw_token) is True
+    assert await svc.is_blacklisted("other.token.value") is False
+
+
+def test_audit_service_verify_chain_and_pii_redaction() -> None:
+    from uuid import uuid4
+
+    from app.services.audit import AuditService, _compute_entry_hash, _redact_payload
+
+    redacted = _redact_payload(
+        {
+            "email": "user@example.com",
+            "password": "secret-password",
+            "nested": {"mfa_secret": "ABC", "amount": 500},
+        }
+    )
+    assert redacted["password"] == "[REDACTED]"
+    assert redacted["nested"]["mfa_secret"] == "[REDACTED]"
+    assert redacted["nested"]["amount"] == 500
+
+    uid = uuid4()
+    h1 = _compute_entry_hash(
+        previous_hash=AuditService.GENESIS_HASH,
+        action="auth.login_failed",
+        user_id=uid,
+        resource_type="user",
+        resource_id=str(uid),
+        old_values=None,
+        new_values={"attempts": 1},
+        ip_address="192.0.2.1",
+        request_id="req-1",
+    )
+    e1 = SimpleNamespace(
+        id=1,
+        action="auth.login_failed",
+        user_id=uid,
+        resource_type="user",
+        resource_id=str(uid),
+        old_values=None,
+        new_values={"attempts": 1},
+        ip_address="192.0.2.1",
+        request_id="req-1",
+        previous_hash=AuditService.GENESIS_HASH,
+        entry_hash=h1,
+    )
+    h2 = _compute_entry_hash(
+        previous_hash=h1,
+        action="auth.account_locked",
+        user_id=uid,
+        resource_type="user",
+        resource_id=str(uid),
+        old_values=None,
+        new_values={"attempts": 5},
+        ip_address="192.0.2.1",
+        request_id="req-2",
+    )
+    e2 = SimpleNamespace(
+        id=2,
+        action="auth.account_locked",
+        user_id=uid,
+        resource_type="user",
+        resource_id=str(uid),
+        old_values=None,
+        new_values={"attempts": 5},
+        ip_address="192.0.2.1",
+        request_id="req-2",
+        previous_hash=h1,
+        entry_hash=h2,
+    )
+    assert AuditService.verify_chain([e1, e2]) is True
+
+    # Tampering breaks chain verification
+    e1.new_values = {"attempts": 99}
+    assert AuditService.verify_chain([e1, e2]) is False
+
+
+def test_get_client_ip_trusts_only_configured_proxies(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import settings
+    from app.core.limiter import get_client_ip
+
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_CIDRS", ["10.0.0.0/8"], raising=False)
+
+    untrusted_req = SimpleNamespace(
+        client=SimpleNamespace(host="198.51.100.25"),
+        headers={"X-Forwarded-For": "203.0.113.9"},
+    )
+    assert get_client_ip(untrusted_req) == "198.51.100.25"
+
+    trusted_req = SimpleNamespace(
+        client=SimpleNamespace(host="10.2.3.4"),
+        headers={"X-Forwarded-For": "203.0.113.9, 10.2.3.4"},
+    )
+    assert get_client_ip(trusted_req) == "203.0.113.9"
+
+
+def test_verify_mpesa_callback_origin_enforces_token_and_allowlist(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.api.v1.endpoints.payments import _verify_mpesa_callback_origin
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "MPESA_CALLBACK_TOKEN", "mpesa-secret-tok", raising=False)
+    monkeypatch.setattr(settings, "MPESA_CALLBACK_ALLOWED_IPS", ["196.201.214.0/24"], raising=False)
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_CIDRS", [], raising=False)
+
+    bad_ip_req = SimpleNamespace(
+        client=SimpleNamespace(host="198.51.100.1"),
+        headers={},
+        query_params={"token": "mpesa-secret-tok"},
+    )
+    with pytest.raises(HTTPException) as exc1:
+        _verify_mpesa_callback_origin(bad_ip_req)
+    assert exc1.value.status_code == 403
+
+    bad_tok_req = SimpleNamespace(
+        client=SimpleNamespace(host="196.201.214.200"),
+        headers={},
+        query_params={"token": "wrong"},
+    )
+    with pytest.raises(HTTPException) as exc2:
+        _verify_mpesa_callback_origin(bad_tok_req)
+    assert exc2.value.status_code == 403
+
+    good_req = SimpleNamespace(
+        client=SimpleNamespace(host="196.201.214.200"),
+        headers={},
+        query_params={"token": "mpesa-secret-tok"},
+    )
+    _verify_mpesa_callback_origin(good_req)
+
+
+def test_excel_parser_rejects_bad_magic_zip_bomb_and_neutralizes_csv(tmp_path) -> None:
+    import zipfile
+
+    from excel.parser import ExcelParser
+    from excel.tabular_reader import sanitize_csv_cell
+
+    parser = ExcelParser()
+
+    fake_xlsx = tmp_path / "fake.xlsx"
+    fake_xlsx.write_bytes(b"NOT_A_ZIP_FILE")
+    with pytest.raises(ValueError, match="bad file signature"):
+        parser.validate_file(str(fake_xlsx))
+
+    xxe_xlsx = tmp_path / "xxe.xlsx"
+    with zipfile.ZipFile(xxe_xlsx, "w") as zf:
+        zf.writestr("xl/workbook.xml", '<?xml version="1.0"?><!DOCTYPE foo><root/>')
+    with pytest.raises(ValueError, match="DOCTYPE or ENTITY"):
+        parser.validate_file(str(xxe_xlsx))
+
+    assert sanitize_csv_cell("=CMD|'/C calc'!A0") == "'=CMD|'/C calc'!A0"
+    assert sanitize_csv_cell("+1+1") == "'+1+1"
+    assert sanitize_csv_cell("@SUM(A1)") == "'@SUM(A1)"
+    assert sanitize_csv_cell("Plot 12") == "Plot 12"
+
+
+def test_rag_scrub_pii_redacts_sensitive_tokens() -> None:
+    from app.ai.services.rag_impl import scrub_pii
+
+    sample = (
+        "Contact jane.doe@example.com or +254712345678, "
+        "National ID: 12345678, token eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln, "
+        "and key sk-1234567890abcdef1234."
+    )
+    cleaned = scrub_pii(sample)
+    assert "jane.doe@example.com" not in cleaned
+    assert "+254712345678" not in cleaned
+    assert "12345678" not in cleaned
+    assert "eyJhbGciOiJSUzI1NiJ9" not in cleaned
+    assert "sk-1234567890abcdef1234" not in cleaned
+    assert "[EMAIL_REDACTED]" in cleaned
+    assert "[PHONE_REDACTED]" in cleaned
+    assert "[ID_REDACTED]" in cleaned
+    assert "[TOKEN_REDACTED]" in cleaned
+    assert "[API_KEY_REDACTED]" in cleaned

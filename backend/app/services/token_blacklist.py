@@ -5,6 +5,7 @@ When a user logs out, their access token is added to a Redis blacklist
 so that subsequent requests with that token are rejected.
 """
 
+import hashlib
 import time
 
 import structlog
@@ -43,18 +44,24 @@ class TokenBlacklistService:
             logger.warning("Redis init failed, token blacklist disabled", error=str(e))
             self.redis = None
 
+    @staticmethod
+    def _token_digest(token: str) -> str:
+        """Hash tokens before storing in Redis so raw bearer JWTs are never persisted."""
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
     async def blacklist_token(self, token: str, expires_in_seconds: int) -> bool:
         """
-        Add a token (or its JTI) to the blacklist.
+        Add a token's SHA-256 digest to the blacklist.
         """
-        _FALLBACK_BLACKLIST.add(token)
+        digest = self._token_digest(token)
+        _FALLBACK_BLACKLIST.add(digest)
         if not self.redis:
             return False
 
         try:
-            key = f"blacklist:{token}"
+            key = f"blacklist:{digest}"
             await self.redis.setex(key, expires_in_seconds, "1")
-            logger.info("token_blacklisted", token_prefix=token[:10])
+            logger.info("token_blacklisted", token_digest_prefix=digest[:12])
             return True
         except Exception as e:
             logger.error("blacklist_error", error=str(e))
@@ -77,20 +84,19 @@ class TokenBlacklistService:
 
     async def is_blacklisted(self, token: str) -> bool:
         """
-        Check if a token or its JTI is blacklisted.
+        Check if a token is blacklisted (by SHA-256 digest, with legacy fallback).
         """
-        if token in _FALLBACK_BLACKLIST:
+        digest = self._token_digest(token)
+        if digest in _FALLBACK_BLACKLIST or token in _FALLBACK_BLACKLIST:
             return True
         if not self.redis:
             return False
 
         try:
-            # Check if token itself is blacklisted (for logout)
-            key = f"blacklist:{token}"
-            if await self.redis.exists(key):
+            if await self.redis.exists(f"blacklist:{digest}"):
                 return True
-
-            # Note: JTI check should happen in the decoding process if JTI is available
+            if await self.redis.exists(f"blacklist:{token}"):
+                return True
             return False
         except Exception as e:
             logger.error("blacklist_check_error", error=str(e))

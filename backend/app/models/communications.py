@@ -24,6 +24,9 @@ class CommunicationsMessage(Base):
     __tablename__ = "communications_messages"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     recipient_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
@@ -81,6 +84,9 @@ class CommunicationsTemplate(Base):
     __tablename__ = "communications_templates"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
 

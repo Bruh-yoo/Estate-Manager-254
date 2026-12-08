@@ -20,6 +20,7 @@ from app.core.security import (
 )
 from app.db.session import get_db
 from app.models.user import User
+from app.services.audit import AuditService
 from app.services.email import EmailService
 
 router = APIRouter()
@@ -162,6 +163,19 @@ async def reset_password(
         expires_in = max(0, int(exp - time.time()))
         await blacklist_service.blacklist_jti(jti, expires_in)
     await blacklist_service.revoke_user_sessions(str(user.id))
+
+    try:
+        await AuditService.log_action(
+            db=db,
+            action="auth.password_reset",
+            user_id=user.id,
+            resource_type="user",
+            resource_id=str(user.id),
+            request=request,
+            risk_score=0.4,
+        )
+    except Exception:
+        pass
 
     await db.commit()
 

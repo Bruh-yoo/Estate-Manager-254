@@ -12,7 +12,9 @@ from typing import Any, Optional
 from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends
-from app.core.deps import get_current_user, require_roles
+from app.core.cache import CacheService, get_cache
+from app.core.deps import get_caller_estate_id, get_current_user, require_roles
+from app.models.user import User
 from app.quickbooks import qb_oauth
 
 router = APIRouter(
@@ -38,16 +40,23 @@ class SyncRequest(BaseModel):
 
 @router.get("/auth-url", response_model=QuickBooksConnectResponse)
 async def get_auth_url(
-    _: Any = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
+    cache: CacheService = Depends(get_cache),
 ) -> Any:
     """
     Generate QuickBooks OAuth authorization URL.
 
-    Returns URL to redirect user for QuickBooks authentication.
+    Binds the generated OAuth state token server-side to the initiating user
+    and estate to prevent OAuth CSRF/account-linking attacks.
     """
     import secrets
 
     state = secrets.token_urlsafe(32)
+    await cache.set_cached(
+        f"qb_oauth_state:{state}",
+        {"user_id": str(current_user.id), "estate_id": get_caller_estate_id(current_user)},
+        ttl=600,
+    )
     auth_url = qb_oauth.get_authorization_url(state)
 
     return QuickBooksConnectResponse(auth_url=auth_url, state=state)

@@ -17,12 +17,13 @@ Routes:
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, get_db, require_roles
 from app.core.config import settings
+from app.core.limiter import limiter
 from app.core.security import verify_permission
 from app.models.user import User
 from app.schemas.ai import (
@@ -47,8 +48,10 @@ router = APIRouter(
 
 
 @router.post("/chat", response_model=ChatResponse, status_code=status.HTTP_200_OK)
+@limiter.limit("30/minute")
 async def chat_with_estategpt(
-    request: ChatRequest,
+    request: Request,
+    body: ChatRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ChatResponse:
@@ -66,10 +69,10 @@ async def chat_with_estategpt(
 
         response = await estate_gpt.chat(
             user_id=current_user.id,
-            message=request.message,
+            message=body.message,
             user=current_user,
-            conversation_id=request.conversation_id,
-            use_rag=request.use_rag,
+            conversation_id=body.conversation_id,
+            use_rag=body.use_rag,
         )
 
         await db.commit()
@@ -84,8 +87,10 @@ async def chat_with_estategpt(
 
 
 @router.post("/chat/stream")
+@limiter.limit("30/minute")
 async def stream_chat_with_estategpt(
-    request: ChatRequest,
+    request: Request,
+    body: ChatRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -101,10 +106,10 @@ async def stream_chat_with_estategpt(
         async def generate():
             async for chunk in estate_gpt.stream_chat(
                 user_id=current_user.id,
-                message=request.message,
+                message=body.message,
                 user=current_user,
-                conversation_id=request.conversation_id,
-                use_rag=request.use_rag,
+                conversation_id=body.conversation_id,
+                use_rag=body.use_rag,
             ):
                 yield f"data: {chunk}\n\n"
 

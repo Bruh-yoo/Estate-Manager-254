@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.deps import apply_optional_estate_scope
 from app.models.maintenance import (
     MaintenanceRequest,
 )
@@ -166,6 +167,7 @@ class DomainServicesHub:
         channel: str,
         content: str,
         subject: Optional[str] = None,
+        estate_id: Optional[UUID] = None,
     ) -> CommunicationsMessage:
         """Send message."""
         message = CommunicationsMessage(
@@ -176,6 +178,7 @@ class DomainServicesHub:
             subject=subject,
             content=content,
             status="queued",
+            estate_id=estate_id,
         )
         self.db.add(message)
         await self.db.flush()
@@ -189,18 +192,25 @@ class DomainServicesHub:
         channel: Optional[str] = None,
         skip: int = 0,
         limit: int = 100,
+        estate_id: Optional[UUID] = None,
     ) -> Tuple[List[CommunicationsMessage], int]:
         """List messages."""
         query = select(CommunicationsMessage)
+        count_stmt = select(func.count(CommunicationsMessage.id))
 
+        if estate_id is not None:
+            query = apply_optional_estate_scope(query, CommunicationsMessage.estate_id, estate_id)
+            count_stmt = apply_optional_estate_scope(count_stmt, CommunicationsMessage.estate_id, estate_id)
         if recipient_id:
             query = query.where(CommunicationsMessage.recipient_id == recipient_id)
+            count_stmt = count_stmt.where(CommunicationsMessage.recipient_id == recipient_id)
         if status:
             query = query.where(CommunicationsMessage.status == status)
+            count_stmt = count_stmt.where(CommunicationsMessage.status == status)
         if channel:
             query = query.where(CommunicationsMessage.channel == channel)
+            count_stmt = count_stmt.where(CommunicationsMessage.channel == channel)
 
-        count_stmt = select(func.count(CommunicationsMessage.id))
         count_result = await self.db.execute(count_stmt)
         total = int(count_result.scalar() or 0)
 
@@ -216,6 +226,7 @@ class DomainServicesHub:
         content: str,
         user_id: UUID,
         subject: Optional[str] = None,
+        estate_id: Optional[UUID] = None,
     ) -> CommunicationsTemplate:
         """Create message template."""
         template = CommunicationsTemplate(
@@ -225,6 +236,7 @@ class DomainServicesHub:
             subject=subject,
             content=content,
             created_by=user_id,
+            estate_id=estate_id,
         )
         self.db.add(template)
         await self.db.flush()

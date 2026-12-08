@@ -18,10 +18,11 @@ from datetime import date, datetime
 from typing import Any, Optional
 from pydantic import BaseModel, Field, field_validator
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, require_roles
+from app.core.deps import get_caller_estate_id, get_current_user, require_roles
+from app.core.limiter import limiter
 from app.db.session import get_db
 from app.models.user import User
 from app.ai.agents import (
@@ -666,14 +667,16 @@ async def get_agents_status(_: Any = Depends(get_current_user)) -> Any:
 
 
 @router.post("/agents/{agent_id}/run")
+@limiter.limit("30/minute")
 async def run_agent(
+    request: Request,
     agent_id: str,
-    request: AgentRunRequest = AgentRunRequest(),
+    body: AgentRunRequest = AgentRunRequest(),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Any:
     """Execute a specialist agent and return its latest analysis."""
-    params = request.params or {}
+    params = body.params or {}
 
     if agent_id not in REGISTRY_AGENT_IDS:
         raise HTTPException(status_code=404, detail=f"Unknown agent: {agent_id}")
@@ -728,17 +731,21 @@ async def get_ai_insights(
 # ============================================================================
 
 @router.post("/knowledge/upload")
+@limiter.limit("20/minute")
 async def upload_knowledge(
-    request: KnowledgeUploadRequest,
-    _: Any = Depends(get_current_user),
+    request: Request,
+    body: KnowledgeUploadRequest,
+    current_user: User = Depends(get_current_user),
 ) -> Any:
     """Upload a document into the RAG knowledge base."""
+    org_id = str(get_caller_estate_id(current_user) or current_user.id)
     try:
         result = await rag_service.ingest_document(
-            title=request.title,
-            content=request.content,
-            category=request.category,
+            title=body.title,
+            content=body.content,
+            category=body.category,
             source="upload",
+            organization_id=org_id,
         )
         return {"status": "success", **result}
     except ValueError as e:
@@ -748,10 +755,13 @@ async def upload_knowledge(
 
 
 @router.get("/knowledge/documents")
-async def list_knowledge_documents(_: Any = Depends(get_current_user)) -> Any:
+async def list_knowledge_documents(
+    current_user: User = Depends(get_current_user),
+) -> Any:
     """List documents indexed in the knowledge base."""
+    org_id = str(get_caller_estate_id(current_user) or current_user.id)
     try:
-        documents = await rag_service.list_documents()
+        documents = await rag_service.list_documents(organization_id=org_id)
         return {
             "status": "success",
             "total": len(documents),
@@ -762,14 +772,17 @@ async def list_knowledge_documents(_: Any = Depends(get_current_user)) -> Any:
 
 
 @router.post("/knowledge/search")
+@limiter.limit("30/minute")
 async def search_knowledge(
+    request: Request,
     query: str = Query(..., min_length=1),
     categories: Optional[list[str]] = Query(None),
-    _: Any = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> Any:
     """Search the knowledge base using RAG retrieval."""
+    org_id = str(get_caller_estate_id(current_user) or current_user.id)
     try:
-        rag_result = await rag_service.query(question=query)
+        rag_result = await rag_service.query(question=query, organization_id=org_id)
         structured = await knowledge_agent.search_knowledge(query, categories)
         return {
             "status": "success",
@@ -783,7 +796,9 @@ async def search_knowledge(
 
 
 @router.post("/knowledge/faq")
+@limiter.limit("20/minute")
 async def generate_faq(
+    request: Request,
     topic: str,
     context: Optional[str] = None,
     _: Any = Depends(get_current_user),
@@ -806,7 +821,9 @@ async def generate_faq(
 # ============================================================================
 
 @router.post("/document/summarize")
+@limiter.limit("20/minute")
 async def summarize_document(
+    request: Request,
     text: str,
     max_length: int = 500,
     _: Any = Depends(get_current_user),
