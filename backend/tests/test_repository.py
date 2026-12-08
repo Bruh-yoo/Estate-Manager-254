@@ -221,7 +221,8 @@ async def test_notification_observers():
 
     # Test SMS notification (mock the Twilio client)
     with patch("twilio.rest.Client"):
-        sms_observer = SMSNotification()
+        sms_observer = SMSNotification(twilio_sid="AC_test_sid", twilio_token="test_token")
+        sms_observer.from_number = "+15550000000"
         result = await sms_observer.notify(event)
         assert result is True
 
@@ -256,7 +257,8 @@ async def test_notification_dispatcher():
     # Add observers to dispatcher
     email_observer = EmailNotification()
     email_observer.email_service.send_email = AsyncMock(return_value=True)
-    sms_observer = SMSNotification()
+    sms_observer = SMSNotification(twilio_sid="AC_test_sid", twilio_token="test_token")
+    sms_observer.from_number = "+15550000000"
 
     dispatcher.add_observer(email_observer)
     dispatcher.add_observer(sms_observer)

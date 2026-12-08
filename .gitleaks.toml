@@ -1,0 +1,21 @@
+title = "Estate Manager Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow documented placeholders, synthetic test fixtures, and already-rotated historical commits"
+paths = [
+  '''^\.env(\.[^.]+)?\.example$''',
+  '''^backend/\.env\.example$''',
+  '''^CD_SECRETS_CHECKLIST\.md$''',
+  '''^backend/tests/''',
+]
+commits = [
+  "6b873e104df95e39e9bdf31f43a606c3c4bcd7e9",
+  "ac026cdd3809dbe535a746e42a8001d222a8184c",
+]
+regexes = [
+  '''CHANGE_ME_[A-Za-z0-9_]+''',
+  '''your-[a-z0-9-]+''',
+]

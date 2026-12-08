@@ -39,17 +39,17 @@ async def _make_member(db: AsyncSession) -> Member:
 
 
 @pytest.mark.asyncio
-async def test_list_meetings(client: AsyncClient, test_token: str):
+async def test_list_meetings(client: AsyncClient, admin_token: str):
     """Test listing meetings."""
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     response = await client.get("/api/v1/governance/meetings", headers=headers)
     assert response.status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_create_meeting(client: AsyncClient, test_token: str):
+async def test_create_meeting(client: AsyncClient, admin_token: str):
     """Test creating a meeting."""
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     meeting_data = {
         "title": "Monthly Board Meeting",
         "meeting_type": "board",
@@ -67,15 +67,15 @@ async def test_create_meeting(client: AsyncClient, test_token: str):
 
 
 @pytest.mark.asyncio
-async def test_list_meeting_attendees(client: AsyncClient, test_token: str):
+async def test_list_meeting_attendees(client: AsyncClient, admin_token: str):
     """Test listing meeting attendees."""
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     response = await client.get("/api/v1/governance/meetings/1/attendees", headers=headers)
     assert response.status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_add_attendee(client: AsyncClient, test_token: str, db: AsyncSession):
+async def test_add_attendee(client: AsyncClient, admin_token: str, db: AsyncSession):
     """Test adding an attendee to a meeting."""
     # Create prerequisite meeting and member
     meeting = Meeting(title="Attendee Test", meeting_type="board", scheduled_at=datetime.utcnow())
@@ -84,7 +84,7 @@ async def test_add_attendee(client: AsyncClient, test_token: str, db: AsyncSessi
     await db.refresh(meeting)
     member = await _make_member(db)
 
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     attendee_data = {
         "meeting_id": meeting.id,
         "member_id": str(member.id),
@@ -98,15 +98,15 @@ async def test_add_attendee(client: AsyncClient, test_token: str, db: AsyncSessi
 
 
 @pytest.mark.asyncio
-async def test_list_resolutions(client: AsyncClient, test_token: str):
+async def test_list_resolutions(client: AsyncClient, admin_token: str):
     """Test listing resolutions."""
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     response = await client.get("/api/v1/governance/resolutions", headers=headers)
     assert response.status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_create_resolution(client: AsyncClient, test_token: str, db: AsyncSession):
+async def test_create_resolution(client: AsyncClient, admin_token: str, db: AsyncSession):
     """Test creating a resolution."""
     # Create prerequisite meeting
     meeting = Meeting(title="Resolution Test", meeting_type="board", scheduled_at=datetime.utcnow())
@@ -114,7 +114,7 @@ async def test_create_resolution(client: AsyncClient, test_token: str, db: Async
     await db.commit()
     await db.refresh(meeting)
 
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     resolution_data = {
         "meeting_id": meeting.id,
         "title": "Approve Q3 Budget",
@@ -130,7 +130,7 @@ async def test_create_resolution(client: AsyncClient, test_token: str, db: Async
 
 
 @pytest.mark.asyncio
-async def test_vote_on_resolution(client: AsyncClient, test_token: str, db: AsyncSession):
+async def test_vote_on_resolution(client: AsyncClient, admin_token: str, db: AsyncSession):
     """Test voting on a resolution."""
     # Create prerequisite meeting and resolution
     meeting = Meeting(title="Vote Test", meeting_type="board", scheduled_at=datetime.utcnow())
@@ -143,7 +143,7 @@ async def test_vote_on_resolution(client: AsyncClient, test_token: str, db: Asyn
     await db.refresh(resolution)
     member = await _make_member(db)
 
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     vote_data = {
         "resolution_id": resolution.id,
         "member_id": str(member.id),
@@ -158,19 +158,19 @@ async def test_vote_on_resolution(client: AsyncClient, test_token: str, db: Asyn
 
 
 @pytest.mark.asyncio
-async def test_list_board_roles(client: AsyncClient, test_token: str):
+async def test_list_board_roles(client: AsyncClient, admin_token: str):
     """Test listing board roles."""
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     response = await client.get("/api/v1/governance/board-roles", headers=headers)
     assert response.status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_create_board_role(client: AsyncClient, test_token: str, db: AsyncSession):
+async def test_create_board_role(client: AsyncClient, admin_token: str, db: AsyncSession):
     """Test creating a board role."""
     member = await _make_member(db)
 
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     role_data = {
         "member_id": str(member.id),
         "role_name": "secretary",

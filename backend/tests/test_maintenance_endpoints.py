@@ -9,7 +9,6 @@ This module tests the maintenance API endpoints including:
 """
 
 import pytest
-from datetime import datetime
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,18 +58,18 @@ async def test_create_maintenance_request(client: AsyncClient, test_token: str, 
 
 
 @pytest.mark.asyncio
-async def test_list_work_orders(client: AsyncClient, test_token: str):
+async def test_list_work_orders(client: AsyncClient, admin_token: str):
     """Test listing work orders."""
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     response = await client.get("/api/v1/maintenance/work-orders", headers=headers)
     assert response.status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_create_work_order(client: AsyncClient, test_token: str, db: AsyncSession):
+async def test_create_work_order(client: AsyncClient, admin_token: str, db: AsyncSession):
     """Test creating a work order."""
     plot_id = await _ensure_plot(db)
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     order_data = {
         "plot_id": plot_id,
         "title": "Replace water pipe",
@@ -85,17 +84,17 @@ async def test_create_work_order(client: AsyncClient, test_token: str, db: Async
 
 
 @pytest.mark.asyncio
-async def test_list_vendors(client: AsyncClient, test_token: str):
+async def test_list_vendors(client: AsyncClient, admin_token: str):
     """Test listing vendors."""
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     response = await client.get("/api/v1/maintenance/vendors", headers=headers)
     assert response.status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_create_vendor(client: AsyncClient, test_token: str):
+async def test_create_vendor(client: AsyncClient, admin_token: str):
     """Test creating a vendor."""
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     vendor_data = {
         "name": "Plumbing Services Ltd",
         "contact_person": "John Doe",
@@ -111,17 +110,17 @@ async def test_create_vendor(client: AsyncClient, test_token: str):
 
 
 @pytest.mark.asyncio
-async def test_list_assets(client: AsyncClient, test_token: str):
+async def test_list_assets(client: AsyncClient, admin_token: str):
     """Test listing assets."""
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     response = await client.get("/api/v1/maintenance/assets", headers=headers)
     assert response.status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_create_asset(client: AsyncClient, test_token: str):
+async def test_create_asset(client: AsyncClient, admin_token: str):
     """Test creating an asset."""
-    headers = {"Authorization": f"Bearer {test_token}"}
+    headers = {"Authorization": f"Bearer {admin_token}"}
     asset_data = {
         "name": "Main Gate Motor",
         "asset_type": "gate",

@@ -40,8 +40,10 @@ async def test_logout_then_refresh_is_rejected(
     access = data["access_token"]
     refresh = data["refresh_token"]
 
+    csrf_headers = {"X-CSRF-Token": login.cookies.get("csrf_token", "")}
+
     # Sanity: refresh token works before logout.
-    ok = await client.post("/api/v1/auth/refresh", json={"refresh_token": refresh})
+    ok = await client.post("/api/v1/auth/refresh", headers=csrf_headers, json={"refresh_token": refresh})
     assert ok.status_code == 200, ok.text
 
     # Logout, passing the refresh token so its JTI is blacklisted server-side.
@@ -53,7 +55,7 @@ async def test_logout_then_refresh_is_rejected(
     assert out.status_code == 200, out.text
 
     # Replaying the same refresh token MUST now be rejected.
-    after = await client.post("/api/v1/auth/refresh", json={"refresh_token": refresh})
+    after = await client.post("/api/v1/auth/refresh", headers=csrf_headers, json={"refresh_token": refresh})
     assert after.status_code == 401, (
         f"refresh after logout must be rejected, got {after.status_code}: {after.text}"
     )

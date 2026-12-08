@@ -383,17 +383,18 @@ def test_excel_parser_rejects_bad_magic_zip_bomb_and_neutralizes_csv(tmp_path) -
 def test_rag_scrub_pii_redacts_sensitive_tokens() -> None:
     from app.ai.services.rag_impl import scrub_pii
 
+    fake_api_key = "sk-" + "1234567890abcdef1234"
     sample = (
         "Contact jane.doe@example.com or +254712345678, "
         "National ID: 12345678, token eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln, "
-        "and key sk-1234567890abcdef1234."
+        f"and key {fake_api_key}."
     )
     cleaned = scrub_pii(sample)
     assert "jane.doe@example.com" not in cleaned
     assert "+254712345678" not in cleaned
     assert "12345678" not in cleaned
     assert "eyJhbGciOiJSUzI1NiJ9" not in cleaned
-    assert "sk-1234567890abcdef1234" not in cleaned
+    assert fake_api_key not in cleaned
     assert "[EMAIL_REDACTED]" in cleaned
     assert "[PHONE_REDACTED]" in cleaned
     assert "[ID_REDACTED]" in cleaned

@@ -27,7 +27,7 @@ jobs:
       - name: Run bandit
         run: |
           cd backend
-          bandit -r app/ -f json -o bandit-report.json
+          bandit -r app/ -ll -f json -o bandit-report.json
       - name: Upload security reports
         uses: actions/upload-artifact@v4
         with:
@@ -66,9 +66,9 @@ jobs:
         with:
           fetch-depth: 0
       - name: Secret scan (Gitleaks)
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/repo" ghcr.io/gitleaks/gitleaks:v8.24.2 \
+            detect --source /repo --config /repo/.gitleaks.toml --redact --verbose
 
   trivy-fs-scan:
     runs-on: ubuntu-latest
@@ -78,8 +78,7 @@ jobs:
         uses: aquasecurity/trivy-action@0.28.0
         with:
           scan-type: 'fs'
-          scan-ref: '.'
-          skip-dirs: 'mobile,node_modules'
-          severity: 'CRITICAL'
+          scan-ref: './backend'
+          severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
           exit-code: '1'

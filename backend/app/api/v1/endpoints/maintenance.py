@@ -130,7 +130,8 @@ async def create_maintenance_request(
                 detail="Access denied: cannot create maintenance request for another member",
             )
     else:
-        data["member_id"] = data["requested_by"]
+        linked_member = getattr(current_user, "member", None)
+        data["member_id"] = linked_member.id if linked_member is not None else None
 
     # Tenant scope follows the caller's estate; cross-estate writes are rejected.
     if data.get("estate_id") is not None:
