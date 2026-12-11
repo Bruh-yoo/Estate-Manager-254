@@ -25,6 +25,9 @@ from app.core.config import settings
 from app.db.session import Base, get_db
 from app.main import app
 
+# Enforce strict Zero-Trust MFA posture during pytest regardless of local .env
+settings.SKIP_PRIVILEGED_MFA_ENROLLMENT = False
+
 # Test password loaded from environment — matches TEST_USER_PASSWORD in test_auth.py
 TEST_USER_PASSWORD = os.getenv("TEST_USER_PASSWORD", "testpassword123")
 

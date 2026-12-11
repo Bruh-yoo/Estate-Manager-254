@@ -13,15 +13,63 @@ The async engine is configured with:
 - Connection pool monitoring for leak detection
 """
 
-from sqlalchemy import MetaData, event
+from contextvars import ContextVar
+from typing import Optional
+
+from sqlalchemy import MetaData, event, text
 from sqlalchemy.ext.asyncio import AsyncAttrs, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.pool import Pool
 
 from app.core.config import settings
 import structlog
 
 logger = structlog.get_logger()
+
+# Per-request PostgreSQL RLS tenant context (reset when get_db exits)
+_rls_estate_id: ContextVar[Optional[int]] = ContextVar("rls_estate_id", default=None)
+
+
+def get_rls_estate_id() -> Optional[int]:
+    """Return the active request's RLS estate_id, if bound."""
+    return _rls_estate_id.get()
+
+
+def set_rls_estate_id(estate_id: Optional[int]) -> None:
+    """Bind or clear the ContextVar holding the active tenant estate_id."""
+    _rls_estate_id.set(estate_id)
+
+
+async def apply_rls_estate_context(db, estate_id: Optional[int]) -> None:
+    """Propagate app.current_estate_id to the current PostgreSQL transaction.
+
+    On SQLite (unit tests), only updates the ContextVar. On PostgreSQL, sets
+    ``app.current_estate_id`` transaction-locally so RLS policies enforce
+    database-level tenant isolation for the remainder of the transaction
+    (and subsequent transactions via the ``after_begin`` session hook).
+    """
+    _rls_estate_id.set(estate_id)
+    try:
+        bind = db.get_bind()
+        dialect_name = bind.dialect.name if bind is not None else ""
+    except Exception:
+        dialect_name = ""
+    if dialect_name == "postgresql":
+        await db.execute(
+            text("SELECT set_config('app.current_estate_id', :eid, true)"),
+            {"eid": "" if estate_id is None else str(estate_id)},
+        )
+
+
+@event.listens_for(Session, "after_begin")
+def _apply_rls_on_begin(session, transaction, connection):
+    """Automatically bind app.current_estate_id whenever a Postgres tx begins."""
+    eid = _rls_estate_id.get()
+    if eid is not None and connection.dialect.name == "postgresql":
+        connection.execute(
+            text("SELECT set_config('app.current_estate_id', :eid, true)"),
+            {"eid": str(eid)},
+        )
 
 
 # =========================================================================
@@ -166,5 +214,9 @@ async def get_db():
         AsyncSession: SQLAlchemy async session
     """
     session_factory = _get_session_factory()
-    async with session_factory() as session:
-        yield session
+    token = _rls_estate_id.set(None)
+    try:
+        async with session_factory() as session:
+            yield session
+    finally:
+        _rls_estate_id.reset(token)

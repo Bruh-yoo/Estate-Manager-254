@@ -19,7 +19,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import assert_token_type, decode_token, oauth2_scheme
-from app.db.session import get_db
+from app.db.session import apply_rls_estate_context, get_db, set_rls_estate_id
 from app.models.user import User, UserRole
 
 
@@ -162,6 +162,14 @@ async def get_current_user(
                     "password; set a new password to continue."
                 ),
             )
+
+    # Bind PostgreSQL RLS session GUC for tenant-scoped users
+    if "superadmin" in user_roles:
+        set_rls_estate_id(None)
+    else:
+        caller_estate = get_caller_estate_id(user)
+        if caller_estate is not None:
+            await apply_rls_estate_context(db, caller_estate)
 
     return user
 

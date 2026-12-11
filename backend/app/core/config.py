@@ -629,6 +629,10 @@ class Settings(BaseSettings):
                 object.__setattr__(self, "COOKIE_SAMESITE", "lax")
 
         if self.ENVIRONMENT in ("staging", "production"):
+            if self.SKIP_PRIVILEGED_MFA_ENROLLMENT:
+                raise ValueError(
+                    "SKIP_PRIVILEGED_MFA_ENROLLMENT must be False in staging/production."
+                )
             if not self.JWT_PRIVATE_KEY or self.JWT_PRIVATE_KEY == "":
                 raise ValueError(
                     "JWT_PRIVATE_KEY is required in staging/production. "

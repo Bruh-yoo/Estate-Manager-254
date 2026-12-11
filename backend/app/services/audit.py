@@ -8,7 +8,9 @@ from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.limiter import get_client_ip
+from app.db.session import get_rls_estate_id
 from app.models.audit import AuditLog
+from app.models.user import User
 
 _SENSITIVE_AUDIT_KEYS = frozenset(
     {
@@ -90,6 +92,7 @@ class AuditService:
         new_values: Optional[dict] = None,
         request: Optional[Request] = None,
         risk_score: float = 0.0,
+        estate_id: Optional[int] = None,
     ) -> AuditLog:
         """Log a user or system action with PII redaction and SHA-256 hash chaining."""
 
@@ -105,6 +108,16 @@ class AuditService:
 
         safe_old = _redact_payload(old_values) if old_values is not None else None
         safe_new = _redact_payload(new_values) if new_values is not None else None
+
+        resolved_estate_id = estate_id if estate_id is not None else get_rls_estate_id()
+        if resolved_estate_id is None and user_id is not None:
+            try:
+                est_res = await db.execute(
+                    select(User.estate_id).where(User.id == user_id)
+                )
+                resolved_estate_id = est_res.scalar_one_or_none()
+            except Exception:
+                resolved_estate_id = None
 
         previous_hash = AuditService.GENESIS_HASH
         try:
@@ -134,6 +147,7 @@ class AuditService:
 
         log = AuditLog(
             user_id=user_id,
+            estate_id=resolved_estate_id,
             action=action,
             resource_type=resource_type,
             resource_id=resource_id,
@@ -163,6 +177,7 @@ class AuditService:
         new_values: Optional[dict] = None,
         request: Optional[Request] = None,
         risk_score: float = 0.0,
+        estate_id: Optional[int] = None,
     ) -> None:
         """Best-effort audit wrapper that never aborts the caller transaction on mock/minimal DBs."""
         try:
@@ -176,9 +191,31 @@ class AuditService:
                 new_values=new_values,
                 request=request,
                 risk_score=risk_score,
+                estate_id=estate_id,
             )
         except Exception:
             pass
+
+    @staticmethod
+    def verify_entries_integrity(entries: Sequence[AuditLog]) -> bool:
+        """Verify per-row SHA-256 entry digests for a filtered/tenant-scoped slice."""
+        for entry in entries:
+            if not entry.entry_hash:
+                continue
+            recomputed = _compute_entry_hash(
+                previous_hash=entry.previous_hash or AuditService.GENESIS_HASH,
+                action=entry.action,
+                user_id=entry.user_id,
+                resource_type=entry.resource_type,
+                resource_id=entry.resource_id,
+                old_values=entry.old_values,
+                new_values=entry.new_values,
+                ip_address=entry.ip_address,
+                request_id=entry.request_id,
+            )
+            if recomputed != entry.entry_hash:
+                return False
+        return True
 
     @staticmethod
     def verify_chain(entries: Sequence[AuditLog]) -> bool:

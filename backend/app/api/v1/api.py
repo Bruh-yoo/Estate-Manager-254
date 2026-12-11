@@ -35,6 +35,7 @@ from app.api.v1.endpoints import (
     estates,
     dashboard,
     audit,
+    admin,
 )
 from fastapi import APIRouter
 
@@ -78,3 +79,4 @@ api_router.include_router(gate.router, prefix="/gate", tags=["gate"])
 api_router.include_router(health_ai.router, tags=["health"])
 api_router.include_router(ai_estategpt.router, prefix="/ai", tags=["ai-platform"])
 api_router.include_router(audit.router, prefix="/audit", tags=["audit"])
+api_router.include_router(admin.router, prefix="/admin", tags=["admin"])

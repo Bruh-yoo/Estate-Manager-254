@@ -56,13 +56,14 @@ jobs:
           cd backend
           pip install -r requirements.lock.txt
           pip install -r requirements-dev.txt
-          pip install pytest-cov pytest-asyncio alembic flake8 mypy bandit pip-audit black
+          pip install pytest-cov pytest-asyncio alembic flake8 ruff mypy bandit pip-audit black
 
-      - name: Lint (flake8)
+      - name: Lint (flake8 & ruff)
         run: |
           cd backend
           flake8 app/ --count --select=E9,F63,F7,F82 --show-source --statistics
           flake8 app/ --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+          ruff check app/
 
       - name: Formatting check (black)
         continue-on-error: true
@@ -80,7 +81,7 @@ jobs:
           DATABASE_URL: postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db
         run: |
           cd backend
-          pytest --cov=app --cov-report=xml --cov-report=term-missing -v tests/
+          pytest --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=50 -v tests/
 
       - name: Dependency scan (pip-audit)
         run: |

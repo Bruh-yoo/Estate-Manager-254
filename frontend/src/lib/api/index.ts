@@ -12,6 +12,8 @@ export { visitorApi } from './visitor';
 export { maintenanceApi } from './maintenance';
 export { excelApi } from './excel';
 export { communicationsApi } from './communications';
+export { adminApi } from './admin';
+export { auditApi } from './audit';
 
 export type { BoardMeeting, Resolution } from './governance';
 export type { SecurityIncident, VisitorLog, CCTVCamera } from './security';

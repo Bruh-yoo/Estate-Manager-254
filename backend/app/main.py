@@ -131,11 +131,13 @@ async def root():
     Returns:
         dict: Application welcome message and version info
     """
-    return {
+    payload = {
         "message": "Welcome to Estate Manager API",
         "version": settings.VERSION,
-        "docs": f"{settings.API_V1_STR}/docs",
     }
+    if _expose_docs:
+        payload["docs"] = f"{settings.API_V1_STR}/docs"
+    return payload
 
 
 @app.get("/health")
@@ -164,14 +166,20 @@ async def ready(db: AsyncSession = Depends(get_db)):
         checks["postgres"] = "unavailable"
 
     # Check Redis
+    r = None
     try:
         r = aioredis.from_url(str(settings.REDIS_URL))
         await r.ping()
-        await r.close()
         checks["redis"] = "ok"
     except Exception as e:
         ready_logger.warning("readiness_redis_failed", error=type(e).__name__)
         checks["redis"] = "unavailable"
+    finally:
+        if r is not None:
+            try:
+                await r.close()
+            except Exception:
+                pass
 
     healthy = all(v == "ok" for v in checks.values())
     return JSONResponse(

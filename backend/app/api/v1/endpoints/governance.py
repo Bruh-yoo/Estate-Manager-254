@@ -23,6 +23,7 @@ from app.core.deps import (
 )
 from app.db.session import get_db
 from app.models.user import User
+from app.services.audit import AuditService
 from app.models.governance import (
     Meeting,
     MeetingAttendee,
@@ -80,6 +81,16 @@ async def create_meeting(
     payload["estate_id"] = resolve_write_estate_id(current_user, payload.get("estate_id"))
     meeting = Meeting(**payload)
     db.add(meeting)
+    await db.flush()
+    await AuditService.log_safe(
+        db,
+        action="governance.meeting_created",
+        user_id=current_user.id,
+        resource_type="meeting",
+        resource_id=str(meeting.id),
+        new_values={"title": getattr(meeting, "title", None)},
+        estate_id=meeting.estate_id,
+    )
     await db.commit()
     await db.refresh(meeting)
     return meeting
@@ -128,6 +139,15 @@ async def update_meeting(
     for field, value in meeting_data.model_dump(exclude_unset=True).items():
         setattr(meeting, field, value)
 
+    await AuditService.log_safe(
+        db,
+        action="governance.meeting_updated",
+        user_id=current_user.id,
+        resource_type="meeting",
+        resource_id=str(meeting_id),
+        new_values=meeting_data.model_dump(exclude_unset=True),
+        estate_id=getattr(meeting, "estate_id", None),
+    )
     await db.commit()
     await db.refresh(meeting)
     return meeting
@@ -225,6 +245,16 @@ async def create_resolution(
 
     resolution = Resolution(**data)
     db.add(resolution)
+    await db.flush()
+    await AuditService.log_safe(
+        db,
+        action="governance.resolution_created",
+        user_id=current_user.id,
+        resource_type="resolution",
+        resource_id=str(resolution.id),
+        new_values={"resolution_number": resolution.resolution_number},
+        estate_id=resolution.estate_id,
+    )
     await db.commit()
     await db.refresh(resolution)
     return resolution
@@ -290,6 +320,16 @@ async def vote_on_resolution(
     data.pop("resolution_id", None)
     vote = ResolutionVote(resolution_id=resolution_id, **data)
     db.add(vote)
+    await db.flush()
+    await AuditService.log_safe(
+        db,
+        action="governance.resolution_voted",
+        user_id=current_user.id,
+        resource_type="resolution",
+        resource_id=str(resolution_id),
+        new_values={"member_id": str(data.get("member_id")), "vote": str(data.get("vote"))},
+        estate_id=getattr(resolution, "estate_id", None),
+    )
     await db.commit()
     await db.refresh(vote)
     return vote
@@ -330,6 +370,16 @@ async def create_board_role(
 
     role = BoardRole(**data)
     db.add(role)
+    await db.flush()
+    await AuditService.log_safe(
+        db,
+        action="governance.board_role_created",
+        user_id=current_user.id,
+        resource_type="board_role",
+        resource_id=str(role.id),
+        new_values={"member_id": str(data.get("member_id")), "title": getattr(role, "title", None)},
+        estate_id=role.estate_id,
+    )
     await db.commit()
     await db.refresh(role)
     return role

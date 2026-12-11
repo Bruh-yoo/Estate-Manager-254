@@ -32,6 +32,7 @@ from app.schemas.member import (
     MemberResponse,
     MemberDetailResponse,
 )
+from app.services.audit import AuditService
 from app.services.member import MemberService
 
 # Create router for member endpoints
@@ -178,6 +179,16 @@ async def create_member(
 
     try:
         member = await service.create(member_data, current_user)
+        await AuditService.log_safe(
+            db,
+            action="member.created",
+            user_id=current_user.id,
+            resource_type="member",
+            resource_id=str(member.id),
+            new_values={"membership_number": getattr(member, "membership_number", None)},
+            estate_id=getattr(member, "estate_id", None),
+        )
+        await db.commit()
         return _member_response(member)
     except ValueError as e:
         raise HTTPException(
@@ -230,6 +241,16 @@ async def update_member(
             detail="Member not found",
         )
 
+    await AuditService.log_safe(
+        db,
+        action="member.updated",
+        user_id=current_user.id,
+        resource_type="member",
+        resource_id=str(member_id),
+        new_values=member_data.model_dump(exclude_unset=True),
+        estate_id=getattr(member, "estate_id", None),
+    )
+    await db.commit()
     return _member_response(member)
 
 
@@ -271,3 +292,14 @@ async def delete_member(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Member not found",
         )
+
+    await AuditService.log_safe(
+        db,
+        action="member.deleted",
+        user_id=current_user.id,
+        resource_type="member",
+        resource_id=str(member_id),
+        estate_id=getattr(existing, "estate_id", None),
+        risk_score=0.4,
+    )
+    await db.commit()

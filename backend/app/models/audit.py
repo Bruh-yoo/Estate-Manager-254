@@ -19,6 +19,9 @@ class AuditLog(Base):
     user_id: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("users.id")
     )
+    estate_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     action: Mapped[str] = mapped_column(String(100), nullable=False)
     resource_type: Mapped[Optional[str]] = mapped_column(String(50))
     resource_id: Mapped[Optional[str]] = mapped_column(String(100))

@@ -34,6 +34,7 @@ from app.schemas.property import (
     PlotDetailResponse,
 )
 from app.api.v1.plot_serializers import plot_detail_response, plot_response
+from app.services.audit import AuditService
 from app.services.property import PropertyService
 
 # Create router for property endpoints
@@ -139,6 +140,16 @@ async def create_plot(
     try:
         plot = await service.create_plot(plot_data, commit=False)
         plot.estate_id = resolve_write_estate_id(current_user, getattr(plot_data, "estate_id", None))
+        await db.flush()
+        await AuditService.log_safe(
+            db,
+            action="property.created",
+            user_id=current_user.id,
+            resource_type="plot",
+            resource_id=str(plot.id),
+            new_values={"plot_number": getattr(plot, "plot_number", None)},
+            estate_id=plot.estate_id,
+        )
         await db.commit()
         await db.refresh(plot)
         return plot_response(plot)
@@ -191,6 +202,16 @@ async def update_plot(
             detail="Plot not found",
         )
 
+    await AuditService.log_safe(
+        db,
+        action="property.updated",
+        user_id=current_user.id,
+        resource_type="plot",
+        resource_id=str(plot_id),
+        new_values=plot_data.model_dump(exclude_unset=True),
+        estate_id=getattr(plot, "estate_id", None),
+    )
+    await db.commit()
     return plot_response(plot)
 
 
@@ -230,3 +251,14 @@ async def delete_plot(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Plot not found",
         )
+
+    await AuditService.log_safe(
+        db,
+        action="property.deleted",
+        user_id=current_user.id,
+        resource_type="plot",
+        resource_id=str(plot_id),
+        estate_id=getattr(existing, "estate_id", None),
+        risk_score=0.4,
+    )
+    await db.commit()
