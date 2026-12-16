@@ -18,12 +18,13 @@ async def test_privileged_user_without_mfa_flag_is_blocked(
 
     This covers the gap where mfa_enabled=False was previously a pass-through.
     """
-    from app.models.user import User, Role, UserRole
-    from app.core.security import get_password_hash, create_access_token
     import uuid
 
     # Create admin role
     from sqlalchemy import select
+
+    from app.core.security import create_access_token, get_password_hash
+    from app.models.user import Role, User, UserRole
     result = await db.execute(select(Role).where(Role.name == "admin"))
     role = result.scalar_one_or_none()
     if not role:
@@ -72,11 +73,12 @@ async def test_privileged_user_with_mfa_flag_is_allowed(
     client: AsyncClient, db: AsyncSession
 ):
     """F-05 happy path: A privileged user with mfa_auth=True must pass through normally."""
-    from app.models.user import User, Role, UserRole
-    from app.core.security import get_password_hash, create_access_token
     import uuid
 
     from sqlalchemy import select
+
+    from app.core.security import create_access_token, get_password_hash
+    from app.models.user import Role, User, UserRole
     result = await db.execute(select(Role).where(Role.name == "admin"))
     role = result.scalar_one_or_none()
     if not role:
@@ -130,11 +132,12 @@ async def test_non_privileged_user_without_mfa_flag_is_allowed(
     client: AsyncClient, db: AsyncSession
 ):
     """F-05: Non-privileged users (member role) must not be blocked by MFA check."""
-    from app.models.user import User, Role, UserRole
-    from app.core.security import get_password_hash, create_access_token
     import uuid
 
     from sqlalchemy import select
+
+    from app.core.security import create_access_token, get_password_hash
+    from app.models.user import Role, User, UserRole
     result = await db.execute(select(Role).where(Role.name == "member"))
     role = result.scalar_one_or_none()
     if not role:

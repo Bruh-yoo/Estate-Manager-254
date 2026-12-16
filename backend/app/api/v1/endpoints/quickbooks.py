@@ -8,10 +8,11 @@ This module provides API endpoints for QuickBooks integration:
 - Reconciliation
 """
 
-from typing import Any, Optional
-from pydantic import BaseModel
+from typing import Any
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+
 from app.core.cache import CacheService, get_cache
 from app.core.deps import get_caller_estate_id, get_current_user, require_roles
 from app.models.user import User
@@ -33,8 +34,8 @@ class QuickBooksConnectResponse(BaseModel):
 class SyncRequest(BaseModel):
     """Sync request for QuickBooks data."""
 
-    start_date: Optional[str] = None
-    end_date: Optional[str] = None
+    start_date: str | None = None
+    end_date: str | None = None
     entity_types: list[str] = ["invoice", "payment", "expense"]
 
 

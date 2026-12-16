@@ -2,7 +2,7 @@
 
 import json
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from .base import VectorStore, VectorStoreConfig
 
@@ -168,7 +168,7 @@ class WeaviateVectorStore(VectorStore):
 
     async def search(
         self, collection: str, query_vector: list[float], k: int = 5,
-        filters: Optional[dict[str, Any]] = None, score_threshold: Optional[float] = None,
+        filters: dict[str, Any] | None = None, score_threshold: float | None = None,
     ) -> list[dict[str, Any]]:
         """Similarity search in collection with tenant isolation."""
         if not self._initialized:
@@ -230,7 +230,7 @@ class WeaviateVectorStore(VectorStore):
         response = col.aggregate.over_all(total_count=True)
         return response.total_count or 0
 
-    async def get(self, collection: str, vector_id: str) -> Optional[dict[str, Any]]:
+    async def get(self, collection: str, vector_id: str) -> dict[str, Any] | None:
         """Get vector by ID."""
         if not self._initialized:
             await self.initialize()
@@ -279,4 +279,4 @@ class WeaviateVectorStore(VectorStore):
             self._initialized = False
 
 
-__all__ = ["WeaviateVectorStore", "DEFAULT_COLLECTION"]
+__all__ = ["DEFAULT_COLLECTION", "WeaviateVectorStore"]

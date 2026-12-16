@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 import structlog
@@ -100,7 +100,7 @@ async def run_registry_agent(
     agent_id: str,
     db: AsyncSession,
     user_id: UUID,
-    params: Optional[dict[str, Any]] = None,
+    params: dict[str, Any] | None = None,
 ) -> Any:
     """Run a control-center agent using canonical agents and live estate data."""
     params = params or {}
@@ -287,4 +287,4 @@ async def build_control_center_insights(
     return insights
 
 
-__all__ = ["REGISTRY_AGENT_IDS", "run_registry_agent", "build_control_center_insights"]
+__all__ = ["REGISTRY_AGENT_IDS", "build_control_center_insights", "run_registry_agent"]

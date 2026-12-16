@@ -1,10 +1,9 @@
 """AI and audit models."""
 
 from datetime import datetime
-from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import String, DateTime, JSON, ForeignKey, func
+from sqlalchemy import JSON, DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -16,25 +15,25 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[Optional[UUID]] = mapped_column(
+    user_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id")
     )
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
     action: Mapped[str] = mapped_column(String(100), nullable=False)
-    resource_type: Mapped[Optional[str]] = mapped_column(String(50))
-    resource_id: Mapped[Optional[str]] = mapped_column(String(100))
-    old_values: Mapped[Optional[dict]] = mapped_column(JSON)
-    new_values: Mapped[Optional[dict]] = mapped_column(JSON)
-    ip_address: Mapped[Optional[str]] = mapped_column(String(45))
-    user_agent: Mapped[Optional[str]] = mapped_column(String(500))
-    session_id: Mapped[Optional[str]] = mapped_column(String(100))
-    request_id: Mapped[Optional[str]] = mapped_column(String(100))
-    correlation_id: Mapped[Optional[str]] = mapped_column(String(100))
+    resource_type: Mapped[str | None] = mapped_column(String(50))
+    resource_id: Mapped[str | None] = mapped_column(String(100))
+    old_values: Mapped[dict | None] = mapped_column(JSON)
+    new_values: Mapped[dict | None] = mapped_column(JSON)
+    ip_address: Mapped[str | None] = mapped_column(String(45))
+    user_agent: Mapped[str | None] = mapped_column(String(500))
+    session_id: Mapped[str | None] = mapped_column(String(100))
+    request_id: Mapped[str | None] = mapped_column(String(100))
+    correlation_id: Mapped[str | None] = mapped_column(String(100))
     risk_score: Mapped[float] = mapped_column(default=0.0)
-    previous_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    entry_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    previous_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    entry_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -51,20 +50,20 @@ class ExcelImport(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
-    file_size: Mapped[Optional[int]] = mapped_column()
-    sheet_count: Mapped[Optional[int]] = mapped_column()
-    row_count: Mapped[Optional[int]] = mapped_column()
+    file_size: Mapped[int | None] = mapped_column()
+    sheet_count: Mapped[int | None] = mapped_column()
+    row_count: Mapped[int | None] = mapped_column()
     status: Mapped[str] = mapped_column(
         String(20), default="processing"
     )  # processing, completed, failed
-    error_message: Mapped[Optional[str]] = mapped_column(String(500))
-    imported_by: Mapped[Optional[UUID]] = mapped_column(
+    error_message: Mapped[str | None] = mapped_column(String(500))
+    imported_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id")
     )
     imported_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # Relationships
     sheets: Mapped[list["ExcelSheet"]] = relationship(
@@ -85,9 +84,9 @@ class ExcelSheet(Base):
         ForeignKey("excel_imports.id", ondelete="CASCADE")
     )
     sheet_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    sheet_index: Mapped[Optional[int]] = mapped_column()
-    row_count: Mapped[Optional[int]] = mapped_column()
-    column_count: Mapped[Optional[int]] = mapped_column()
+    sheet_index: Mapped[int | None] = mapped_column()
+    row_count: Mapped[int | None] = mapped_column()
+    column_count: Mapped[int | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -113,12 +112,12 @@ class ExcelCell(Base):
     sheet_id: Mapped[int] = mapped_column(
         ForeignKey("excel_sheets.id", ondelete="CASCADE")
     )
-    row_number: Mapped[Optional[int]] = mapped_column()
-    column_number: Mapped[Optional[int]] = mapped_column()
-    cell_address: Mapped[Optional[str]] = mapped_column(String(10))
-    value: Mapped[Optional[str]] = mapped_column(String(1000))
-    formula: Mapped[Optional[str]] = mapped_column(String(500))
-    data_type: Mapped[Optional[str]] = mapped_column(String(50))
+    row_number: Mapped[int | None] = mapped_column()
+    column_number: Mapped[int | None] = mapped_column()
+    cell_address: Mapped[str | None] = mapped_column(String(10))
+    value: Mapped[str | None] = mapped_column(String(1000))
+    formula: Mapped[str | None] = mapped_column(String(500))
+    data_type: Mapped[str | None] = mapped_column(String(50))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

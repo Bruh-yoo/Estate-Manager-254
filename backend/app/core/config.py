@@ -10,7 +10,6 @@ development. In production, all sensitive values should be provided via
 environment variables.
 """
 
-from typing import List, Optional
 
 from pydantic import PostgresDsn, RedisDsn, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -86,7 +85,7 @@ class Settings(BaseSettings):
             raise ValueError("POSTGRES_PASSWORD must be set in production")
         return v
 
-    DATABASE_URL: Optional[str] = None
+    DATABASE_URL: str | None = None
     """
     Full database connection URL.
 
@@ -96,7 +95,7 @@ class Settings(BaseSettings):
 
     @field_validator("DATABASE_URL", check_fields=False)
     @classmethod
-    def assemble_db_connection(cls, v: Optional[str], info) -> str:
+    def assemble_db_connection(cls, v: str | None, info) -> str:
         """Assemble a database connection string, falling back to SQLite for local tests."""
         if isinstance(v, str) and v:
             if info.data.get("ENVIRONMENT") in ["staging", "production"] and "ssl=" not in v:
@@ -134,7 +133,7 @@ class Settings(BaseSettings):
     # Redis Configuration
     # =========================================================================
 
-    REDIS_URL: Optional[RedisDsn] = None
+    REDIS_URL: RedisDsn | None = None
     """
     Redis connection URL for caching and session storage.
 
@@ -149,7 +148,7 @@ class Settings(BaseSettings):
 
     @field_validator("REDIS_URL", check_fields=False)
     @classmethod
-    def assemble_redis_connection(cls, v: Optional[str], info) -> str:
+    def assemble_redis_connection(cls, v: str | None, info) -> str:
         """
         Assemble Redis connection string from individual components.
 
@@ -196,19 +195,19 @@ class Settings(BaseSettings):
             raise ValueError(f"{info.field_name} looks like a placeholder value")
         return v
 
-    JWT_PRIVATE_KEY_FILE: Optional[str] = None
+    JWT_PRIVATE_KEY_FILE: str | None = None
     """Optional path to the PEM file holding the RSA private key."""
 
-    JWT_PUBLIC_KEY_FILE: Optional[str] = None
+    JWT_PUBLIC_KEY_FILE: str | None = None
     """Optional path to the PEM file holding the RSA public key."""
 
-    JWT_PRIVATE_KEY: Optional[str] = None
+    JWT_PRIVATE_KEY: str | None = None
     """RSA Private Key for RS256 signing (PEM content or path to PEM file)."""
 
-    JWT_PUBLIC_KEY: Optional[str] = None
+    JWT_PUBLIC_KEY: str | None = None
     """RSA Public Key for RS256 verification (PEM content or path to PEM file)."""
 
-    JWT_KEY_ID: Optional[str] = None
+    JWT_KEY_ID: str | None = None
     """Optional Key ID (kid) emitted in JWT headers for key rotation."""
 
     MFA_ENCRYPTION_KEY: str = ""
@@ -216,7 +215,7 @@ class Settings(BaseSettings):
 
     @field_validator("JWT_PRIVATE_KEY", check_fields=False)
     @classmethod
-    def load_private_key(cls, v: Optional[str], info: ValidationInfo) -> str:
+    def load_private_key(cls, v: str | None, info: ValidationInfo) -> str:
         """Resolve the RSA private key from env content or well-known files.
 
         Resolution order:
@@ -288,7 +287,7 @@ class Settings(BaseSettings):
 
     @field_validator("JWT_PUBLIC_KEY", check_fields=False)
     @classmethod
-    def load_public_key(cls, v: Optional[str], info: ValidationInfo) -> str:
+    def load_public_key(cls, v: str | None, info: ValidationInfo) -> str:
         """Resolve the RSA public key, deriving it from the private key if needed."""
         import os as _os
         from pathlib import Path as _Path
@@ -391,7 +390,7 @@ class Settings(BaseSettings):
     # CORS Configuration
     # =========================================================================
 
-    BACKEND_CORS_ORIGINS: List[str] = [
+    BACKEND_CORS_ORIGINS: list[str] = [
         "http://localhost:3000",
         "http://localhost:4028",
         "http://localhost:8000",
@@ -406,7 +405,7 @@ class Settings(BaseSettings):
 
     @field_validator("BACKEND_CORS_ORIGINS", check_fields=False)
     @classmethod
-    def validate_cors_origins(cls, v: List[str]) -> List[str]:
+    def validate_cors_origins(cls, v: list[str]) -> list[str]:
         """Reject wildcard CORS origins because allow_credentials=True is enabled."""
         if "*" in v:
             raise ValueError(
@@ -455,13 +454,13 @@ class Settings(BaseSettings):
     MPESA_ENVIRONMENT: str = "sandbox"
     """M-PESA environment: 'sandbox' for testing, 'production' for live."""
 
-    MPESA_CALLBACK_ALLOWED_IPS: List[str] = []
+    MPESA_CALLBACK_ALLOWED_IPS: list[str] = []
     """Optional allowlist of Safaricom Daraja callback IPv4/IPv6 addresses or CIDRs."""
 
     MPESA_CALLBACK_TOKEN: str = ""
     """Optional secret token required on M-PESA callback URL (?token= or X-Callback-Token)."""
 
-    TRUSTED_PROXY_CIDRS: List[str] = ["127.0.0.1/32", "::1/128"]
+    TRUSTED_PROXY_CIDRS: list[str] = ["127.0.0.1/32", "::1/128"]
     """CIDRs of trusted reverse proxies allowed to supply X-Forwarded-For."""
 
     # =========================================================================
@@ -525,10 +524,10 @@ class Settings(BaseSettings):
     SKIP_PRIVILEGED_MFA_ENROLLMENT: bool = False
     """Local dev only: allow privileged login without MFA enrollment first."""
 
-    WEBAUTHN_RP_ID: Optional[str] = None
+    WEBAUTHN_RP_ID: str | None = None
     """Optional WebAuthn Relying Party ID (defaults to hostname from FRONTEND_URL)."""
 
-    WEBAUTHN_ORIGIN: Optional[str] = None
+    WEBAUTHN_ORIGIN: str | None = None
     """Optional WebAuthn expected origin (defaults to FRONTEND_URL)."""
 
     DEFAULT_ESTATE_CODE: str = "SILVERBIRCH"

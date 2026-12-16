@@ -13,7 +13,8 @@ Features:
 
 import asyncio
 import logging
-from typing import TYPE_CHECKING, AsyncGenerator, Dict, List, Optional, cast
+from collections.abc import AsyncGenerator
+from typing import TYPE_CHECKING, cast
 
 import openai
 from pydantic import SecretStr
@@ -95,9 +96,9 @@ class LLMClient:
         self.embeddings = LangChainOpenAIEmbeddings(api_key=SecretStr(api_key))
 
         # Conversation history for context
-        self.conversation_history: Dict[str, List[BaseMessage]] = {}
+        self.conversation_history: dict[str, list[BaseMessage]] = {}
 
-    async def query(self, prompt: str, user_id: Optional[str] = None) -> str:
+    async def query(self, prompt: str, user_id: str | None = None) -> str:
         """
         Execute a synchronous query against LLM.
 
@@ -134,7 +135,7 @@ class LLMClient:
             logger.error(f"LLM query error: {e}")
             raise
 
-    async def stream(self, prompt: str, user_id: Optional[str] = None) -> AsyncGenerator[str, None]:
+    async def stream(self, prompt: str, user_id: str | None = None) -> AsyncGenerator[str, None]:
         """
         Stream LLM response token by token.
 
@@ -175,7 +176,7 @@ class LLMClient:
             logger.error(f"LLM stream error: {e}")
             raise
 
-    def get_conversation_history(self, user_id: str) -> List[Dict[str, str]]:
+    def get_conversation_history(self, user_id: str) -> list[dict[str, str]]:
         """Get conversation history for user."""
         history = self.conversation_history.get(user_id, [])
         return [
@@ -211,7 +212,7 @@ class RAGSystem:
         """Initialize RAG system."""
         self.embeddings = embeddings_model
         self.persist_directory = persist_directory
-        self.vectorstore: Optional[ChromaType] = None
+        self.vectorstore: ChromaType | None = None
         self.text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=1000,
             chunk_overlap=200,
@@ -252,7 +253,7 @@ class RAGSystem:
             logger.error(f"Document ingestion error: {e}")
             raise
 
-    async def retrieve_context(self, query: str, k: int = 5) -> List[str]:
+    async def retrieve_context(self, query: str, k: int = 5) -> list[str]:
         """
         Retrieve relevant context from vectorstore.
 
@@ -288,7 +289,7 @@ class RAGSystem:
             logger.error(f"Context retrieval error: {e}")
             return []
 
-    async def augment_prompt(self, query: str, context: Optional[List[str]] = None) -> str:
+    async def augment_prompt(self, query: str, context: list[str] | None = None) -> str:
         """
         Augment user query with context.
 
@@ -403,7 +404,7 @@ class AIClient:
         self.templates = PromptTemplateEngine()
 
     async def query_with_context(
-        self, query: str, user_id: Optional[str] = None, use_rag: bool = True
+        self, query: str, user_id: str | None = None, use_rag: bool = True
     ) -> str:
         """Query with optional RAG context."""
         if use_rag:
@@ -414,7 +415,7 @@ class AIClient:
         return await self.llm.query(augmented_query, user_id)
 
     async def stream_with_context(
-        self, query: str, user_id: Optional[str] = None, use_rag: bool = True
+        self, query: str, user_id: str | None = None, use_rag: bool = True
     ) -> AsyncGenerator[str, None]:
         """Stream query with optional RAG context."""
         if use_rag:
@@ -426,7 +427,7 @@ class AIClient:
             yield chunk
 
     async def query_with_template(
-        self, template_name: str, user_id: Optional[str] = None, **kwargs
+        self, template_name: str, user_id: str | None = None, **kwargs
     ) -> str:
         """Query using template rendering."""
         prompt = await self.templates.render(template_name, **kwargs)

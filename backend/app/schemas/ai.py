@@ -3,16 +3,15 @@ AI API schemas - Chat, conversations, findings.
 """
 
 from datetime import datetime
-from typing import Optional, List
-from pydantic import BaseModel, ConfigDict, Field
 
+from pydantic import BaseModel, ConfigDict, Field
 
 # Chat Request/Response
 
 class ChatRequest(BaseModel):
     """Chat message request."""
     message: str = Field(..., min_length=1, max_length=5000, description="User message")
-    conversation_id: Optional[int] = Field(None, description="Existing conversation ID")
+    conversation_id: int | None = Field(None, description="Existing conversation ID")
     stream: bool = Field(False, description="Stream response")
     use_rag: bool = Field(True, description="Use RAG for context")
 
@@ -23,7 +22,7 @@ class ChatResponse(BaseModel):
     user_message: str
     assistant_message: str
     timestamp: datetime
-    tokens_used: Optional[int] = None
+    tokens_used: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -35,7 +34,7 @@ class ConversationMessage(BaseModel):
     id: int
     role: str  # "user" or "assistant"
     content: str
-    tokens_used: Optional[int] = None
+    tokens_used: int | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -56,10 +55,10 @@ class ConversationDetailResponse(BaseModel):
     """Full conversation details."""
     id: int
     title: str
-    summary: Optional[str] = None
+    summary: str | None = None
     model_used: str
     total_tokens: int
-    messages: List[ConversationMessage] = []
+    messages: list[ConversationMessage] = []
     created_at: datetime
     updated_at: datetime
 
@@ -75,10 +74,10 @@ class AIFindingCreate(BaseModel):
     risk_level: str = Field("medium", description="critical, high, medium, low")
     title: str = Field(..., max_length=255)
     description: str
-    evidence: Optional[str] = None
-    recommendation: Optional[str] = None
-    affected_entity: Optional[str] = None
-    affected_entity_id: Optional[int] = None
+    evidence: str | None = None
+    recommendation: str | None = None
+    affected_entity: str | None = None
+    affected_entity_id: int | None = None
 
 
 class AIFindingResponse(BaseModel):
@@ -89,11 +88,11 @@ class AIFindingResponse(BaseModel):
     risk_level: str
     title: str
     description: str
-    evidence: Optional[str] = None
-    recommendation: Optional[str] = None
+    evidence: str | None = None
+    recommendation: str | None = None
     is_actionable: bool
     is_resolved: bool
-    resolved_at: Optional[datetime] = None
+    resolved_at: datetime | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -118,10 +117,10 @@ class ContextResponse(BaseModel):
     """User context for AI personalization."""
     user_id: str
     email: str
-    roles: List[str]
+    roles: list[str]
     is_verified: bool
     conversation_count: int
-    last_conversation: Optional[datetime] = None
+    last_conversation: datetime | None = None
 
 
 class AIModelResponse(BaseModel):
@@ -142,7 +141,7 @@ class AIModelResponse(BaseModel):
 
 class AIUsageResponse(BaseModel):
     """AI usage statistics."""
-    user_id: Optional[str] = None
+    user_id: str | None = None
     total_queries: int
     total_tokens: int
     estimated_cost: float
@@ -161,7 +160,7 @@ class AIUsageSummary(BaseModel):
 
     findings_by_risk: dict = Field(default_factory=dict)
     findings_by_category: dict = Field(default_factory=dict)
-    top_categories: List[str] = []
+    top_categories: list[str] = []
 
     most_active_users: int = 10
     average_conversation_length: int
@@ -183,4 +182,4 @@ class StreamingResponse(BaseModel):
     conversation_id: int
     chunk: str
     is_complete: bool = False
-    tokens_used: Optional[int] = None
+    tokens_used: int | None = None

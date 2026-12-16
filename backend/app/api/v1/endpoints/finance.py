@@ -25,7 +25,6 @@ Routes:
 """
 
 from datetime import date
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -115,13 +114,13 @@ async def delete_gl_account(
         )
         await db.commit()
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=type(e).__name__)
+        raise HTTPException(status_code=400, detail=type(e).__name__) from e
 
 
 @router.get("/gl-accounts", response_model=dict)
 async def list_gl_accounts(
-    account_type: Optional[str] = Query(None),
-    is_active: Optional[bool] = Query(None),
+    account_type: str | None = Query(None),
+    is_active: bool | None = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(get_current_user),
@@ -236,15 +235,15 @@ async def create_transaction(
         await db.commit()
         return TransactionResponse.model_validate(transaction)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=type(e).__name__)
+        raise HTTPException(status_code=400, detail=type(e).__name__) from e
 
 
 @router.get("/transactions", response_model=dict)
 async def list_transactions(
-    account_id: Optional[int] = Query(None),
-    start_date: Optional[date] = Query(None),
-    end_date: Optional[date] = Query(None),
-    is_reconciled: Optional[bool] = Query(None),
+    account_id: int | None = Query(None),
+    start_date: date | None = Query(None),
+    end_date: date | None = Query(None),
+    is_reconciled: bool | None = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(get_current_user),
@@ -381,10 +380,10 @@ async def create_reconciliation(
 
 @router.get("/reconcile", response_model=dict)
 async def list_reconciliations(
-    account_id: Optional[int] = Query(None),
-    start_date: Optional[date] = Query(None),
-    end_date: Optional[date] = Query(None),
-    is_balanced: Optional[bool] = Query(None),
+    account_id: int | None = Query(None),
+    start_date: date | None = Query(None),
+    end_date: date | None = Query(None),
+    is_balanced: bool | None = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(get_current_user),
@@ -467,7 +466,7 @@ async def create_cash_flow_forecast(
 
 @router.get("/cash-flow-forecast", response_model=dict)
 async def list_cash_flow_forecasts(
-    year: Optional[int] = Query(None),
+    year: int | None = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(get_current_user),

@@ -2,9 +2,8 @@
 Finance service - Business logic for GL accounting, transactions, reconciliation.
 """
 
-from datetime import datetime, date
+from datetime import date, datetime
 from decimal import Decimal
-from typing import List, Optional, Tuple
 from uuid import UUID
 
 from sqlalchemy import and_, func, select, update
@@ -13,21 +12,21 @@ from sqlalchemy.orm import selectinload
 
 from app.core.deps import apply_optional_estate_scope
 from app.models.finance import (
-    GLAccount,
-    Transaction,
-    Reconciliation,
-    TrialBalance,
     CashFlowForecast,
+    GLAccount,
+    Reconciliation,
+    Transaction,
+    TrialBalance,
 )
 from app.models.user import User
 from app.schemas.finance import (
-    GLAccountCreate,
-    GLAccountUpdate,
-    TransactionCreate,
-    TransactionUpdate,
-    ReconciliationCreate,
     AccountSummary,
     FinancialSummary,
+    GLAccountCreate,
+    GLAccountUpdate,
+    ReconciliationCreate,
+    TransactionCreate,
+    TransactionUpdate,
 )
 
 
@@ -40,7 +39,7 @@ class FinanceService:
     # ==================== GL ACCOUNTS ====================
 
     async def create_gl_account(
-        self, data: GLAccountCreate, estate_id: Optional[int] = None
+        self, data: GLAccountCreate, estate_id: int | None = None
     ) -> GLAccount:
         """Create a new GL account."""
         db_account = GLAccount(
@@ -57,13 +56,13 @@ class FinanceService:
         await self.db.refresh(db_account)
         return db_account
 
-    async def get_gl_account(self, account_id: int) -> Optional[GLAccount]:
+    async def get_gl_account(self, account_id: int) -> GLAccount | None:
         """Get GL account by ID."""
         stmt = select(GLAccount).where(GLAccount.id == account_id)
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def get_gl_account_by_code(self, code: str) -> Optional[GLAccount]:
+    async def get_gl_account_by_code(self, code: str) -> GLAccount | None:
         """Get GL account by code."""
         stmt = select(GLAccount).where(GLAccount.code == code)
         result = await self.db.execute(stmt)
@@ -71,13 +70,13 @@ class FinanceService:
 
     async def list_gl_accounts(
         self,
-        account_type: Optional[str] = None,
-        is_active: Optional[bool] = None,
+        account_type: str | None = None,
+        is_active: bool | None = None,
         skip: int = 0,
         limit: int = 100,
-        estate_id: Optional[int] = None,
-        current_user: Optional[User] = None,
-    ) -> Tuple[List[GLAccount], int]:
+        estate_id: int | None = None,
+        current_user: User | None = None,
+    ) -> tuple[list[GLAccount], int]:
         """List GL accounts with filtering."""
         query = select(GLAccount)
         count_stmt = select(func.count(GLAccount.id))
@@ -105,7 +104,7 @@ class FinanceService:
 
     async def update_gl_account(
         self, account_id: int, data: GLAccountUpdate
-    ) -> Optional[GLAccount]:
+    ) -> GLAccount | None:
         """Update GL account."""
         account = await self.get_gl_account(account_id)
         if not account:
@@ -127,8 +126,8 @@ class FinanceService:
     # ==================== TRANSACTIONS ====================
 
     async def create_transaction(
-        self, data: TransactionCreate, user_id: UUID, estate_id: Optional[int] = None
-    ) -> Optional[Transaction]:
+        self, data: TransactionCreate, user_id: UUID, estate_id: int | None = None
+    ) -> Transaction | None:
         """Create a new transaction and update GL account balance."""
         # Verify account exists
         account = await self.get_gl_account(data.gl_account_id)
@@ -161,7 +160,7 @@ class FinanceService:
         await self.db.refresh(db_transaction)
         return db_transaction
 
-    async def get_transaction(self, transaction_id: int) -> Optional[Transaction]:
+    async def get_transaction(self, transaction_id: int) -> Transaction | None:
         """Get transaction by ID."""
         stmt = (
             select(Transaction)
@@ -173,15 +172,15 @@ class FinanceService:
 
     async def list_transactions(
         self,
-        account_id: Optional[int] = None,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-        is_reconciled: Optional[bool] = None,
+        account_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        is_reconciled: bool | None = None,
         skip: int = 0,
         limit: int = 100,
-        estate_id: Optional[int] = None,
-        current_user: Optional[User] = None,
-    ) -> Tuple[List[Transaction], int]:
+        estate_id: int | None = None,
+        current_user: User | None = None,
+    ) -> tuple[list[Transaction], int]:
         """List transactions with filtering."""
         query = select(Transaction)
         count_stmt = select(func.count(Transaction.id))
@@ -215,7 +214,7 @@ class FinanceService:
 
     async def update_transaction(
         self, transaction_id: int, data: TransactionUpdate
-    ) -> Optional[Transaction]:
+    ) -> Transaction | None:
         """Update transaction (limited fields to prevent balance issues)."""
         transaction = await self.get_transaction(transaction_id)
         if not transaction:
@@ -240,7 +239,7 @@ class FinanceService:
         self,
         data: ReconciliationCreate,
         user_id: UUID,
-        estate_id: Optional[int] = None,
+        estate_id: int | None = None,
     ) -> Reconciliation:
         """Create account reconciliation record."""
         difference = data.book_balance - data.bank_balance
@@ -278,7 +277,7 @@ class FinanceService:
         await self.db.refresh(db_recon)
         return db_recon
 
-    async def get_reconciliation(self, recon_id: int) -> Optional[Reconciliation]:
+    async def get_reconciliation(self, recon_id: int) -> Reconciliation | None:
         """Get reconciliation record by ID."""
         stmt = select(Reconciliation).where(Reconciliation.id == recon_id)
         result = await self.db.execute(stmt)
@@ -286,15 +285,15 @@ class FinanceService:
 
     async def list_reconciliations(
         self,
-        account_id: Optional[int] = None,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-        is_balanced: Optional[bool] = None,
+        account_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        is_balanced: bool | None = None,
         skip: int = 0,
         limit: int = 100,
-        estate_id: Optional[int] = None,
-        current_user: Optional[User] = None,
-    ) -> Tuple[List[Reconciliation], int]:
+        estate_id: int | None = None,
+        current_user: User | None = None,
+    ) -> tuple[list[Reconciliation], int]:
         """List reconciliation records."""
         query = select(Reconciliation)
         count_stmt = select(func.count(Reconciliation.id))
@@ -367,7 +366,7 @@ class FinanceService:
         await self.db.refresh(db_tb)
         return db_tb
 
-    async def get_trial_balance(self, as_of_date: date) -> Optional[TrialBalance]:
+    async def get_trial_balance(self, as_of_date: date) -> TrialBalance | None:
         """Get trial balance for a date."""
         stmt = select(TrialBalance).where(TrialBalance.as_of_date == as_of_date)
         result = await self.db.execute(stmt)
@@ -404,10 +403,10 @@ class FinanceService:
 
     async def list_cash_flow_forecasts(
         self,
-        year: Optional[int] = None,
+        year: int | None = None,
         skip: int = 0,
         limit: int = 100,
-    ) -> Tuple[List[CashFlowForecast], int]:
+    ) -> tuple[list[CashFlowForecast], int]:
         """List cash flow forecasts."""
         query = select(CashFlowForecast)
 
@@ -430,7 +429,7 @@ class FinanceService:
 
     async def get_account_summary(
         self, account_id: int, start_date: date, end_date: date
-    ) -> Optional[AccountSummary]:
+    ) -> AccountSummary | None:
         """Get account activity summary."""
         account = await self.get_gl_account(account_id)
         if not account:
@@ -474,9 +473,9 @@ class FinanceService:
     async def get_financial_summary(
         self,
         as_of_date: date,
-        estate_id: Optional[int] = None,
-        current_user: Optional[User] = None,
-    ) -> Optional[FinancialSummary]:
+        estate_id: int | None = None,
+        current_user: User | None = None,
+    ) -> FinancialSummary | None:
         """Get overall financial summary."""
         # Get all active accounts
         stmt = select(GLAccount).where(GLAccount.is_active)

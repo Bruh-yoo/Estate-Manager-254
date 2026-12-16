@@ -1,6 +1,6 @@
 """Audit log inspection and cryptographic chain verification endpoints."""
 
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import desc, func, select
@@ -24,9 +24,9 @@ router = APIRouter()
 @router.get("/logs", response_model=dict)
 async def list_audit_logs(
     request: Request,
-    action: Optional[str] = Query(None, max_length=100),
-    resource_type: Optional[str] = Query(None, max_length=50),
-    estate_id: Optional[int] = None,
+    action: str | None = Query(None, max_length=100),
+    resource_type: str | None = Query(None, max_length=50),
+    estate_id: int | None = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
@@ -86,7 +86,7 @@ async def list_audit_logs(
 @router.get("/verify-chain", response_model=dict)
 async def verify_audit_chain(
     request: Request,
-    estate_id: Optional[int] = None,
+    estate_id: int | None = None,
     limit: int = Query(5000, ge=1, le=50000),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

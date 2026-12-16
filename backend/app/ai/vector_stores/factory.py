@@ -1,9 +1,10 @@
 """Vector store factory and configuration."""
 
 import logging
+
 from .base import VectorStore, VectorStoreConfig
-from .weaviate_store import WeaviateVectorStore
 from .chroma_store import ChromaVectorStore
+from .weaviate_store import WeaviateVectorStore
 
 logger = logging.getLogger(__name__)
 

@@ -4,10 +4,9 @@ Payment service for business logic.
 This module provides the service layer for Payment operations.
 """
 
-from typing import Optional
 from uuid import UUID
-import structlog
 
+import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.finance import Payment
@@ -31,7 +30,7 @@ class PaymentService:
         self.db = db
         self.repository = PaymentRepository(db)
 
-    async def get_by_id(self, payment_id: int) -> Optional[Payment]:
+    async def get_by_id(self, payment_id: int) -> Payment | None:
         """Get payment by ID."""
         return await self.repository.get(payment_id)
 
@@ -86,7 +85,7 @@ class PaymentService:
 
         return payment
 
-    async def update(self, payment_id: int, payment_data: PaymentUpdate) -> Optional[Payment]:
+    async def update(self, payment_id: int, payment_data: PaymentUpdate) -> Payment | None:
         """Update payment data."""
         return await self.repository.update(payment_id, payment_data)
 
@@ -105,11 +104,9 @@ class PaymentService:
 
         Uses strategy pattern to calculate penalty.
         """
-        strategy: DailyPenalty | MonthlyPenalty
-        if penalty_type == "daily":
-            strategy = DailyPenalty()
-        else:
-            strategy = MonthlyPenalty()
+        strategy: DailyPenalty | MonthlyPenalty = (
+            DailyPenalty() if penalty_type == "daily" else MonthlyPenalty()
+        )
 
         from decimal import Decimal
         return float(strategy.calculate(Decimal(str(amount)), days_overdue))

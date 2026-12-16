@@ -4,9 +4,10 @@ Revision ID: 010_estate_branding
 Revises: 009_pending_mfa_secret
 """
 
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
+
+from alembic import op
 
 revision = "010_estate_branding"
 down_revision = "009_pending_mfa_secret"

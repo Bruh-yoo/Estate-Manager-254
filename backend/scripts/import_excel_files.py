@@ -19,8 +19,8 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_ROOT.parent
 sys.path.insert(0, str(BACKEND_ROOT))
 
-from app.db.session import _get_session_factory  # noqa: E402
-from app.excel.service import tabular_import_service  # noqa: E402
+from app.db.session import _get_session_factory
+from app.excel.service import tabular_import_service
 
 
 def discover_workbooks(explicit: str | None) -> list[Path]:

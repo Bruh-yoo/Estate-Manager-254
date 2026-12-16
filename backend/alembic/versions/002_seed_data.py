@@ -10,8 +10,8 @@ This data is required for the application to function properly.
 System roles are marked with is_system_role = TRUE and should not be deleted.
 """
 
+
 from alembic import op
-import sqlalchemy as sa
 
 # revision identifiers
 revision = "002_seed_data"
@@ -23,19 +23,19 @@ depends_on = None
 def upgrade() -> None:
     """
     Insert seed data.
-    
+
     This function inserts:
     1. Default roles with their permissions
     2. Default expense categories
     3. Default contribution plans
-    
+
     All seed data is marked as system data where applicable.
     """
-    
+
     # =========================================================================
     # Insert Default Roles
     # =========================================================================
-    
+
     # System roles define the permission structure for the application
     # Each role has a set of permissions stored as JSON
     bind = op.get_bind()
@@ -50,11 +50,11 @@ def upgrade() -> None:
         ('member', 'Regular member', '{"profile:view": true, "payments:read": true, "contributions:read": true, "properties:read": true}', TRUE)
         """
     )
-    
+
     # =========================================================================
     # Insert Default Expense Categories
     # =========================================================================
-    
+
     # Expense categories are used to classify expenses for reporting
     bind.exec_driver_sql(
         """
@@ -66,11 +66,11 @@ def upgrade() -> None:
         ('Supplies', 'SUP001', 'Office and cleaning supplies', TRUE)
         """
     )
-    
+
     # =========================================================================
     # Insert Default Contribution Plans
     # =========================================================================
-    
+
     # Contribution plans define the types of contributions members can make
     # Types: first (initial), second (special), monthly (regular)
     bind.exec_driver_sql(
@@ -86,11 +86,11 @@ def upgrade() -> None:
 def downgrade() -> None:
     """
     Remove seed data.
-    
+
     This function removes all seed data to revert the migration.
     Only system roles and categories are removed.
     """
-    
+
     # Remove seed data
     bind = op.get_bind()
     bind.exec_driver_sql("DELETE FROM roles WHERE is_system_role = TRUE")

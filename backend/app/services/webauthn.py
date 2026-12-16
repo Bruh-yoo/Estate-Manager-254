@@ -1,5 +1,6 @@
 import json
-from typing import Any, Dict, Sequence, cast
+from collections.abc import Sequence
+from typing import Any, cast
 from urllib.parse import urlparse
 
 from webauthn import (
@@ -55,8 +56,8 @@ class WebAuthnService:
         user_id: str,
         user_email: str,
         user_name: str,
-        existing_credentials: Sequence[Dict[str, Any]] | None = None,
-    ) -> Dict[str, Any]:
+        existing_credentials: Sequence[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
         """Generate registration options for the frontend."""
         existing_credentials = list(existing_credentials or [])
         options = generate_registration_options(
@@ -79,10 +80,10 @@ class WebAuthnService:
                 for credential in existing_credentials
             ],
         )
-        return cast(Dict[str, Any], json.loads(options_to_json(options)))
+        return cast(dict[str, Any], json.loads(options_to_json(options)))
 
     @classmethod
-    def verify_registration(cls, response: Dict[str, Any], challenge: str) -> Any:
+    def verify_registration(cls, response: dict[str, Any], challenge: str) -> Any:
         """Verify the registration response from the browser."""
         return verify_registration_response(
             credential=response,
@@ -95,8 +96,8 @@ class WebAuthnService:
     @classmethod
     def get_authentication_options(
         cls,
-        existing_credentials: Sequence[Dict[str, Any]] | None = None,
-    ) -> Dict[str, Any]:
+        existing_credentials: Sequence[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
         """Generate authentication options for the login challenge."""
         existing_credentials = list(existing_credentials or [])
         options = generate_authentication_options(
@@ -110,14 +111,14 @@ class WebAuthnService:
             ],
             user_verification=UserVerificationRequirement.REQUIRED,
         )
-        return cast(Dict[str, Any], json.loads(options_to_json(options)))
+        return cast(dict[str, Any], json.loads(options_to_json(options)))
 
     @classmethod
     def verify_authentication(
         cls,
-        response: Dict[str, Any],
+        response: dict[str, Any],
         challenge: str,
-        credential: Dict[str, Any],
+        credential: dict[str, Any],
     ) -> Any:
         """Verify the authentication response from the browser."""
         return verify_authentication_response(

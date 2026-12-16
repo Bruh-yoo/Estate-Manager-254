@@ -45,7 +45,7 @@ class CacheService:
     _instance: Optional["CacheService"] = None
 
     # Redis client connection
-    _redis: Optional[redis.Redis] = None
+    _redis: redis.Redis | None = None
 
     # Retry configuration
     MAX_RETRIES = 3
@@ -76,7 +76,7 @@ class CacheService:
             cls._instance._redis = redis.from_url(str(settings.REDIS_URL))
         return cls._instance
 
-    async def get_cached(self, key: str) -> Optional[Any]:
+    async def get_cached(self, key: str) -> Any | None:
         """
         Get a value from cache with retry and logging.
 
@@ -100,7 +100,7 @@ class CacheService:
                     result = json.loads(cached)
                     return result
                 return None
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 if attempt < self.MAX_RETRIES - 1:
                     await asyncio.sleep(self.RETRY_DELAY)
                 else:
@@ -137,7 +137,7 @@ class CacheService:
                 await self._redis.setex(key, ttl, json.dumps(value, default=str))
                 logger.debug("cache_set_success", key=key, ttl=ttl)
                 return True
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 if attempt < self.MAX_RETRIES - 1:
                     await asyncio.sleep(self.RETRY_DELAY)
                 else:

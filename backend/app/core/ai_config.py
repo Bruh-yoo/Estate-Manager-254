@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -37,17 +37,17 @@ class AISettings(BaseSettings):
     # Vector Database Configuration
     VECTOR_STORE_PROVIDER: str = Field(default="weaviate", description="Vector store provider (weaviate or chroma)")
     VECTOR_STORE_URL: str = Field(default="http://localhost:8080", description="Vector store URL")
-    VECTOR_STORE_API_KEY: Optional[str] = Field(default=None, description="Vector store API key")
-    
-    PINECONE_API_KEY: Optional[str] = Field(default=None, description="Pinecone API key")
+    VECTOR_STORE_API_KEY: str | None = Field(default=None, description="Vector store API key")
+
+    PINECONE_API_KEY: str | None = Field(default=None, description="Pinecone API key")
     PINECONE_ENVIRONMENT: str = Field(default="us-west2-aws", description="Pinecone environment")
     PINECONE_INDEX: str = Field(default="estate-documents", description="Pinecone index name")
 
-    WEAVIATE_URL: Optional[str] = Field(
+    WEAVIATE_URL: str | None = Field(
         default="http://localhost:8080",
         description="Weaviate vector database URL",
     )
-    WEAVIATE_API_KEY: Optional[str] = Field(default=None, description="Weaviate API key")
+    WEAVIATE_API_KEY: str | None = Field(default=None, description="Weaviate API key")
 
     # AI Agent Configuration
     AI_AGENT_TIMEOUT: int = Field(default=30, description="Timeout for AI agent calls in seconds")
@@ -88,13 +88,13 @@ class AIProviderConfig:
     max_tokens: int = 4096
     timeout: int = 30
     retries: int = 3
-    fallback_provider: Optional[str] = None
+    fallback_provider: str | None = None
     embedding_model: str = "text-embedding-ada-002"
     stream: bool = False
-    reasoning_mode: Optional[str] = None
+    reasoning_mode: str | None = None
     vision_capability: bool = False
     tool_calling: bool = False
-    speech_model: Optional[str] = None
+    speech_model: str | None = None
 
 
 class BaseAIProvider(ABC):
@@ -168,7 +168,7 @@ class AIGateway:
     def __init__(self) -> None:
         self._providers: dict[str, AIProviderConfig] = {}
         self._adapters: dict[str, BaseAIProvider] = {}
-        self._default_provider: Optional[str] = None
+        self._default_provider: str | None = None
 
     def register_provider(self, config: AIProviderConfig) -> None:
         self._providers[config.name] = config
@@ -180,14 +180,14 @@ class AIGateway:
             raise KeyError(f"Provider '{provider_name}' is not registered")
         self._default_provider = provider_name
 
-    def get_provider_config(self, provider_name: str) -> Optional[AIProviderConfig]:
+    def get_provider_config(self, provider_name: str) -> AIProviderConfig | None:
         return self._providers.get(provider_name)
 
     async def complete(
         self,
         messages: list[dict[str, str]],
-        provider_name: Optional[str] = None,
-        fallback_provider: Optional[str] = None,
+        provider_name: str | None = None,
+        fallback_provider: str | None = None,
         **kwargs: Any,
     ) -> str:
         providers_to_try = []
@@ -202,7 +202,7 @@ class AIGateway:
         if not providers_to_try:
             raise RuntimeError("No AI providers have been configured")
 
-        last_error: Optional[Exception] = None
+        last_error: Exception | None = None
         for candidate in providers_to_try:
             adapter = self._adapters.get(candidate)
             if adapter is None:
@@ -232,7 +232,7 @@ class OpenAIClient:
         api_key: str,
         model: str = "gpt-4",
         embedding_model: str = "text-embedding-ada-002",
-        gateway: Optional[AIGateway] = None,
+        gateway: AIGateway | None = None,
     ):
         self.api_key = api_key
         self.model = model
@@ -261,9 +261,9 @@ class OpenAIClient:
     async def chat_completion(
         self,
         messages: list[dict[str, str]],
-        model: Optional[str] = None,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
+        model: str | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
     ) -> str:
         if self.provider_name not in self.gateway._adapters:
             await self.initialize()
@@ -296,13 +296,13 @@ openai_client = OpenAIClient(
 
 
 __all__ = [
-    "AISettings",
-    "ai_settings",
-    "AIProviderConfig",
-    "BaseAIProvider",
-    "OpenAIProvider",
     "AIGateway",
+    "AIProviderConfig",
+    "AISettings",
+    "BaseAIProvider",
     "OpenAIClient",
+    "OpenAIProvider",
     "ai_gateway",
+    "ai_settings",
     "openai_client",
 ]

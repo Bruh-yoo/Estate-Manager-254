@@ -8,7 +8,7 @@ This module provides the maintenance API endpoints:
 - Asset management
 """
 
-from typing import Any, List, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
@@ -51,16 +51,16 @@ router = APIRouter()
 # ============================================================================
 
 
-@router.get("/requests", response_model=List[MaintenanceRequestResponse])
+@router.get("/requests", response_model=list[MaintenanceRequestResponse])
 async def list_maintenance_requests(
     request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
-    status: Optional[str] = None,
-    member_id: Optional[str] = None,
-    estate_id: Optional[int] = None,
+    status: str | None = None,
+    member_id: str | None = None,
+    estate_id: int | None = None,
 ) -> Any:
     """
     List maintenance requests.
@@ -243,14 +243,14 @@ async def update_maintenance_request(
 # ============================================================================
 
 
-@router.get("/work-orders", response_model=List[WorkOrderResponse])
+@router.get("/work-orders", response_model=list[WorkOrderResponse])
 async def list_work_orders(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     _: list = Depends(require_roles("admin", "finance", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
-    status: Optional[str] = None,
+    status: str | None = None,
 ) -> Any:
     """List work orders scoped to caller estate."""
     query = apply_optional_estate_scope(select(MaintenanceWorkOrder), MaintenanceWorkOrder, current_user)
@@ -344,7 +344,7 @@ async def update_work_order(
 # ============================================================================
 
 
-@router.get("/vendors", response_model=List[VendorResponse])
+@router.get("/vendors", response_model=list[VendorResponse])
 async def list_vendors(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -429,7 +429,7 @@ async def update_vendor(
 # ============================================================================
 
 
-@router.get("/assets", response_model=List[AssetResponse])
+@router.get("/assets", response_model=list[AssetResponse])
 async def list_assets(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

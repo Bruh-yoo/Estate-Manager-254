@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token
@@ -17,13 +15,13 @@ async def create_access_token_for_user(
     user: User,
     *,
     mfa_authenticated: bool = True,
-    device_id: Optional[str] = None,
+    device_id: str | None = None,
 ) -> str:
     user_service = UserService(db)
     permissions = await user_service.get_user_permissions(user.id)
     roles = [r.role.name for r in user.roles]
 
-    estate_code: Optional[str] = None
+    estate_code: str | None = None
     if user.estate_id:
         estate = await EstateService(db).get_by_id(user.estate_id)
         estate_code = estate.code if estate else None

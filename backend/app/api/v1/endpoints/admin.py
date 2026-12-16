@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Optional
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -34,21 +34,21 @@ class AdminUserStatusUpdate(BaseModel):
 
 
 class AdminUserRolesUpdate(BaseModel):
-    roles: List[str] = Field(..., min_length=1, max_length=10)
+    roles: list[str] = Field(..., min_length=1, max_length=10)
 
 
 class AdminEstateSettingsUpdate(BaseModel):
-    name: Optional[str] = Field(None, min_length=2, max_length=255)
-    description: Optional[str] = Field(None, max_length=500)
-    display_name: Optional[str] = Field(None, max_length=255)
-    tagline: Optional[str] = Field(None, max_length=255)
-    logo_url: Optional[str] = Field(None, max_length=500)
-    settings_finance: Optional[dict[str, Any]] = None
-    settings_roles: Optional[dict[str, Any]] = None
+    name: str | None = Field(None, min_length=2, max_length=255)
+    description: str | None = Field(None, max_length=500)
+    display_name: str | None = Field(None, max_length=255)
+    tagline: str | None = Field(None, max_length=255)
+    logo_url: str | None = Field(None, max_length=500)
+    settings_finance: dict[str, Any] | None = None
+    settings_roles: dict[str, Any] | None = None
 
     @field_validator("logo_url")
     @classmethod
-    def validate_logo_url(cls, value: Optional[str]) -> Optional[str]:
+    def validate_logo_url(cls, value: str | None) -> str | None:
         if value is None:
             return None
         cleaned = value.strip()
@@ -93,8 +93,8 @@ def _target_role_names(user: User) -> set[str]:
 @router.get("/users", response_model=dict)
 async def list_admin_users(
     request: Request,
-    search: Optional[str] = Query(None, max_length=100),
-    estate_id: Optional[int] = None,
+    search: str | None = Query(None, max_length=100),
+    estate_id: int | None = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
@@ -305,7 +305,7 @@ async def list_roles(
 @router.get("/estate", response_model=dict)
 async def get_admin_estate_settings(
     request: Request,
-    estate_id: Optional[int] = None,
+    estate_id: int | None = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     _: Any = Depends(require_roles("superadmin", "admin")),
@@ -329,7 +329,7 @@ async def get_admin_estate_settings(
 async def update_admin_estate_settings(
     request: Request,
     payload: AdminEstateSettingsUpdate,
-    estate_id: Optional[int] = None,
+    estate_id: int | None = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     _: Any = Depends(require_roles("superadmin", "admin")),

@@ -5,8 +5,8 @@ from app.core.default_passwords import (
     clear_must_change_password,
     is_default_password,
     mark_must_change_if_default,
-    path_allowed_during_forced_change,
     password_change_status,
+    path_allowed_during_forced_change,
     record_password_change_prompt,
 )
 

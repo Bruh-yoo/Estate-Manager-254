@@ -6,8 +6,9 @@ risk, forecast). Prefer the non-advanced paths for new clients; this router rema
 for backward-compatible integrations.
 """
 
-from typing import Any, Optional
 from datetime import datetime
+from typing import Any
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -15,8 +16,8 @@ from pydantic import BaseModel, Field
 from app.ai.agents import (
     collections_agent,
     compliance_agent,
-    risk_agent,
     forecast_agent,
+    risk_agent,
 )
 from app.core.deps import get_current_user, require_roles
 
@@ -30,7 +31,7 @@ logger = structlog.get_logger()
 
 class CollectionsAnalyzeRequest(BaseModel):
     overdue_payments: list[dict] = Field(default_factory=list)
-    member_data: Optional[dict] = None
+    member_data: dict | None = None
 
 
 class ComplianceCheckRequest(BaseModel):
@@ -67,7 +68,7 @@ async def analyze_arrears(
         }
     except Exception as e:
         logger.exception("collections_analyze_arrears_failed", error_type=type(e).__name__)
-        raise HTTPException(status_code=400, detail="Failed to analyze member arrears")
+        raise HTTPException(status_code=400, detail="Failed to analyze member arrears") from e
 
 
 @router.post("/collections/risk")
@@ -85,7 +86,7 @@ async def predict_default_risk(
         }
     except Exception as e:
         logger.exception("collections_predict_default_risk_failed", error_type=type(e).__name__)
-        raise HTTPException(status_code=400, detail="Failed to predict default risk")
+        raise HTTPException(status_code=400, detail="Failed to predict default risk") from e
 
 
 @router.post("/collections/strategy")
@@ -102,7 +103,7 @@ async def generate_collection_strategy(
         }
     except Exception as e:
         logger.exception("collections_generate_strategy_failed", error_type=type(e).__name__)
-        raise HTTPException(status_code=400, detail="Failed to generate collection strategy")
+        raise HTTPException(status_code=400, detail="Failed to generate collection strategy") from e
 
 
 @router.post("/collections/predict-success")
@@ -119,7 +120,7 @@ async def predict_collection_success(
         }
     except Exception as e:
         logger.exception("collections_predict_success_failed", error_type=type(e).__name__)
-        raise HTTPException(status_code=400, detail="Failed to predict collection success")
+        raise HTTPException(status_code=400, detail="Failed to predict collection success") from e
 
 
 # ==================== COMPLIANCE AI ENDPOINTS ====================
@@ -148,7 +149,7 @@ async def check_compliance(
         raise
     except Exception as e:
         logger.exception("compliance_check_failed", error_type=type(e).__name__)
-        raise HTTPException(status_code=400, detail="Failed to check compliance")
+        raise HTTPException(status_code=400, detail="Failed to check compliance") from e
 
 
 @router.post("/compliance/report")
@@ -167,7 +168,7 @@ async def generate_compliance_report(
         }
     except Exception as e:
         logger.exception("compliance_report_failed", error_type=type(e).__name__)
-        raise HTTPException(status_code=400, detail="Failed to generate compliance report")
+        raise HTTPException(status_code=400, detail="Failed to generate compliance report") from e
 
 
 # ==================== RISK AI ENDPOINTS ====================
@@ -196,7 +197,7 @@ async def assess_risk(
         raise
     except Exception as e:
         logger.exception("risk_assess_failed", error_type=type(e).__name__)
-        raise HTTPException(status_code=400, detail="Failed to assess risk")
+        raise HTTPException(status_code=400, detail="Failed to assess risk") from e
 
 
 # ==================== FORECAST AI ENDPOINTS ====================
@@ -226,7 +227,7 @@ async def generate_forecast(
         raise
     except Exception as e:
         logger.exception("forecast_generate_failed", error_type=type(e).__name__)
-        raise HTTPException(status_code=400, detail="Failed to generate forecast")
+        raise HTTPException(status_code=400, detail="Failed to generate forecast") from e
 
 
 @router.post("/forecast/cash-flow")
@@ -245,7 +246,7 @@ async def forecast_cash_flow(
         }
     except Exception as e:
         logger.exception("forecast_cash_flow_failed", error_type=type(e).__name__)
-        raise HTTPException(status_code=400, detail="Failed to generate cash flow forecast")
+        raise HTTPException(status_code=400, detail="Failed to generate cash flow forecast") from e
 
 
 @router.post("/forecast/scenarios")
@@ -261,7 +262,7 @@ async def generate_scenarios(
         }
     except Exception as e:
         logger.exception("forecast_generate_scenarios_failed", error_type=type(e).__name__)
-        raise HTTPException(status_code=400, detail="Failed to generate scenarios")
+        raise HTTPException(status_code=400, detail="Failed to generate scenarios") from e
 
 
 @router.post("/forecast/variance")
@@ -290,4 +291,4 @@ async def analyze_variance(
         }
     except Exception as e:
         logger.exception("forecast_analyze_variance_failed", error_type=type(e).__name__)
-        raise HTTPException(status_code=400, detail="Failed to analyze variance")
+        raise HTTPException(status_code=400, detail="Failed to analyze variance") from e

@@ -3,10 +3,9 @@ Security API schemas - Incident, alert, and response models.
 """
 
 from datetime import datetime
-from typing import Optional, List
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field
 
+from pydantic import BaseModel, ConfigDict, Field
 
 # Incident Schemas
 
@@ -19,7 +18,7 @@ class SecurityIncidentBase(BaseModel):
     occurred_at: datetime = Field(..., description="When incident occurred")
     witness_count: int = Field(0, ge=0, description="Number of witnesses")
     evidence_count: int = Field(0, ge=0, description="Pieces of evidence")
-    camera_id: Optional[int] = None
+    camera_id: int | None = None
 
 
 class SecurityIncidentCreate(SecurityIncidentBase):
@@ -28,21 +27,21 @@ class SecurityIncidentCreate(SecurityIncidentBase):
 
 class SecurityIncidentUpdate(BaseModel):
     """Update incident request."""
-    status: Optional[str] = None
-    severity: Optional[str] = None
-    assigned_to: Optional[str] = None
-    resolution_notes: Optional[str] = None
+    status: str | None = None
+    severity: str | None = None
+    assigned_to: str | None = None
+    resolution_notes: str | None = None
 
 
 class SecurityIncidentResponse(SecurityIncidentBase):
     """Incident response."""
     id: int
     status: str
-    reported_by: Optional[UUID] = None
+    reported_by: UUID | None = None
     reported_at: datetime
-    assigned_to: Optional[UUID] = None
-    resolved_at: Optional[datetime] = None
-    resolution_notes: Optional[str] = None
+    assigned_to: UUID | None = None
+    resolved_at: datetime | None = None
+    resolution_notes: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -53,7 +52,7 @@ class SecurityIncidentResponse(SecurityIncidentBase):
 
 class SecurityAlertCreate(BaseModel):
     """Create alert request."""
-    incident_id: Optional[int] = None
+    incident_id: int | None = None
     alert_type: str
     priority: str = Field("medium")
     title: str
@@ -63,25 +62,25 @@ class SecurityAlertCreate(BaseModel):
 
 class SecurityAlertUpdate(BaseModel):
     """Update alert request."""
-    is_acknowledged: Optional[bool] = None
-    is_escalated: Optional[bool] = None
-    escalation_reason: Optional[str] = None
+    is_acknowledged: bool | None = None
+    is_escalated: bool | None = None
+    escalation_reason: str | None = None
 
 
 class SecurityAlertResponse(BaseModel):
     """Alert response."""
     id: int
-    incident_id: Optional[int] = None
+    incident_id: int | None = None
     alert_type: str
     priority: str
     title: str
     description: str
     triggered_by: str
     is_acknowledged: bool
-    acknowledged_by: Optional[str] = None
-    acknowledged_at: Optional[datetime] = None
+    acknowledged_by: str | None = None
+    acknowledged_at: datetime | None = None
     is_escalated: bool
-    escalated_to: Optional[str] = None
+    escalated_to: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -99,8 +98,8 @@ class SecurityResponseCreate(BaseModel):
 
 class SecurityResponseUpdate(BaseModel):
     """Update response request."""
-    is_effective: Optional[bool] = None
-    effectiveness_notes: Optional[str] = None
+    is_effective: bool | None = None
+    effectiveness_notes: str | None = None
 
 
 class SecurityResponseDetail(BaseModel):
@@ -109,9 +108,9 @@ class SecurityResponseDetail(BaseModel):
     incident_id: int
     response_type: str
     action_taken: str
-    taken_by: Optional[str] = None
-    is_effective: Optional[bool] = None
-    effectiveness_notes: Optional[str] = None
+    taken_by: str | None = None
+    is_effective: bool | None = None
+    effectiveness_notes: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -144,8 +143,8 @@ class CameraBase(BaseModel):
     """Base camera schema."""
     name: str = Field(..., max_length=255)
     location: str = Field(..., max_length=255)
-    description: Optional[str] = None
-    rtsp_url: Optional[str] = None
+    description: str | None = None
+    rtsp_url: str | None = None
     status: str = Field("active", description="active, inactive, maintenance")
 
 
@@ -155,11 +154,11 @@ class CameraCreate(CameraBase):
 
 class CameraUpdate(BaseModel):
     """Update camera request."""
-    name: Optional[str] = None
-    location: Optional[str] = None
-    description: Optional[str] = None
-    rtsp_url: Optional[str] = None
-    status: Optional[str] = None
+    name: str | None = None
+    location: str | None = None
+    description: str | None = None
+    rtsp_url: str | None = None
+    status: str | None = None
 
 
 class CameraResponse(CameraBase):
@@ -176,10 +175,10 @@ class CameraResponse(CameraBase):
 
 class GateEntryBase(BaseModel):
     """Base gate entry schema."""
-    member_id: Optional[UUID] = None
-    vehicle_number: Optional[str] = None
-    entry_time: Optional[datetime] = None
-    method: Optional[str] = None
+    member_id: UUID | None = None
+    vehicle_number: str | None = None
+    entry_time: datetime | None = None
+    method: str | None = None
 
 
 class GateEntryCreate(GateEntryBase):
@@ -189,7 +188,7 @@ class GateEntryCreate(GateEntryBase):
 class GateEntryResponse(GateEntryBase):
     """Gate entry response."""
     id: int
-    exit_time: Optional[datetime] = None
+    exit_time: datetime | None = None
     is_inbound: bool = True
     created_at: datetime
 
@@ -205,10 +204,10 @@ class GateCheckout(BaseModel):
 
 class PatrolLogBase(BaseModel):
     """Base patrol log schema."""
-    route_name: Optional[str] = Field(None, max_length=100)
+    route_name: str | None = Field(None, max_length=100)
     start_time: datetime = Field(..., description="Patrol start time")
-    end_time: Optional[datetime] = None
-    checkpoints: Optional[dict] = None
+    end_time: datetime | None = None
+    checkpoints: dict | None = None
     status: str = Field("in_progress", description="in_progress, completed, missed")
 
 
@@ -218,14 +217,14 @@ class PatrolLogCreate(PatrolLogBase):
 
 class PatrolLogUpdate(BaseModel):
     """Update patrol log request."""
-    notes: Optional[str] = None
-    is_complete: Optional[bool] = None
+    notes: str | None = None
+    is_complete: bool | None = None
 
 
 class PatrolLogResponse(PatrolLogBase):
     """Patrol log response."""
     id: int
-    guard_id: Optional[UUID] = None
+    guard_id: UUID | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -236,9 +235,9 @@ class PatrolLogResponse(PatrolLogBase):
 class VisitorLogBase(BaseModel):
     """Base visitor log schema."""
     visitor_registration_id: int
-    check_in_at: Optional[datetime] = None
-    check_out_at: Optional[datetime] = None
-    notes: Optional[str] = None
+    check_in_at: datetime | None = None
+    check_out_at: datetime | None = None
+    notes: str | None = None
 
 
 class VisitorLogCreate(VisitorLogBase):
@@ -247,8 +246,8 @@ class VisitorLogCreate(VisitorLogBase):
 
 class VisitorLogUpdate(BaseModel):
     """Update visitor log request."""
-    check_out_at: Optional[datetime] = None
-    notes: Optional[str] = None
+    check_out_at: datetime | None = None
+    notes: str | None = None
 
 
 class VisitorLogResponse(VisitorLogBase):
@@ -268,6 +267,6 @@ class SecurityDashboard(BaseModel):
     unacknowledged_alerts: int
     pending_responses: int
 
-    critical_incidents: List[SecurityIncidentResponse] = []
-    recent_alerts: List[SecurityAlertResponse] = []
+    critical_incidents: list[SecurityIncidentResponse] = []
+    recent_alerts: list[SecurityAlertResponse] = []
     incident_summary: SecurityIncidentSummary

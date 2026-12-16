@@ -3,7 +3,6 @@ Security service - Incident management, alerts, and response tracking.
 """
 
 from datetime import datetime, timedelta
-from typing import List, Optional, Tuple
 from uuid import UUID
 
 from sqlalchemy import desc, func, select
@@ -11,15 +10,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.security import (
-    SecurityIncident,
     SecurityAlert,
-    SecurityResponse,
+    SecurityIncident,
     SecurityLog,
+    SecurityResponse,
 )
 from app.schemas.security import (
+    SecurityAlertCreate,
     SecurityIncidentCreate,
     SecurityIncidentUpdate,
-    SecurityAlertCreate,
     SecurityResponseCreate,
     SecurityResponseUpdate,
 )
@@ -63,7 +62,7 @@ class SecurityService:
 
         return incident
 
-    async def get_incident(self, incident_id: int) -> Optional[SecurityIncident]:
+    async def get_incident(self, incident_id: int) -> SecurityIncident | None:
         """Get incident by ID."""
         stmt = (
             select(SecurityIncident)
@@ -78,12 +77,12 @@ class SecurityService:
 
     async def list_incidents(
         self,
-        severity: Optional[str] = None,
-        status: Optional[str] = None,
-        incident_type: Optional[str] = None,
+        severity: str | None = None,
+        status: str | None = None,
+        incident_type: str | None = None,
         skip: int = 0,
         limit: int = 100,
-    ) -> Tuple[List[SecurityIncident], int]:
+    ) -> tuple[list[SecurityIncident], int]:
         """List incidents with filtering."""
         query = select(SecurityIncident)
 
@@ -117,7 +116,7 @@ class SecurityService:
 
     async def update_incident(
         self, incident_id: int, data: SecurityIncidentUpdate, user_id: UUID
-    ) -> Optional[SecurityIncident]:
+    ) -> SecurityIncident | None:
         """Update incident."""
         incident = await self.get_incident(incident_id)
         if not incident:
@@ -176,7 +175,7 @@ class SecurityService:
 
         return alert
 
-    async def get_alert(self, alert_id: int) -> Optional[SecurityAlert]:
+    async def get_alert(self, alert_id: int) -> SecurityAlert | None:
         """Get alert by ID."""
         stmt = select(SecurityAlert).where(SecurityAlert.id == alert_id)
         result = await self.db.execute(stmt)
@@ -184,11 +183,11 @@ class SecurityService:
 
     async def list_alerts(
         self,
-        priority: Optional[str] = None,
-        is_acknowledged: Optional[bool] = None,
+        priority: str | None = None,
+        is_acknowledged: bool | None = None,
         skip: int = 0,
         limit: int = 100,
-    ) -> Tuple[List[SecurityAlert], int]:
+    ) -> tuple[list[SecurityAlert], int]:
         """List alerts with filtering."""
         query = select(SecurityAlert)
 
@@ -215,7 +214,7 @@ class SecurityService:
         alerts = list(result.scalars().all())
         return alerts, total
 
-    async def acknowledge_alert(self, alert_id: int, user_id: UUID) -> Optional[SecurityAlert]:
+    async def acknowledge_alert(self, alert_id: int, user_id: UUID) -> SecurityAlert | None:
         """Acknowledge alert."""
         alert = await self.get_alert(alert_id)
         if not alert:
@@ -240,7 +239,7 @@ class SecurityService:
 
     async def escalate_alert(
         self, alert_id: int, reason: str, escalate_to: UUID, user_id: UUID
-    ) -> Optional[SecurityAlert]:
+    ) -> SecurityAlert | None:
         """Escalate alert."""
         alert = await self.get_alert(alert_id)
         if not alert:
@@ -289,7 +288,7 @@ class SecurityService:
 
         return response
 
-    async def get_response(self, response_id: int) -> Optional[SecurityResponse]:
+    async def get_response(self, response_id: int) -> SecurityResponse | None:
         """Get response by ID."""
         stmt = select(SecurityResponse).where(SecurityResponse.id == response_id)
         result = await self.db.execute(stmt)
@@ -297,7 +296,7 @@ class SecurityService:
 
     async def list_responses(
         self, incident_id: int, skip: int = 0, limit: int = 100
-    ) -> Tuple[List[SecurityResponse], int]:
+    ) -> tuple[list[SecurityResponse], int]:
         """List responses for incident."""
         query = select(SecurityResponse).where(SecurityResponse.incident_id == incident_id)
 
@@ -314,7 +313,7 @@ class SecurityService:
 
     async def update_response(
         self, response_id: int, data: SecurityResponseUpdate, user_id: UUID
-    ) -> Optional[SecurityResponse]:
+    ) -> SecurityResponse | None:
         """Update response."""
         response = await self.get_response(response_id)
         if not response:
@@ -390,8 +389,8 @@ class SecurityService:
         event_type: str,
         entity_type: str,
         entity_id: int,
-        actor_id: Optional[UUID],
-        details: Optional[str] = None,
+        actor_id: UUID | None,
+        details: str | None = None,
     ) -> None:
         """Log security event."""
         log = SecurityLog(

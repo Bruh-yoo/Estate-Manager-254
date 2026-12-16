@@ -1,10 +1,11 @@
-import pyotp
-import qrcode
-import io
 import base64
-from typing import List
+import io
 import secrets
 import string
+
+import pyotp
+import qrcode
+
 
 class MFAService:
     """Service for Multi-Factor Authentication logic."""
@@ -38,7 +39,7 @@ class MFAService:
         return totp.verify(code, valid_window=1)
 
     @staticmethod
-    def generate_backup_codes(count: int = 10) -> List[str]:
+    def generate_backup_codes(count: int = 10) -> list[str]:
         """Generate a list of random backup codes."""
         codes = []
         for _ in range(count):

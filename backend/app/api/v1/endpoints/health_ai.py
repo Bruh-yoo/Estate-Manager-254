@@ -1,6 +1,7 @@
 """Health check and readiness endpoints for AI service."""
 
 import logging
+
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 

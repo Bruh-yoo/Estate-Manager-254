@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 import openpyxl
 
@@ -33,10 +33,10 @@ class ConsolidatedPlotRow:
     service_charge_balance: Decimal
     new_160k_balance: Decimal
     total_amount_owing: Decimal
-    zone: Optional[str] = None
-    resident: Optional[str] = None
-    plots_count: Optional[int] = None
-    remark: Optional[str] = None
+    zone: str | None = None
+    resident: str | None = None
+    plots_count: int | None = None
+    remark: str | None = None
     source_sheet: str = ""
     source_row: int = 0
 
@@ -46,7 +46,7 @@ class EstateWorkbookParseResult:
     filename: str
     sheet_name: str
     header_row: int
-    as_of_date: Optional[date] = None
+    as_of_date: date | None = None
     rows: list[ConsolidatedPlotRow] = field(default_factory=list)
     parse_errors: list[str] = field(default_factory=list)
 
@@ -158,7 +158,7 @@ def member_address_for_row(row: ConsolidatedPlotRow) -> str:
     return ", ".join(parts)
 
 
-def detect_consolidated_sheet(sheet_names: list[str]) -> Optional[str]:
+def detect_consolidated_sheet(sheet_names: list[str]) -> str | None:
     for name in CONSOLIDATED_SHEET_NAMES:
         if name in sheet_names:
             return name
@@ -255,19 +255,19 @@ def parse_estate_workbook(file_path: str | Path) -> EstateWorkbookParseResult:
 
 
 __all__ = [
+    "CONSOLIDATED_SHEET_NAMES",
     "ConsolidatedPlotRow",
     "EstateWorkbookParseResult",
     "OccupancyType",
-    "parse_estate_workbook",
-    "member_number_for_plot",
-    "synthetic_member_email",
-    "owner_name_parts",
     "is_unallocated_plot",
+    "member_address_for_row",
+    "member_number_for_plot",
     "normalize_resident_flag",
     "occupancy_type_for_row",
-    "plot_status_for_occupancy",
-    "zone_code_from_excel",
+    "owner_name_parts",
+    "parse_estate_workbook",
     "plot_coordinates_payload",
-    "member_address_for_row",
-    "CONSOLIDATED_SHEET_NAMES",
+    "plot_status_for_occupancy",
+    "synthetic_member_email",
+    "zone_code_from_excel",
 ]

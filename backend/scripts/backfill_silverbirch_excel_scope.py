@@ -10,13 +10,13 @@ from pathlib import Path
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 
-from sqlalchemy import select, update  # noqa: E402
+from sqlalchemy import select, update
 
-from app.db.session import _get_session_factory  # noqa: E402
-from app.models.estate import Estate  # noqa: E402
-from app.models.finance import Contribution  # noqa: E402
-from app.models.member import Member  # noqa: E402
-from app.models.user import User  # noqa: E402
+from app.db.session import _get_session_factory
+from app.models.estate import Estate
+from app.models.finance import Contribution
+from app.models.member import Member
+from app.models.user import User
 
 
 async def main() -> None:

@@ -13,6 +13,7 @@ All endpoints return responses in the standardized envelope format.
 import hmac
 import secrets
 import time
+from datetime import UTC
 from typing import Any, Literal
 from uuid import UUID
 
@@ -24,9 +25,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_current_user, get_db
 from app.core.cache import CacheService, get_cache
 from app.core.config import settings
+from app.core.default_passwords import (
+    clear_must_change_password,
+    is_default_password,
+    mark_must_change_if_default,
+    password_change_status,
+    record_password_change_prompt,
+)
 from app.core.deps import get_mfa_enrollment_user
 from app.core.limiter import limiter
-from app.services.audit import AuditService
 from app.core.security import (
     assert_token_type,
     create_refresh_token,
@@ -37,13 +44,6 @@ from app.core.security import (
     verify_password,
 )
 from app.models.user import User
-from app.core.default_passwords import (
-    clear_must_change_password,
-    is_default_password,
-    mark_must_change_if_default,
-    password_change_status,
-    record_password_change_prompt,
-)
 from app.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
@@ -58,6 +58,7 @@ from app.schemas.auth import (
     WebAuthnLoginVerifyRequest,
     WebAuthnRegisterVerifyRequest,
 )
+from app.services.audit import AuditService
 from app.services.mfa import MFAService
 from app.services.mfa_state import mfa_state_service
 from app.services.token_blacklist import blacklist_service
@@ -174,12 +175,12 @@ async def login(
 
     # Account lockout: deny while locked, then record failed attempts.
     # 5 failed attempts -> 15-minute lockout. Counters reset on success.
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     locked_until = getattr(user, "locked_until", None)
     if locked_until is not None:
-        locked = locked_until if locked_until.tzinfo else locked_until.replace(tzinfo=timezone.utc)
+        locked = locked_until if locked_until.tzinfo else locked_until.replace(tzinfo=UTC)
         if locked > now:
             raise HTTPException(
                 status_code=status.HTTP_423_LOCKED,
@@ -449,7 +450,7 @@ async def refresh_token(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid refresh token",
-        )
+        ) from None
 
     # Verify it's a refresh token
     if payload.get("type") != "refresh":
@@ -765,7 +766,7 @@ async def mfa_login(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired MFA token",
-        )
+        ) from None
 
     assert_token_type(payload, "mfa")
 
@@ -866,7 +867,7 @@ async def mfa_recover(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired recovery token",
-        )
+        ) from None
 
     assert_token_type(payload, "mfa")
 
@@ -982,7 +983,7 @@ async def webauthn_register_verify(
             challenge=challenge,
         )
     except Exception as e:
-        raise HTTPException(status_code=400, detail=type(e).__name__)
+        raise HTTPException(status_code=400, detail=type(e).__name__) from e
 
     # Save credential
     credential_id = verify_data.response["id"]
@@ -1027,7 +1028,7 @@ async def webauthn_login_options(
     try:
         payload = decode_token(mfa_token)
     except Exception:
-        raise HTTPException(status_code=401, detail="Invalid token")
+        raise HTTPException(status_code=401, detail="Invalid token") from None
 
     assert_token_type(payload, "mfa")
 
@@ -1039,7 +1040,7 @@ async def webauthn_login_options(
     try:
         user_id = UUID(str(user_id_raw))
     except ValueError:
-        raise HTTPException(status_code=401, detail="Invalid token subject")
+        raise HTTPException(status_code=401, detail="Invalid token subject") from None
 
     from app.services.user import UserService
 
@@ -1073,7 +1074,7 @@ async def webauthn_login_verify(
     try:
         payload = decode_token(verify_data.mfa_token)
     except Exception:
-        raise HTTPException(status_code=401, detail="Invalid token")
+        raise HTTPException(status_code=401, detail="Invalid token") from None
 
     assert_token_type(payload, "mfa")
 
@@ -1085,7 +1086,7 @@ async def webauthn_login_verify(
     try:
         user_id = UUID(str(user_id_raw))
     except ValueError:
-        raise HTTPException(status_code=401, detail="Invalid token subject")
+        raise HTTPException(status_code=401, detail="Invalid token subject") from None
 
     challenge = await cache.get_cached(f"webauthn_login:{user_id}")
     if not challenge:
@@ -1113,7 +1114,7 @@ async def webauthn_login_verify(
             credential=credential,
         )
     except Exception as e:
-        raise HTTPException(status_code=400, detail=type(e).__name__)
+        raise HTTPException(status_code=400, detail=type(e).__name__) from e
 
     if jti:
         exp = payload.get("exp", 0)

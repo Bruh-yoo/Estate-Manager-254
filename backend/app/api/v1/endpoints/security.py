@@ -8,10 +8,10 @@ This module provides the security API endpoints:
 - Security patrol logging
 """
 
-from datetime import datetime, timezone
-from typing import Any, List, Optional
+from datetime import UTC, datetime
+from typing import Any
 
-from fastapi import Query, APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,11 +48,11 @@ router = APIRouter()
 # ============================================================================
 
 
-@router.get("/cameras", response_model=List[CameraResponse])
+@router.get("/cameras", response_model=list[CameraResponse])
 async def list_cameras(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
@@ -68,7 +68,7 @@ async def create_camera(
     camera_data: CameraCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Create a new CCTV camera."""
     payload = camera_data.model_dump()
@@ -85,7 +85,7 @@ async def get_camera(
     camera_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Get a specific camera by ID."""
     result = await db.execute(select(Camera).where(Camera.id == camera_id))
@@ -107,7 +107,7 @@ async def update_camera(
     camera_data: CameraUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Update a CCTV camera."""
     result = await db.execute(select(Camera).where(Camera.id == camera_id))
@@ -133,15 +133,15 @@ async def update_camera(
 # ============================================================================
 
 
-@router.get("/incidents", response_model=List[SecurityIncidentResponse])
+@router.get("/incidents", response_model=list[SecurityIncidentResponse])
 async def list_incidents(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
-    status: Optional[str] = None,
-    severity: Optional[str] = None,
+    status: str | None = None,
+    severity: str | None = None,
 ) -> Any:
     """List security incidents scoped to caller estate."""
     query = apply_optional_estate_scope(select(SecurityIncident), SecurityIncident, current_user)
@@ -163,14 +163,14 @@ async def create_incident(
     incident_data: SecurityIncidentCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Report a new security incident."""
     payload = incident_data.model_dump()
     payload["estate_id"] = resolve_write_estate_id(current_user, payload.get("estate_id"))
     incident = SecurityIncident(
         **payload,
-        reported_at=datetime.now(timezone.utc),
+        reported_at=datetime.now(UTC),
     )
     db.add(incident)
     await db.commit()
@@ -183,7 +183,7 @@ async def get_incident(
     incident_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Get a specific security incident."""
     result = await db.execute(select(SecurityIncident).where(SecurityIncident.id == incident_id))
@@ -205,7 +205,7 @@ async def update_incident(
     incident_data: SecurityIncidentUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Update a security incident."""
     result = await db.execute(select(SecurityIncident).where(SecurityIncident.id == incident_id))
@@ -236,7 +236,7 @@ async def gate_entry(
     entry_data: GateEntryCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Record a gate entry.
 
@@ -246,7 +246,7 @@ async def gate_entry(
     """
     payload = entry_data.model_dump(exclude_unset=True)
     if not payload.get("entry_time"):
-        payload["entry_time"] = datetime.now(timezone.utc)
+        payload["entry_time"] = datetime.now(UTC)
     payload["estate_id"] = resolve_write_estate_id(current_user, payload.get("estate_id"))
     entry = GateEntry(**payload, is_inbound=True)
     db.add(entry)
@@ -261,7 +261,7 @@ async def gate_checkout(
     checkout_data: GateCheckout,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Record a gate checkout (exit).
 
@@ -284,11 +284,11 @@ async def gate_checkout(
     return entry
 
 
-@router.get("/gate/entries", response_model=List[GateEntryResponse])
+@router.get("/gate/entries", response_model=list[GateEntryResponse])
 async def list_gate_entries(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
@@ -311,7 +311,7 @@ async def create_patrol(
     patrol_data: PatrolLogCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Create a new patrol log entry."""
     payload = patrol_data.model_dump()
@@ -329,7 +329,7 @@ async def update_patrol(
     patrol_data: PatrolLogUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Update a patrol log."""
     result = await db.execute(select(PatrolLog).where(PatrolLog.id == patrol_id))
@@ -350,11 +350,11 @@ async def update_patrol(
     return patrol
 
 
-@router.get("/patrol", response_model=List[PatrolLogResponse])
+@router.get("/patrol", response_model=list[PatrolLogResponse])
 async def list_patrols(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:

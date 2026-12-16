@@ -13,11 +13,11 @@ The Member model includes:
 - Relationships to properties, contributions, payments, and more
 """
 
-from datetime import datetime, date
-from typing import Optional, TYPE_CHECKING
+from datetime import date, datetime
+from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
-from sqlalchemy import String, Date, DateTime, JSON, ForeignKey, func
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -25,13 +25,13 @@ from app.db.base import Base
 # TYPE_CHECKING imports prevent circular dependencies
 if TYPE_CHECKING:
     from app.models.estate import Estate
-    from app.models.user import User
-    from app.models.property import PlotOwner, Tenant
     from app.models.finance import Contribution, Payment
-    from app.models.visitor import VisitorRegistration
-    from app.models.security import GateEntry
-    from app.models.governance import MeetingAttendee, ResolutionVote, BoardRole
+    from app.models.governance import BoardRole, MeetingAttendee, ResolutionVote
     from app.models.maintenance import MaintenanceRequest
+    from app.models.property import PlotOwner, Tenant
+    from app.models.security import GateEntry
+    from app.models.user import User
+    from app.models.visitor import VisitorRegistration
 
 
 class Member(Base):
@@ -84,28 +84,28 @@ class Member(Base):
     )
 
     # Identification documents
-    id_number: Mapped[Optional[str]] = mapped_column(String(50))
-    kra_pin: Mapped[Optional[str]] = mapped_column(String(50))
+    id_number: Mapped[str | None] = mapped_column(String(50))
+    kra_pin: Mapped[str | None] = mapped_column(String(50))
 
     # Contact information
-    address: Mapped[Optional[str]] = mapped_column(String)
+    address: Mapped[str | None] = mapped_column(String)
 
     # JSON fields for flexible data storage
     # emergency_contact: {"name": str, "phone": str, "relationship": str}
-    emergency_contact: Mapped[Optional[dict]] = mapped_column(JSON)
+    emergency_contact: Mapped[dict | None] = mapped_column(JSON)
 
     # family_members: [{"name": str, "dob": date, "relationship": str}]
-    family_members: Mapped[Optional[list]] = mapped_column(JSON)
+    family_members: Mapped[list | None] = mapped_column(JSON)
 
     # vehicles: [{"number": str, "make": str, "model": str}]
-    vehicles: Mapped[Optional[list]] = mapped_column(JSON)
+    vehicles: Mapped[list | None] = mapped_column(JSON)
 
     # Membership dates
-    membership_start: Mapped[Optional[date]] = mapped_column(Date)
-    membership_end: Mapped[Optional[date]] = mapped_column(Date)
+    membership_start: Mapped[date | None] = mapped_column(Date)
+    membership_end: Mapped[date | None] = mapped_column(Date)
 
     # Estate/tenant scoping (nullable for legacy rows)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
 

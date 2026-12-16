@@ -3,10 +3,9 @@ PIPELINE VALIDATION AND VERIFICATION SCRIPT
 Validates complete Phase 0-3 pipeline integration
 """
 
-import asyncio
 import sys
-from typing import Dict, List, Any
 from pathlib import Path
+from typing import Any
 
 from app.core.pipeline_integration import PipelineConfig, verify_pipeline_integrity
 
@@ -58,7 +57,7 @@ class PipelineValidator:
 
             return True
         except Exception as e:
-            self.print_result("❌", f"Phase validation failed: {str(e)}")
+            self.print_result("❌", f"Phase validation failed: {e!s}")
             return False
 
     # ==================== DEPENDENCY VALIDATION ====================
@@ -80,7 +79,7 @@ class PipelineValidator:
 
             return all_satisfied
         except Exception as e:
-            self.print_result("❌", f"Dependency validation failed: {str(e)}")
+            self.print_result("❌", f"Dependency validation failed: {e!s}")
             return False
 
     # ==================== MODULE VALIDATION ====================
@@ -112,7 +111,7 @@ class PipelineValidator:
 
             return len(missing_modules) == 0
         except Exception as e:
-            self.print_result("⚠️", f"Module validation partial: {str(e)}")
+            self.print_result("⚠️", f"Module validation partial: {e!s}")
             return True  # Non-blocking
 
     # ==================== ENDPOINT VALIDATION ====================
@@ -138,7 +137,7 @@ class PipelineValidator:
             self.print_result("✅", "All endpoint paths valid")
             return True
         except Exception as e:
-            self.print_result("❌", f"Endpoint validation failed: {str(e)}")
+            self.print_result("❌", f"Endpoint validation failed: {e!s}")
             return False
 
     # ==================== MIGRATION VALIDATION ====================
@@ -173,7 +172,7 @@ class PipelineValidator:
 
             return len(missing_migrations) == 0
         except Exception as e:
-            self.print_result("⚠️", f"Migration validation partial: {str(e)}")
+            self.print_result("⚠️", f"Migration validation partial: {e!s}")
             return True
 
     # ==================== TABLE VALIDATION ====================
@@ -201,7 +200,7 @@ class PipelineValidator:
             self.print_result("✅", "All table names valid")
             return True
         except Exception as e:
-            self.print_result("❌", f"Table validation failed: {str(e)}")
+            self.print_result("❌", f"Table validation failed: {e!s}")
             return False
 
     # ==================== ROUTER VALIDATION ====================
@@ -248,12 +247,12 @@ class PipelineValidator:
             self.print_result("✅", f"All {len(required_routers)} routers registered")
             return True
         except Exception as e:
-            self.print_result("❌", f"Router validation failed: {str(e)}")
+            self.print_result("❌", f"Router validation failed: {e!s}")
             return False
 
     # ==================== COMPREHENSIVE VALIDATION ====================
 
-    def run_comprehensive_validation(self) -> Dict[str, Any]:
+    def run_comprehensive_validation(self) -> dict[str, Any]:
         """Run complete pipeline validation"""
         self.print_header("ESTATE MANAGER - PHASE 0-3 PIPELINE VALIDATION")
 
@@ -298,7 +297,7 @@ class PipelineValidator:
             for warning in self.warnings[:10]:
                 print(f"  ⚠️ {warning}")
 
-        print(f"\nSUCCESSES:")
+        print("\nSUCCESSES:")
         for success in self.successes[:10]:
             print(f"  ✅ {success}")
 
@@ -322,7 +321,7 @@ def main():
     print("="*70 + "\n")
 
     validator = PipelineValidator()
-    results = validator.run_comprehensive_validation()
+    validator.run_comprehensive_validation()
 
     # Return success if no critical errors
     has_critical_errors = len(validator.errors) > 0

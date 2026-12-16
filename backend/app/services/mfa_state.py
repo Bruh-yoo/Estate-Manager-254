@@ -7,10 +7,10 @@ is **not** sufficient because the JTI must also exist here.
 """
 
 import time
-import structlog
-from typing import Optional
 
+import structlog
 from redis.asyncio import Redis
+
 from app.core.config import settings
 
 logger = structlog.get_logger()
@@ -24,7 +24,7 @@ class MFAStateService:
 
     def __init__(self):
         try:
-            self.redis: Optional[Redis] = Redis.from_url(
+            self.redis: Redis | None = Redis.from_url(
                 str(settings.REDIS_URL), decode_responses=True
             )
         except Exception:

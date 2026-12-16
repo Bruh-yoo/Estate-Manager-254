@@ -15,20 +15,20 @@ The property system supports:
 - Zone-based plot organization
 """
 
-from datetime import datetime, date
-from typing import Optional, TYPE_CHECKING, List
+from datetime import date, datetime
+from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
-from sqlalchemy import String, Numeric, JSON, Date, DateTime, Boolean, ForeignKey, func
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Numeric, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 
 # TYPE_CHECKING imports prevent circular dependencies in static analysis
 if TYPE_CHECKING:
-    from app.models.member import Member
     from app.models.finance import Contribution, ServiceCharge
-    from app.models.maintenance import MaintenanceWorkOrder, MaintenanceAsset, MaintenanceRequest
+    from app.models.maintenance import MaintenanceAsset, MaintenanceRequest, MaintenanceWorkOrder
+    from app.models.member import Member
 
 
 class Plot(Base):
@@ -60,7 +60,7 @@ class Plot(Base):
     __tablename__ = "plots"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
@@ -72,9 +72,9 @@ class Plot(Base):
     )
 
     # Location and size
-    block: Mapped[Optional[str]] = mapped_column(String(50))
-    size_sq_m: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
-    size_sq_f: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
+    block: Mapped[str | None] = mapped_column(String(50))
+    size_sq_m: Mapped[float | None] = mapped_column(Numeric(10, 2))
+    size_sq_f: Mapped[float | None] = mapped_column(Numeric(10, 2))
 
     # Property classification
     category: Mapped[str] = mapped_column(
@@ -82,7 +82,7 @@ class Plot(Base):
         nullable=False
     )  # residential, commercial
 
-    type: Mapped[Optional[str]] = mapped_column(String(50))
+    type: Mapped[str | None] = mapped_column(String(50))
     # detached, semi-detached, apartment
 
     # Status: available, occupied, maintenance
@@ -92,15 +92,15 @@ class Plot(Base):
     )
 
     # Zone association
-    zone_id: Mapped[Optional[int]] = mapped_column(
+    zone_id: Mapped[int | None] = mapped_column(
         ForeignKey("zones.id", ondelete="SET NULL")
     )
 
     # JSON fields for flexible data
-    coordinates: Mapped[Optional[dict]] = mapped_column(JSON)
+    coordinates: Mapped[dict | None] = mapped_column(JSON)
     # {"lat": float, "lng": float}
 
-    amenities: Mapped[Optional[list]] = mapped_column(JSON)
+    amenities: Mapped[list | None] = mapped_column(JSON)
     # ["pool", "gym", "garden"]
 
     # Timestamps
@@ -208,8 +208,8 @@ class PlotOwner(Base):
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
 
     # Date range
-    start_date: Mapped[Optional[date]] = mapped_column(Date)
-    end_date: Mapped[Optional[date]] = mapped_column(Date)
+    start_date: Mapped[date | None] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -264,11 +264,11 @@ class Tenant(Base):
 
     # Lease details
     lease_start: Mapped[date] = mapped_column(Date, nullable=False)
-    lease_end: Mapped[Optional[date]] = mapped_column(Date)
+    lease_end: Mapped[date | None] = mapped_column(Date)
 
     # Financial details
-    rent_amount: Mapped[Optional[float]] = mapped_column(Numeric(12, 2))
-    deposit_amount: Mapped[Optional[float]] = mapped_column(Numeric(12, 2))
+    rent_amount: Mapped[float | None] = mapped_column(Numeric(12, 2))
+    deposit_amount: Mapped[float | None] = mapped_column(Numeric(12, 2))
 
     # Status: active, inactive, ended
     status: Mapped[str] = mapped_column(
@@ -318,7 +318,7 @@ class Zone(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     code: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(String(500))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     created_at: Mapped[datetime] = mapped_column(
@@ -327,7 +327,7 @@ class Zone(Base):
     )
 
     # Relationships
-    plots: Mapped[List["Plot"]] = relationship(
+    plots: Mapped[list["Plot"]] = relationship(
         back_populates="zone",
         lazy="selectin"
     )

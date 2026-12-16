@@ -11,7 +11,7 @@ This module provides the Contribution API endpoints:
 All endpoints require authentication via JWT token and appropriate permissions.
 """
 
-from typing import Any, List, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,8 +29,8 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.finance import (
     ContributionCreate,
-    ContributionUpdate,
     ContributionResponse,
+    ContributionUpdate,
 )
 from app.services.contribution import ContributionService
 
@@ -38,15 +38,15 @@ from app.services.contribution import ContributionService
 router = APIRouter()
 
 
-@router.get("", response_model=List[ContributionResponse])
+@router.get("", response_model=list[ContributionResponse])
 async def get_contributions(
     request: Request,
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
-    estate_id: Optional[int] = None,
+    estate_id: int | None = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _perms: List[str] = Depends(require_permissions("contributions:read")),
+    _perms: list[str] = Depends(require_permissions("contributions:read")),
 ) -> Any:
     """
     Get all contributions.
@@ -75,7 +75,7 @@ async def get_contribution(
     contribution_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("contributions:read")),
+    _: list[str] = Depends(require_permissions("contributions:read")),
 ) -> Any:
     """
     Get contribution by ID.
@@ -115,7 +115,7 @@ async def create_contribution(
     contribution_data: ContributionCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("contributions:manage")),
+    _: list[str] = Depends(require_permissions("contributions:manage")),
 ) -> Any:
     """
     Create a new contribution.
@@ -155,7 +155,7 @@ async def create_contribution(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=type(e).__name__,
-        )
+        ) from e
 
 
 @router.put("/{contribution_id}", response_model=ContributionResponse)
@@ -164,7 +164,7 @@ async def update_contribution(
     contribution_data: ContributionUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("contributions:manage")),
+    _: list[str] = Depends(require_permissions("contributions:manage")),
 ) -> Any:
     """
     Update contribution data.
@@ -210,7 +210,7 @@ async def delete_contribution(
     contribution_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("contributions:manage")),
+    _: list[str] = Depends(require_permissions("contributions:manage")),
 ) -> None:
     """
     Delete a contribution.

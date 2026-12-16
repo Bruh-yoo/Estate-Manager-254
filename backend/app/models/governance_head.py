@@ -1,10 +1,10 @@
 """Governance models for meetings, resolutions, and board roles."""
 
-from datetime import datetime, date
-from typing import Optional, TYPE_CHECKING
+from datetime import date, datetime
+from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
-from sqlalchemy import String, DateTime, Date, Integer, Boolean, JSON, ForeignKey, func
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -26,15 +26,15 @@ class Meeting(Base):
     scheduled_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
-    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    location: Mapped[Optional[str]] = mapped_column(String(255))
-    agenda: Mapped[Optional[str]] = mapped_column(String(1000))
-    minutes_url: Mapped[Optional[str]] = mapped_column(String(500))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    location: Mapped[str | None] = mapped_column(String(255))
+    agenda: Mapped[str | None] = mapped_column(String(1000))
+    minutes_url: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(
         String(20), default="scheduled"
     )  # scheduled, in_progress, completed, cancelled
-    created_by: Mapped[Optional[UUID]] = mapped_column(
+    created_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id")
     )
     created_at: Mapped[datetime] = mapped_column(
@@ -65,13 +65,13 @@ class MeetingAttendee(Base):
     meeting_id: Mapped[int] = mapped_column(
         ForeignKey("meetings.id", ondelete="CASCADE")
     )
-    member_id: Mapped[Optional[UUID]] = mapped_column(
+    member_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("members.id")
     )
     status: Mapped[str] = mapped_column(
         String(20), default="invited"
     )  # invited, attended, absent
-    attended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    attended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -94,12 +94,12 @@ class Resolution(Base):
     __tablename__ = "resolutions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    meeting_id: Mapped[Optional[int]] = mapped_column(
+    meeting_id: Mapped[int | None] = mapped_column(
         ForeignKey("meetings.id")
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(1000))
-    resolution_type: Mapped[Optional[str]] = mapped_column(
+    description: Mapped[str | None] = mapped_column(String(1000))
+    resolution_type: Mapped[str | None] = mapped_column(
         String(50)
     )  # policy, financial, maintenance, security
     status: Mapped[str] = mapped_column(
@@ -174,9 +174,9 @@ class BoardRole(Base):
         String(50), nullable=False
     )  # chairperson, treasurer, secretary, etc.
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
-    end_date: Mapped[Optional[date]] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    permissions: Mapped[Optional[dict]] = mapped_column(JSON)
+    permissions: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

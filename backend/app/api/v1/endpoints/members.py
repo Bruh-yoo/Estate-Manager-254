@@ -11,7 +11,7 @@ This module provides the Member API endpoints:
 All endpoints require authentication via JWT token and appropriate permissions.
 """
 
-from typing import Any, List, Optional
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -28,9 +28,9 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.member import (
     MemberCreate,
-    MemberUpdate,
-    MemberResponse,
     MemberDetailResponse,
+    MemberResponse,
+    MemberUpdate,
 )
 from app.services.audit import AuditService
 from app.services.member import MemberService
@@ -72,15 +72,15 @@ def _member_detail_response(member) -> MemberDetailResponse:
     return response
 
 
-@router.get("", response_model=List[MemberResponse])
+@router.get("", response_model=list[MemberResponse])
 async def get_members(
     request: Request,
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
-    estate_id: Optional[int] = None,
+    estate_id: int | None = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _perms: List[str] = Depends(require_permissions("members:read")),
+    _perms: list[str] = Depends(require_permissions("members:read")),
 ) -> Any:
     """
     Get all members.
@@ -154,7 +154,7 @@ async def create_member(
     member_data: MemberCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("members:manage")),
+    _: list[str] = Depends(require_permissions("members:manage")),
 ) -> Any:
     """
     Create a new member.
@@ -194,7 +194,7 @@ async def create_member(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=type(e).__name__,
-        )
+        ) from e
 
 
 @router.put("/{member_id}", response_model=MemberResponse)
@@ -203,7 +203,7 @@ async def update_member(
     member_data: MemberUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("members:manage")),
+    _: list[str] = Depends(require_permissions("members:manage")),
 ) -> Any:
     """
     Update member data.
@@ -259,7 +259,7 @@ async def delete_member(
     member_id: UUID,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("members:manage")),
+    _: list[str] = Depends(require_permissions("members:manage")),
 ) -> None:
     """
     Delete a member.

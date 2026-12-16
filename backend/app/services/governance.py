@@ -3,7 +3,6 @@ Governance service - Meeting management, resolutions, voting, minutes.
 """
 
 from datetime import datetime
-from typing import List, Optional, Tuple
 from uuid import UUID
 
 from sqlalchemy import desc, func, select
@@ -12,18 +11,18 @@ from sqlalchemy.orm import selectinload
 
 from app.models.governance import (
     GovernanceMeeting,
+    GovernanceMinutes,
     GovernanceResolution,
     GovernanceVote,
-    GovernanceMinutes,
 )
 from app.schemas.governance import (
     GovernanceMeetingCreate,
     GovernanceMeetingUpdate,
+    GovernanceMinutesCreate,
+    GovernanceMinutesUpdate,
     GovernanceResolutionCreate,
     GovernanceResolutionUpdate,
     GovernanceVoteCreate,
-    GovernanceMinutesCreate,
-    GovernanceMinutesUpdate,
 )
 
 
@@ -54,7 +53,7 @@ class GovernanceService:
         await self.db.refresh(meeting)
         return meeting
 
-    async def get_meeting(self, meeting_id: int) -> Optional[GovernanceMeeting]:
+    async def get_meeting(self, meeting_id: int) -> GovernanceMeeting | None:
         """Get meeting by ID."""
         stmt = (
             select(GovernanceMeeting)
@@ -69,12 +68,12 @@ class GovernanceService:
 
     async def list_meetings(
         self,
-        meeting_type: Optional[str] = None,
-        status: Optional[str] = None,
+        meeting_type: str | None = None,
+        status: str | None = None,
         future_only: bool = False,
         skip: int = 0,
         limit: int = 100,
-    ) -> Tuple[List[GovernanceMeeting], int]:
+    ) -> tuple[list[GovernanceMeeting], int]:
         """List meetings with filtering."""
         query = select(GovernanceMeeting)
 
@@ -108,7 +107,7 @@ class GovernanceService:
 
     async def update_meeting(
         self, meeting_id: int, data: GovernanceMeetingUpdate
-    ) -> Optional[GovernanceMeeting]:
+    ) -> GovernanceMeeting | None:
         """Update meeting."""
         meeting = await self.get_meeting(meeting_id)
         if not meeting:
@@ -155,7 +154,7 @@ class GovernanceService:
         await self.db.refresh(resolution)
         return resolution
 
-    async def get_resolution(self, resolution_id: int) -> Optional[GovernanceResolution]:
+    async def get_resolution(self, resolution_id: int) -> GovernanceResolution | None:
         """Get resolution by ID."""
         stmt = (
             select(GovernanceResolution)
@@ -167,11 +166,11 @@ class GovernanceService:
 
     async def list_resolutions(
         self,
-        meeting_id: Optional[int] = None,
-        status: Optional[str] = None,
+        meeting_id: int | None = None,
+        status: str | None = None,
         skip: int = 0,
         limit: int = 100,
-    ) -> Tuple[List[GovernanceResolution], int]:
+    ) -> tuple[list[GovernanceResolution], int]:
         """List resolutions."""
         query = select(GovernanceResolution)
 
@@ -196,7 +195,7 @@ class GovernanceService:
 
     async def update_resolution(
         self, resolution_id: int, data: GovernanceResolutionUpdate
-    ) -> Optional[GovernanceResolution]:
+    ) -> GovernanceResolution | None:
         """Update resolution."""
         resolution = await self.get_resolution(resolution_id)
         if not resolution:
@@ -240,7 +239,7 @@ class GovernanceService:
         await self.db.refresh(vote)
         return vote
 
-    async def get_vote(self, vote_id: int) -> Optional[GovernanceVote]:
+    async def get_vote(self, vote_id: int) -> GovernanceVote | None:
         """Get vote by ID."""
         stmt = select(GovernanceVote).where(GovernanceVote.id == vote_id)
         result = await self.db.execute(stmt)
@@ -251,7 +250,7 @@ class GovernanceService:
         resolution_id: int,
         skip: int = 0,
         limit: int = 100,
-    ) -> Tuple[List[GovernanceVote], int]:
+    ) -> tuple[list[GovernanceVote], int]:
         """List votes for resolution."""
         query = select(GovernanceVote).where(GovernanceVote.resolution_id == resolution_id)
 
@@ -268,7 +267,7 @@ class GovernanceService:
 
     async def conclude_voting(
         self, resolution_id: int
-    ) -> Optional[GovernanceResolution]:
+    ) -> GovernanceResolution | None:
         """Conclude voting and determine result."""
         resolution = await self.get_resolution(resolution_id)
         if not resolution:
@@ -315,7 +314,7 @@ class GovernanceService:
         await self.db.refresh(minutes)
         return minutes
 
-    async def get_minutes(self, minutes_id: int) -> Optional[GovernanceMinutes]:
+    async def get_minutes(self, minutes_id: int) -> GovernanceMinutes | None:
         """Get minutes by ID."""
         stmt = select(GovernanceMinutes).where(GovernanceMinutes.id == minutes_id)
         result = await self.db.execute(stmt)
@@ -323,11 +322,11 @@ class GovernanceService:
 
     async def list_minutes(
         self,
-        meeting_id: Optional[int] = None,
+        meeting_id: int | None = None,
         approved_only: bool = False,
         skip: int = 0,
         limit: int = 100,
-    ) -> Tuple[List[GovernanceMinutes], int]:
+    ) -> tuple[list[GovernanceMinutes], int]:
         """List minutes."""
         query = select(GovernanceMinutes)
 
@@ -352,7 +351,7 @@ class GovernanceService:
 
     async def update_minutes(
         self, minutes_id: int, data: GovernanceMinutesUpdate
-    ) -> Optional[GovernanceMinutes]:
+    ) -> GovernanceMinutes | None:
         """Update minutes."""
         minutes = await self.get_minutes(minutes_id)
         if not minutes:
@@ -373,7 +372,7 @@ class GovernanceService:
 
     async def approve_minutes(
         self, minutes_id: int, user_id: UUID
-    ) -> Optional[GovernanceMinutes]:
+    ) -> GovernanceMinutes | None:
         """Approve minutes."""
         minutes = await self.get_minutes(minutes_id)
         if not minutes:

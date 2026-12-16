@@ -13,36 +13,36 @@ This module provides the AI API endpoints:
 - Document processing
 """
 
-import structlog
 from datetime import date, datetime
-from typing import Any, Optional
-from pydantic import BaseModel, Field, field_validator
+from typing import Any
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.agents import (
+    accounting_agent,
+    audit_agent,
+    collections_agent,
+    compliance_agent,
+    data_quality_agent,
+    finance_agent,
+    forecast_agent,
+    knowledge_agent,
+    risk_agent,
+)
+from app.ai.services import rag_service
 from app.core.deps import get_caller_estate_id, get_current_user, require_roles
 from app.core.limiter import limiter
 from app.db.session import get_db
 from app.models.user import User
-from app.ai.agents import (
-    accounting_agent,
-    data_quality_agent,
-    collections_agent,
-    finance_agent,
-    audit_agent,
-    compliance_agent,
-    risk_agent,
-    forecast_agent,
-    knowledge_agent,
-)
 from app.services.accounting_agent_context import build_accounting_snapshot
 from app.services.agent_dispatch import (
     REGISTRY_AGENT_IDS,
     build_control_center_insights,
     run_registry_agent,
 )
-from app.ai.services import rag_service
 
 # AI control center is staff-only (not residents/security gate officers).
 router = APIRouter(
@@ -61,7 +61,7 @@ class AIQueryRequest(BaseModel):
         max_length=1000,
         description="Query must be 3-1000 characters"
     )
-    context: Optional[dict] = Field(None, description="Optional context")
+    context: dict | None = Field(None, description="Optional context")
 
     @field_validator("query")
     @classmethod
@@ -76,20 +76,20 @@ class AIQueryResponse(BaseModel):
     """AI query response."""
 
     response: str
-    confidence: Optional[float] = None
-    sources: Optional[list] = None
+    confidence: float | None = None
+    sources: list | None = None
 
 
 class DataQualityRequest(BaseModel):
     """Data quality analysis request with validation."""
 
-    member_records: Optional[list[dict]] = Field(None, max_length=1000)
-    property_records: Optional[list[dict]] = Field(None, max_length=1000)
-    financial_records: Optional[list[dict]] = Field(None, max_length=1000)
+    member_records: list[dict] | None = Field(None, max_length=1000)
+    property_records: list[dict] | None = Field(None, max_length=1000)
+    financial_records: list[dict] | None = Field(None, max_length=1000)
 
     @field_validator("member_records", "property_records", "financial_records")
     @classmethod
-    def validate_records(cls, v: Optional[list]) -> Optional[list]:
+    def validate_records(cls, v: list | None) -> list | None:
         """Ensure records list is not too large."""
         if v is None:
             return v
@@ -102,7 +102,7 @@ class CollectionsRequest(BaseModel):
     """Collections analysis request."""
 
     overdue_payments: list[dict]
-    member_data: Optional[dict] = None
+    member_data: dict | None = None
 
 
 class CashFlowRequest(BaseModel):
@@ -130,29 +130,29 @@ class KnowledgeUploadRequest(BaseModel):
 class AgentRunRequest(BaseModel):
     """Optional payload when running an agent."""
 
-    params: Optional[dict] = Field(default_factory=dict)
+    params: dict | None = Field(default_factory=dict)
 
 
 class AccountingReviewRequest(BaseModel):
     """Books review as of a reporting date."""
 
-    as_of_date: Optional[date] = None
+    as_of_date: date | None = None
 
 
 class JournalEntryLine(BaseModel):
-    account_code: Optional[str] = None
+    account_code: str | None = None
     debit: float = 0
     credit: float = 0
 
 
 class JournalEntryReviewRequest(BaseModel):
-    description: Optional[str] = None
+    description: str | None = None
     lines: list[JournalEntryLine] = Field(default_factory=list, min_length=1)
 
 
 class PeriodCloseRequest(BaseModel):
     period_label: str = Field(..., min_length=1, max_length=120)
-    as_of_date: Optional[date] = None
+    as_of_date: date | None = None
 
 
 AGENT_REGISTRY = [
@@ -233,7 +233,7 @@ async def analyze_members(
         }
     except Exception:
         logger.exception("ai_analysis_failed")
-        raise HTTPException(status_code=500, detail="Analysis operation failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed") from None
 
 
 @router.post("/analyze/properties")
@@ -255,7 +255,7 @@ async def analyze_properties(
         }
     except Exception:
         logger.exception("ai_analysis_failed")
-        raise HTTPException(status_code=500, detail="Analysis operation failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed") from None
 
 
 @router.post("/analyze/financial")
@@ -277,7 +277,7 @@ async def analyze_financial(
         }
     except Exception:
         logger.exception("ai_analysis_failed")
-        raise HTTPException(status_code=500, detail="Analysis operation failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed") from None
 
 
 # ============================================================================
@@ -303,7 +303,7 @@ async def analyze_cash_flow(
         }
     except Exception:
         logger.exception("ai_analysis_failed")
-        raise HTTPException(status_code=500, detail="Analysis operation failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed") from None
 
 
 @router.post("/finance/health")
@@ -325,7 +325,7 @@ async def analyze_financial_health(
         }
     except Exception:
         logger.exception("ai_analysis_failed")
-        raise HTTPException(status_code=500, detail="Analysis operation failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed") from None
 
 
 # ============================================================================
@@ -359,7 +359,7 @@ async def run_accounting_controls(
         }
     except Exception:
         logger.exception("accounting_controls_failed")
-        raise HTTPException(status_code=500, detail="Control tests failed")
+        raise HTTPException(status_code=500, detail="Control tests failed") from None
 
 
 @router.post("/accounting/review")
@@ -380,7 +380,7 @@ async def review_accounting_books(
         }
     except Exception:
         logger.exception("accounting_review_failed")
-        raise HTTPException(status_code=500, detail="Books review failed")
+        raise HTTPException(status_code=500, detail="Books review failed") from None
 
 
 @router.post("/accounting/journal-entry")
@@ -398,7 +398,7 @@ async def review_journal_entry(
         return {"status": "success", "review": result}
     except Exception:
         logger.exception("journal_entry_review_failed")
-        raise HTTPException(status_code=500, detail="Journal entry review failed")
+        raise HTTPException(status_code=500, detail="Journal entry review failed") from None
 
 
 @router.post("/accounting/period-close")
@@ -423,7 +423,7 @@ async def accounting_period_close(
         }
     except Exception:
         logger.exception("period_close_failed")
-        raise HTTPException(status_code=500, detail="Period close planning failed")
+        raise HTTPException(status_code=500, detail="Period close planning failed") from None
 
 
 # ============================================================================
@@ -446,7 +446,7 @@ async def analyze_deliveries(
         }
     except Exception:
         logger.exception("ai_analysis_failed")
-        raise HTTPException(status_code=500, detail="Analysis operation failed")
+        raise HTTPException(status_code=500, detail="Analysis operation failed") from None
 
 
 @router.post("/collections/reminder")
@@ -470,7 +470,7 @@ async def generate_reminder(
         }
     except Exception:
         logger.exception("ai_operation_failed")
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 # ============================================================================
@@ -480,7 +480,7 @@ async def generate_reminder(
 @router.post("/audit/transactions")
 async def audit_transactions(
     transactions: list[dict],
-    period: Optional[str] = None,
+    period: str | None = None,
     _: Any = Depends(get_current_user),
 ) -> Any:
     """
@@ -494,7 +494,7 @@ async def audit_transactions(
         }
     except Exception:
         logger.exception("ai_audit_failed")
-        raise HTTPException(status_code=500, detail="Audit operation failed")
+        raise HTTPException(status_code=500, detail="Audit operation failed") from None
 
 
 @router.post("/audit/members")
@@ -513,7 +513,7 @@ async def audit_members(
         }
     except Exception:
         logger.exception("ai_audit_failed")
-        raise HTTPException(status_code=500, detail="Audit operation failed")
+        raise HTTPException(status_code=500, detail="Audit operation failed") from None
 
 
 # ============================================================================
@@ -536,7 +536,7 @@ async def check_data_protection(
         }
     except Exception:
         logger.exception("ai_compliance_failed")
-        raise HTTPException(status_code=500, detail="Compliance operation failed")
+        raise HTTPException(status_code=500, detail="Compliance operation failed") from None
 
 
 @router.post("/compliance/financial")
@@ -555,7 +555,7 @@ async def check_financial_compliance(
         }
     except Exception:
         logger.exception("ai_compliance_failed")
-        raise HTTPException(status_code=500, detail="Compliance operation failed")
+        raise HTTPException(status_code=500, detail="Compliance operation failed") from None
 
 
 # ============================================================================
@@ -578,7 +578,7 @@ async def predict_payment_default(
         }
     except Exception:
         logger.exception("ai_risk_assessment_failed")
-        raise HTTPException(status_code=500, detail="Risk assessment failed")
+        raise HTTPException(status_code=500, detail="Risk assessment failed") from None
 
 
 @router.post("/risk/security")
@@ -597,7 +597,7 @@ async def assess_security_risk(
         }
     except Exception:
         logger.exception("ai_risk_assessment_failed")
-        raise HTTPException(status_code=500, detail="Risk assessment failed")
+        raise HTTPException(status_code=500, detail="Risk assessment failed") from None
 
 
 # ============================================================================
@@ -623,7 +623,7 @@ async def forecast_cash_flow(
         }
     except Exception:
         logger.exception("ai_forecast_failed")
-        raise HTTPException(status_code=500, detail="Forecast generation failed")
+        raise HTTPException(status_code=500, detail="Forecast generation failed") from None
 
 
 @router.post("/forecast/collections")
@@ -642,7 +642,7 @@ async def forecast_collections(
         }
     except Exception:
         logger.exception("ai_forecast_failed")
-        raise HTTPException(status_code=500, detail="Forecast generation failed")
+        raise HTTPException(status_code=500, detail="Forecast generation failed") from None
 
 
 @router.post("/forecast/member-growth")
@@ -665,7 +665,7 @@ async def forecast_member_growth(
         }
     except Exception:
         logger.exception("ai_forecast_failed")
-        raise HTTPException(status_code=500, detail="Forecast generation failed")
+        raise HTTPException(status_code=500, detail="Forecast generation failed") from None
 
 
 # ============================================================================
@@ -709,7 +709,7 @@ async def run_agent(
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 # ============================================================================
@@ -765,9 +765,9 @@ async def upload_knowledge(
         )
         return {"status": "success", **result}
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=type(e).__name__)
+        raise HTTPException(status_code=400, detail=type(e).__name__) from e
     except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 @router.get("/knowledge/documents")
@@ -784,7 +784,7 @@ async def list_knowledge_documents(
             "documents": documents,
         }
     except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 @router.post("/knowledge/search")
@@ -792,7 +792,7 @@ async def list_knowledge_documents(
 async def search_knowledge(
     request: Request,
     query: str = Query(..., min_length=1),
-    categories: Optional[list[str]] = Query(None),
+    categories: list[str] | None = Query(None),
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """Search the knowledge base using RAG retrieval."""
@@ -808,7 +808,7 @@ async def search_knowledge(
             "results": structured,
         }
     except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 @router.post("/knowledge/faq")
@@ -816,7 +816,7 @@ async def search_knowledge(
 async def generate_faq(
     request: Request,
     topic: str,
-    context: Optional[str] = None,
+    context: str | None = None,
     _: Any = Depends(get_current_user),
 ) -> Any:
     """
@@ -829,7 +829,7 @@ async def generate_faq(
             "faq": faq,
         }
     except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 # ============================================================================
@@ -854,4 +854,4 @@ async def summarize_document(
             "summary": summary,
         }
     except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None

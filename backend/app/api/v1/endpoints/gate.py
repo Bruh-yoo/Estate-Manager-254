@@ -2,7 +2,7 @@
 Gate Control API endpoints.
 """
 
-from typing import Any, List, Optional
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -34,7 +34,7 @@ async def grant_access(
     data: GateAccessCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Grant gate access to a person or vehicle.
 
@@ -43,7 +43,7 @@ async def grant_access(
     vector. Resident visitor pre-registration uses POST /visitor/register.
     """
     service = DomainServicesHub(db)
-    member_uuid: Optional[UUID] = None
+    member_uuid: UUID | None = None
     if data.member_id:
         if isinstance(data.member_id, UUID):
             member_uuid = data.member_id
@@ -70,7 +70,7 @@ async def validate_access(
     data: GateAccessValidation,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Validate gate access and log the attempt.
 
@@ -102,13 +102,13 @@ async def validate_access(
 
 @router.get("/logs", response_model=dict)
 async def list_access_logs(
-    access_id: Optional[int] = Query(None),
+    access_id: int | None = Query(None),
     granted_only: bool = Query(False, description="Filter to granted-only logs"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """List gate access logs.
 

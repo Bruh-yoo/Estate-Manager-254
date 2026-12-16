@@ -65,6 +65,24 @@ target-version = ['py311']
 profile = "black"
 line_length = 100
 
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF", "N"]
+ignore = [
+    "B008",   # FastAPI Depends()/Query()/Body() in route parameter defaults
+    "E501",   # Allow long SQL strings, docstrings, and URLs
+    "RUF022", # Grouped section comments inside __all__
+    "SIM105", # Explicit try/except/pass with comments in migrations/services
+]
+
+[tool.ruff.lint.per-file-ignores]
+"alembic/*.py" = ["E402"]
+"alembic/**/*.py" = ["E402"]
+"scripts/**/*.py" = ["E402"]
+
 [tool.mypy]
 python_version = "3.11"
 warn_return_any = true

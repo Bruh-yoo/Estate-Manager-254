@@ -20,16 +20,16 @@ Tables:
 """
 
 from datetime import datetime
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     DateTime,
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
     Text,
     func,
@@ -43,7 +43,7 @@ if TYPE_CHECKING:
 
 
 # ---------------------------------------------------------------------------
-# Phase 1 models – Physical security
+# Phase 1 models - Physical security
 # ---------------------------------------------------------------------------
 
 
@@ -53,19 +53,19 @@ class Camera(Base):
     __tablename__ = "cameras"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(500))
-    rtsp_url: Mapped[Optional[str]] = mapped_column(String(500))
-    onvif_url: Mapped[Optional[str]] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(String(500))
+    rtsp_url: Mapped[str | None] = mapped_column(String(500))
+    onvif_url: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(
         String(20), default="active"
     )  # active, inactive, maintenance
     is_ptz: Mapped[bool] = mapped_column(Boolean, default=False)
-    capabilities: Mapped[Optional[dict]] = mapped_column(JSON)
+    capabilities: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -88,19 +88,19 @@ class GateEntry(Base):
     __tablename__ = "gate_entries"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    member_id: Mapped[Optional[UUID]] = mapped_column(
+    member_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("members.id")
     )
-    vehicle_number: Mapped[Optional[str]] = mapped_column(String(50))
+    vehicle_number: Mapped[str | None] = mapped_column(String(50))
     entry_time: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
-    exit_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    exit_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_inbound: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    method: Mapped[Optional[str]] = mapped_column(
+    method: Mapped[str | None] = mapped_column(
         String(50)
     )  # rfid, qr, manual, anpr
     created_at: Mapped[datetime] = mapped_column(
@@ -128,7 +128,7 @@ class PatrolLog(Base):
     __tablename__ = "patrol_logs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
@@ -141,16 +141,16 @@ class PatrolLog(Base):
         DateTime(timezone=True), nullable=False, default=func.now()
     )
     is_complete: Mapped[bool] = mapped_column(Boolean, default=False)
-    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Legacy Phase-1 fields (kept optional for backward compatibility)
-    guard_id: Mapped[Optional[UUID]] = mapped_column(
+    guard_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id")
     )
-    route_name: Mapped[Optional[str]] = mapped_column(String(100))
-    start_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    end_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    checkpoints: Mapped[Optional[dict]] = mapped_column(JSON)
+    route_name: Mapped[str | None] = mapped_column(String(100))
+    start_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checkpoints: Mapped[dict | None] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(
         String(20), default="in_progress"
     )  # in_progress, completed, missed
@@ -164,7 +164,7 @@ class PatrolLog(Base):
 
 
 # ---------------------------------------------------------------------------
-# Phase 2 models – Incident management & operations
+# Phase 2 models - Incident management & operations
 # ---------------------------------------------------------------------------
 
 
@@ -179,12 +179,12 @@ class SecurityIncident(Base):
     __tablename__ = "security_incidents"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
-    # Retained from Phase 1 – optional link to a camera
-    camera_id: Mapped[Optional[int]] = mapped_column(
+    # Retained from Phase 1 - optional link to a camera
+    camera_id: Mapped[int | None] = mapped_column(
         ForeignKey("cameras.id"), nullable=True, index=True
     )
 
@@ -217,14 +217,14 @@ class SecurityIncident(Base):
     evidence_count: Mapped[int] = mapped_column(Integer, default=0)
     witness_count: Mapped[int] = mapped_column(Integer, default=0)
 
-    assigned_to: Mapped[Optional[UUID]] = mapped_column(
+    assigned_to: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
-    resolved_at: Mapped[Optional[datetime]] = mapped_column(
+    resolved_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    resolution_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    resolution_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False, index=True
@@ -259,7 +259,7 @@ class SecurityAlert(Base):
     __tablename__ = "security_alerts"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    incident_id: Mapped[Optional[int]] = mapped_column(
+    incident_id: Mapped[int | None] = mapped_column(
         ForeignKey("security_incidents.id", ondelete="CASCADE"), nullable=True, index=True
     )
 
@@ -277,18 +277,18 @@ class SecurityAlert(Base):
     # manual, automated, ai_detection
 
     is_acknowledged: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
-    acknowledged_by: Mapped[Optional[UUID]] = mapped_column(
+    acknowledged_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    acknowledged_at: Mapped[Optional[datetime]] = mapped_column(
+    acknowledged_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
 
     is_escalated: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
-    escalated_to: Mapped[Optional[UUID]] = mapped_column(
+    escalated_to: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    escalation_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    escalation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False, index=True
@@ -330,8 +330,8 @@ class SecurityResponse(Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
-    is_effective: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
-    effectiveness_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_effective: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    effectiveness_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False, index=True
@@ -364,14 +364,14 @@ class SecurityLog(Base):
 
     entity_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
 
-    actor_id: Mapped[Optional[UUID]] = mapped_column(
+    actor_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
-    details: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    changes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # JSON
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    changes: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
 
-    ip_address: Mapped[Optional[str]] = mapped_column(String(45), nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False, index=True

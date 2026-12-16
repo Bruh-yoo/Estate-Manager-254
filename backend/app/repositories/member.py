@@ -4,14 +4,13 @@ Member repository for data access.
 This module provides the repository for Member model operations.
 """
 
-from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.finance import Contribution, Payment
 from app.models.member import Member
-from app.models.finance import Payment, Contribution
 from app.repositories.base import SQLAlchemyRepository
 from app.schemas.member import MemberCreate, MemberUpdate
 
@@ -25,12 +24,12 @@ class MemberRepository(SQLAlchemyRepository[Member, MemberCreate, MemberUpdate])
         """Initialize member repository."""
         super().__init__(db, Member)
 
-    async def get_by_user_id(self, user_id: UUID) -> Optional[Member]:
+    async def get_by_user_id(self, user_id: UUID) -> Member | None:
         """Get member by user ID."""
         result = await self.db.execute(select(Member).where(Member.id == user_id))
         return result.scalar_one_or_none()
 
-    async def get_by_member_number(self, member_number: str) -> Optional[Member]:
+    async def get_by_member_number(self, member_number: str) -> Member | None:
         """Get member by member number."""
         result = await self.db.execute(
             select(Member).where(Member.member_number == member_number)

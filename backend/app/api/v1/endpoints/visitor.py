@@ -7,7 +7,7 @@ This module provides visitor management endpoints:
 - Visitor check-out (security role required)
 """
 
-from typing import Any, List
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -23,9 +23,9 @@ from app.db.session import get_db
 from app.models.user import User
 from app.models.visitor import VisitorRegistration
 from app.schemas.combined_modules import (
+    VisitorLogResponse,
     VisitorRegistrationCreate,
     VisitorRegistrationResponse,
-    VisitorLogResponse,
 )
 from app.services.combined_services import DomainServicesHub
 
@@ -63,7 +63,7 @@ async def check_in_visitor(
     registration_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Check in a visitor.
 
@@ -92,7 +92,7 @@ async def check_out_visitor(
     registration_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles("security", "admin", "superadmin")),
+    _: list[str] = Depends(require_roles("security", "admin", "superadmin")),
 ) -> Any:
     """Check out a visitor.
 

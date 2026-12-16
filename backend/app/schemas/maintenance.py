@@ -11,12 +11,10 @@ The schemas cover:
 - Assets
 """
 
-from datetime import datetime, date
-from typing import Optional
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
-
 
 # =========================================================================
 # Maintenance Request Schemas
@@ -38,12 +36,12 @@ class MaintenanceRequestBase(BaseModel):
     """
 
     plot_id: int
-    member_id: Optional[UUID] = None
-    estate_id: Optional[int] = None
+    member_id: UUID | None = None
+    estate_id: int | None = None
     category: str = Field(..., max_length=50)  # plumbing, electrical, hvac, etc.
-    priority: Optional[str] = "medium"  # low, medium, high, urgent
+    priority: str | None = "medium"  # low, medium, high, urgent
     title: str = Field(..., max_length=255)
-    description: Optional[str] = None
+    description: str | None = None
 
 
 class MaintenanceRequestCreate(MaintenanceRequestBase):
@@ -53,17 +51,17 @@ class MaintenanceRequestCreate(MaintenanceRequestBase):
 class MaintenanceRequestUpdate(BaseModel):
     """Maintenance request update schema."""
 
-    plot_id: Optional[int] = None
-    member_id: Optional[UUID] = None
-    estate_id: Optional[int] = None
-    category: Optional[str] = None
-    priority: Optional[str] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    status: Optional[str] = None
-    scheduled_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
-    photo_urls: Optional[list] = None
+    plot_id: int | None = None
+    member_id: UUID | None = None
+    estate_id: int | None = None
+    category: str | None = None
+    priority: str | None = None
+    title: str | None = None
+    description: str | None = None
+    status: str | None = None
+    scheduled_at: datetime | None = None
+    completed_at: datetime | None = None
+    photo_urls: list | None = None
 
 
 class MaintenanceRequestResponse(MaintenanceRequestBase):
@@ -71,11 +69,11 @@ class MaintenanceRequestResponse(MaintenanceRequestBase):
 
     id: int
     status: str = "submitted"
-    scheduled_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
-    cost: Optional[float] = None
-    vendor_id: Optional[int] = None
-    photo_urls: Optional[list] = None
+    scheduled_at: datetime | None = None
+    completed_at: datetime | None = None
+    cost: float | None = None
+    vendor_id: int | None = None
+    photo_urls: list | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -101,12 +99,12 @@ class WorkOrderBase(BaseModel):
         priority: Priority level
     """
 
-    request_id: Optional[int] = None
+    request_id: int | None = None
     plot_id: int
-    vendor_id: Optional[int] = None
+    vendor_id: int | None = None
     title: str = Field(..., max_length=255)
-    description: Optional[str] = None
-    priority: Optional[str] = "medium"
+    description: str | None = None
+    priority: str | None = "medium"
 
 
 class WorkOrderCreate(WorkOrderBase):
@@ -116,16 +114,16 @@ class WorkOrderCreate(WorkOrderBase):
 class WorkOrderUpdate(BaseModel):
     """Work order update schema."""
 
-    plot_id: Optional[int] = None
-    vendor_id: Optional[int] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    priority: Optional[str] = None
-    status: Optional[str] = None
-    assigned_at: Optional[datetime] = None
-    started_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
-    cost: Optional[float] = None
+    plot_id: int | None = None
+    vendor_id: int | None = None
+    title: str | None = None
+    description: str | None = None
+    priority: str | None = None
+    status: str | None = None
+    assigned_at: datetime | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    cost: float | None = None
 
 
 class WorkOrderResponse(WorkOrderBase):
@@ -133,10 +131,10 @@ class WorkOrderResponse(WorkOrderBase):
 
     id: int
     status: str = "pending"
-    assigned_at: Optional[datetime] = None
-    started_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
-    cost: Optional[float] = None
+    assigned_at: datetime | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    cost: float | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -162,10 +160,10 @@ class VendorBase(BaseModel):
     """
 
     name: str = Field(..., max_length=255)
-    contact_person: Optional[str] = None
-    phone: Optional[str] = None
-    email: Optional[str] = None
-    services: Optional[list] = None
+    contact_person: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    services: list | None = None
 
 
 class VendorCreate(VendorBase):
@@ -175,13 +173,13 @@ class VendorCreate(VendorBase):
 class VendorUpdate(BaseModel):
     """Vendor update schema."""
 
-    name: Optional[str] = None
-    contact_person: Optional[str] = None
-    phone: Optional[str] = None
-    email: Optional[str] = None
-    services: Optional[list] = None
-    is_active: Optional[bool] = None
-    rating: Optional[float] = None
+    name: str | None = None
+    contact_person: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    services: list | None = None
+    is_active: bool | None = None
+    rating: float | None = None
 
 
 class VendorResponse(VendorBase):
@@ -189,7 +187,7 @@ class VendorResponse(VendorBase):
 
     id: int
     is_active: bool = True
-    rating: Optional[float] = None
+    rating: float | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -214,12 +212,12 @@ class AssetBase(BaseModel):
         warranty_end: Warranty expiration
     """
 
-    plot_id: Optional[int] = None
+    plot_id: int | None = None
     name: str = Field(..., max_length=255)
     asset_type: str = Field(..., max_length=50)  # elevator, pump, etc.
-    serial_number: Optional[str] = None
-    purchase_date: Optional[date] = None
-    warranty_end: Optional[date] = None
+    serial_number: str | None = None
+    purchase_date: date | None = None
+    warranty_end: date | None = None
 
 
 class AssetCreate(AssetBase):
@@ -229,26 +227,26 @@ class AssetCreate(AssetBase):
 class AssetUpdate(BaseModel):
     """Asset update schema."""
 
-    plot_id: Optional[int] = None
-    name: Optional[str] = None
-    asset_type: Optional[str] = None
-    serial_number: Optional[str] = None
-    purchase_date: Optional[date] = None
-    warranty_end: Optional[date] = None
-    last_service: Optional[date] = None
-    next_service: Optional[date] = None
-    status: Optional[str] = None
-    notes: Optional[str] = None
+    plot_id: int | None = None
+    name: str | None = None
+    asset_type: str | None = None
+    serial_number: str | None = None
+    purchase_date: date | None = None
+    warranty_end: date | None = None
+    last_service: date | None = None
+    next_service: date | None = None
+    status: str | None = None
+    notes: str | None = None
 
 
 class AssetResponse(AssetBase):
     """Asset response schema."""
 
     id: int
-    last_service: Optional[date] = None
-    next_service: Optional[date] = None
+    last_service: date | None = None
+    next_service: date | None = None
     status: str = "active"
-    maintenance_history: Optional[list] = None
+    maintenance_history: list | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

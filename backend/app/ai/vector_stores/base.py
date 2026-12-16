@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 
 @dataclass
@@ -11,7 +11,7 @@ class VectorStoreConfig:
 
     provider: str = "weaviate"  # weaviate or chroma
     url: str = "http://localhost:8080"
-    api_key: Optional[str] = None
+    api_key: str | None = None
     timeout: int = 30
     batch_size: int = 100
     embedding_dim: int = 1536  # OpenAI text-embedding-ada-002
@@ -92,8 +92,8 @@ class VectorStore(ABC):
         collection: str,
         query_vector: list[float],
         k: int = 5,
-        filters: Optional[dict[str, Any]] = None,
-        score_threshold: Optional[float] = None,
+        filters: dict[str, Any] | None = None,
+        score_threshold: float | None = None,
     ) -> list[dict[str, Any]]:
         """
         Similarity search in collection.
@@ -120,7 +120,7 @@ class VectorStore(ABC):
         self,
         collection: str,
         vector_id: str,
-    ) -> Optional[dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """Get vector by ID."""
         pass
 
@@ -134,6 +134,7 @@ class VectorStore(ABC):
         """Delete entire collection."""
         pass
 
+    @abstractmethod
     async def close(self) -> None:
         """Close connections and cleanup resources."""
         pass

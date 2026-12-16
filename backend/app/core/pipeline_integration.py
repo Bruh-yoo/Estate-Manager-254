@@ -3,14 +3,14 @@ PHASE 0-3 PIPELINE INTEGRATION CONFIGURATION
 Complete pipeline configuration ensuring all phases are properly connected
 """
 
-from typing import List, Dict, Any
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
+from typing import Any, ClassVar
 
 # ==================== PHASE DEFINITIONS ====================
 
 
-class PhaseStatus(str, Enum):
+class PhaseStatus(StrEnum):
     """Phase completion status"""
     FOUNDATION = "foundation"  # Phase 0
     ARCHITECTURE = "architecture"  # Phase 1
@@ -24,11 +24,11 @@ class PhaseConfig:
     name: str
     status: PhaseStatus
     description: str
-    modules: List[str]
-    tables: List[str]
-    endpoints: List[str]
-    migrations: List[str]
-    dependencies: List[str]
+    modules: list[str]
+    tables: list[str]
+    endpoints: list[str]
+    migrations: list[str]
+    dependencies: list[str]
     completion_percentage: int
 
 
@@ -276,7 +276,7 @@ PHASE_3_CONFIG = PhaseConfig(
 class PipelineConfig:
     """Master pipeline configuration"""
 
-    phases = [PHASE_0_CONFIG, PHASE_1_CONFIG, PHASE_2_CONFIG, PHASE_3_CONFIG]
+    phases: ClassVar[list[PhaseConfig]] = [PHASE_0_CONFIG, PHASE_1_CONFIG, PHASE_2_CONFIG, PHASE_3_CONFIG]
 
     @classmethod
     def get_phase(cls, phase_num: int) -> PhaseConfig:
@@ -286,12 +286,12 @@ class PipelineConfig:
         raise ValueError(f"Invalid phase number: {phase_num}")
 
     @classmethod
-    def get_all_phases(cls) -> List[PhaseConfig]:
+    def get_all_phases(cls) -> list[PhaseConfig]:
         """Get all phase configurations"""
         return cls.phases
 
     @classmethod
-    def get_all_modules(cls) -> List[str]:
+    def get_all_modules(cls) -> list[str]:
         """Get all modules across all phases"""
         all_modules = []
         for phase in cls.phases:
@@ -299,7 +299,7 @@ class PipelineConfig:
         return all_modules
 
     @classmethod
-    def get_all_tables(cls) -> List[str]:
+    def get_all_tables(cls) -> list[str]:
         """Get all database tables across all phases"""
         all_tables = []
         for phase in cls.phases:
@@ -307,7 +307,7 @@ class PipelineConfig:
         return all_tables
 
     @classmethod
-    def get_all_endpoints(cls) -> List[str]:
+    def get_all_endpoints(cls) -> list[str]:
         """Get all endpoints across all phases"""
         all_endpoints = []
         for phase in cls.phases:
@@ -315,7 +315,7 @@ class PipelineConfig:
         return all_endpoints
 
     @classmethod
-    def get_all_migrations(cls) -> List[str]:
+    def get_all_migrations(cls) -> list[str]:
         """Get all migrations across all phases"""
         all_migrations = []
         for phase in cls.phases:
@@ -323,7 +323,7 @@ class PipelineConfig:
         return all_migrations
 
     @classmethod
-    def get_pipeline_status(cls) -> Dict[str, Any]:
+    def get_pipeline_status(cls) -> dict[str, Any]:
         """Get overall pipeline status"""
         return {
             "total_phases": len(cls.phases),
@@ -349,7 +349,7 @@ class PipelineConfig:
         }
 
     @classmethod
-    def verify_phase_dependencies(cls) -> Dict[str, bool]:
+    def verify_phase_dependencies(cls) -> dict[str, bool]:
         """Verify all phase dependencies are satisfied"""
         results = {}
         for i, phase in enumerate(cls.phases):
@@ -364,7 +364,7 @@ class PipelineConfig:
         return results
 
     @classmethod
-    def get_deployment_order(cls) -> List[int]:
+    def get_deployment_order(cls) -> list[int]:
         """Get phases in correct deployment order"""
         return list(range(len(cls.phases)))
 
@@ -398,7 +398,7 @@ EXPECTED_MIGRATION_COUNT = {
 
 # ==================== HEALTH CHECK FUNCTIONS ====================
 
-def verify_pipeline_integrity() -> Dict[str, Any]:
+def verify_pipeline_integrity() -> dict[str, Any]:
     """Verify complete pipeline integrity"""
     return {
         "status": "healthy",

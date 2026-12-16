@@ -1,7 +1,7 @@
 """Minimal runtime smoke tests (runnable on SQLite)."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from httpx import AsyncClient
@@ -58,7 +58,7 @@ async def test_create_incident_minimal(client: AsyncClient, db: AsyncSession):
         "severity": "medium",
         "location": "Main Gate",
         "description": "Test",
-        "occurred_at": datetime.now(timezone.utc).isoformat(),
+        "occurred_at": datetime.now(UTC).isoformat(),
         "witness_count": 0,
         "evidence_count": 0,
     }

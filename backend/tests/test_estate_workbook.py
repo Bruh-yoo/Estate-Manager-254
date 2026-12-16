@@ -8,8 +8,8 @@ from app.excel.estate_workbook import (
     ConsolidatedPlotRow,
     normalize_resident_flag,
     occupancy_type_for_row,
-    plot_status_for_occupancy,
     parse_estate_workbook,
+    plot_status_for_occupancy,
 )
 
 ROOT = Path(__file__).resolve().parents[2]

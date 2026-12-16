@@ -12,7 +12,6 @@ All schemas follow the standardized response envelope format:
 }
 """
 
-from typing import Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -123,7 +122,7 @@ class RegisterRequest(BaseModel):
     """
 
     email: EmailStr
-    phone: Optional[str] = Field(None, max_length=20)
+    phone: str | None = Field(None, max_length=20)
     password: str = Field(
         ...,
         min_length=8,

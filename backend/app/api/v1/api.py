@@ -11,33 +11,33 @@ The API follows RESTful conventions:
 - PUT /resource/{id} - Update resource
 - DELETE /resource/{id} - Delete resource
 """
-from app.api.v1.endpoints import health_ai
+from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
-    auth,
-    members,
-    properties,
-    contributions,
-    payments,
-    finance,
-    maintenance,
-    security,
-    governance,
-    ai,
-    excel,
-    quickbooks,
-    advanced_ai,
-    password_reset,
-    visitor,
-    communications,
-    gate,
-    ai_estategpt,
-    estates,
-    dashboard,
-    audit,
     admin,
+    advanced_ai,
+    ai,
+    ai_estategpt,
+    audit,
+    auth,
+    communications,
+    contributions,
+    dashboard,
+    estates,
+    excel,
+    finance,
+    gate,
+    governance,
+    health_ai,
+    maintenance,
+    members,
+    password_reset,
+    payments,
+    properties,
+    quickbooks,
+    security,
+    visitor,
 )
-from fastapi import APIRouter
 
 # Create the main API router
 # All routes from included routers will be prefixed with /api/v1

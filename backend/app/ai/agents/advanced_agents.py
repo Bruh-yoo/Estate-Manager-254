@@ -10,7 +10,7 @@ references only — do not wire new endpoints to ``advanced_*_agent`` singletons
 import logging
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from sqlalchemy import JSON, Column, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.dialects.postgresql import UUID
@@ -138,7 +138,7 @@ class AICollectionEvent(Base):
 class CollectionsAgent(BaseAIAgent):
     """Manages outstanding collections and recovery"""
 
-    async def execute(self, member_id: int, **kwargs) -> Dict[str, Any]:  # type: ignore[override]
+    async def execute(self, member_id: int, **kwargs) -> dict[str, Any]:  # type: ignore[override]
         """Execute collections analysis"""
         if not await self.validate_inputs(member_id=member_id, **kwargs):
             return {"error": "Invalid inputs"}
@@ -157,7 +157,7 @@ class CollectionsAgent(BaseAIAgent):
         """Validate input parameters"""
         return member_id is not None and member_id > 0
 
-    async def analyze_arrears(self, member_id: int) -> Dict[str, Any]:
+    async def analyze_arrears(self, member_id: int) -> dict[str, Any]:
         """
         Analyze outstanding arrears for a member.
 
@@ -194,7 +194,7 @@ class CollectionsAgent(BaseAIAgent):
         # - Economic indicators
         return 0.75
 
-    async def recommend_collection_strategy(self, member_id: int) -> Dict[str, Any]:
+    async def recommend_collection_strategy(self, member_id: int) -> dict[str, Any]:
         """
         Recommend collection strategy based on member profile.
 
@@ -229,7 +229,7 @@ class CollectionsAgent(BaseAIAgent):
             "estimated_recovery_rate": 0.65,
         }
 
-    async def generate_recovery_plan(self, member_id: int) -> Dict[str, Any]:
+    async def generate_recovery_plan(self, member_id: int) -> dict[str, Any]:
         """
         Generate detailed recovery plan with timeline.
 
@@ -264,7 +264,7 @@ class CollectionsAgent(BaseAIAgent):
             "success_probability": 0.65,
         }
 
-    async def track_collection_effectiveness(self, strategy_id: int) -> Dict[str, Any]:
+    async def track_collection_effectiveness(self, strategy_id: int) -> dict[str, Any]:
         """Track effectiveness of collection strategy"""
         return {
             "strategy_id": strategy_id,
@@ -281,7 +281,7 @@ class CollectionsAgent(BaseAIAgent):
 class ComplianceAgent(BaseAIAgent):
     """Monitors regulatory compliance across operations"""
 
-    async def execute(self, **kwargs) -> Dict[str, Any]:  # type: ignore[override]
+    async def execute(self, **kwargs) -> dict[str, Any]:  # type: ignore[override]
         """Execute compliance audit"""
         audit = {
             "compliance_status": await self.audit_compliance_status(),
@@ -295,7 +295,7 @@ class ComplianceAgent(BaseAIAgent):
     async def validate_inputs(self, **kwargs) -> bool:  # type: ignore[override]
         return True
 
-    async def audit_compliance_status(self) -> Dict[str, Any]:
+    async def audit_compliance_status(self) -> dict[str, Any]:
         """Audit overall compliance status"""
         return {
             "overall_status": "85% compliant",
@@ -309,7 +309,7 @@ class ComplianceAgent(BaseAIAgent):
             ],
         }
 
-    async def identify_violations(self) -> List[Dict[str, Any]]:
+    async def identify_violations(self) -> list[dict[str, Any]]:
         """Identify compliance violations"""
         return [
             {
@@ -330,7 +330,7 @@ class ComplianceAgent(BaseAIAgent):
             },
         ]
 
-    async def recommend_remediation(self, violation_id: Optional[int] = None) -> Dict[str, Any]:
+    async def recommend_remediation(self, violation_id: int | None = None) -> dict[str, Any]:
         """Recommend remediation steps"""
         return {
             "remediation_plan": [
@@ -360,7 +360,7 @@ class ComplianceAgent(BaseAIAgent):
 class RiskAssessmentAgent(BaseAIAgent):
     """Comprehensive risk analysis across operations"""
 
-    async def execute(self, **kwargs) -> Dict[str, Any]:  # type: ignore[override]
+    async def execute(self, **kwargs) -> dict[str, Any]:  # type: ignore[override]
         """Execute comprehensive risk assessment"""
         assessment = {
             "financial_risks": await self.assess_financial_risk(),
@@ -375,7 +375,7 @@ class RiskAssessmentAgent(BaseAIAgent):
     async def validate_inputs(self, **kwargs) -> bool:  # type: ignore[override]
         return True
 
-    async def assess_financial_risk(self) -> Dict[str, Any]:
+    async def assess_financial_risk(self) -> dict[str, Any]:
         """Assess financial risks"""
         return {
             "liquidity_risk": 0.45,
@@ -397,7 +397,7 @@ class RiskAssessmentAgent(BaseAIAgent):
             ],
         }
 
-    async def assess_operational_risk(self) -> Dict[str, Any]:
+    async def assess_operational_risk(self) -> dict[str, Any]:
         """Assess operational risks"""
         return {
             "process_risk": 0.35,
@@ -413,7 +413,7 @@ class RiskAssessmentAgent(BaseAIAgent):
             ],
         }
 
-    async def assess_market_risk(self) -> Dict[str, Any]:
+    async def assess_market_risk(self) -> dict[str, Any]:
         """Assess market and external risks"""
         return {
             "market_volatility": 0.35,
@@ -429,7 +429,7 @@ class RiskAssessmentAgent(BaseAIAgent):
             ],
         }
 
-    async def generate_risk_scorecard(self) -> Dict[str, Any]:
+    async def generate_risk_scorecard(self) -> dict[str, Any]:
         """Generate comprehensive risk scorecard"""
         return {
             "overall_risk_score": 0.48,
@@ -455,7 +455,7 @@ class RiskAssessmentAgent(BaseAIAgent):
 class ForecastingAgent(BaseAIAgent):
     """Advanced financial forecasting and scenario planning"""
 
-    async def execute(self, months: int = 12, **kwargs) -> Dict[str, Any]:  # type: ignore[override]
+    async def execute(self, months: int = 12, **kwargs) -> dict[str, Any]:  # type: ignore[override]
         """Execute financial forecasting"""
         forecast = {
             "revenue_forecast": await self.forecast_revenue(months),
@@ -470,7 +470,7 @@ class ForecastingAgent(BaseAIAgent):
     async def validate_inputs(self, months: int = 12, **kwargs) -> bool:  # type: ignore[override]
         return months > 0 and months <= 36
 
-    async def forecast_revenue(self, months: int = 12) -> Dict[str, Any]:
+    async def forecast_revenue(self, months: int = 12) -> dict[str, Any]:
         """Forecast revenue for next N months"""
         base_revenue = 500000
         growth_rate = 0.02
@@ -490,7 +490,7 @@ class ForecastingAgent(BaseAIAgent):
             "key_drivers": ["Member growth", "Contribution increases"],
         }
 
-    async def forecast_expenses(self, months: int = 12) -> Dict[str, Any]:
+    async def forecast_expenses(self, months: int = 12) -> dict[str, Any]:
         """Forecast expenses for next N months"""
         base_expense = 200000
         inflation_rate = 0.015
@@ -514,7 +514,7 @@ class ForecastingAgent(BaseAIAgent):
             },
         }
 
-    async def forecast_cash_flow(self, months: int = 12) -> Dict[str, Any]:
+    async def forecast_cash_flow(self, months: int = 12) -> dict[str, Any]:
         """Forecast cash flow"""
         revenue_forecast = await self.forecast_revenue(months)
         expense_forecast = await self.forecast_expenses(months)
@@ -532,7 +532,7 @@ class ForecastingAgent(BaseAIAgent):
             "warnings": [],
         }
 
-    async def generate_scenarios(self) -> List[Dict[str, Any]]:
+    async def generate_scenarios(self) -> list[dict[str, Any]]:
         """Generate financial scenarios"""
         return [
             {

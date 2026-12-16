@@ -2,11 +2,11 @@
 Tests for Finance module - GL accounting, transactions, reconciliation.
 """
 
-import pytest
-import pytest_asyncio
 from datetime import date, timedelta
 from decimal import Decimal
 
+import pytest
+import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.finance import (
@@ -15,8 +15,8 @@ from app.models.finance import (
 from app.schemas.finance import (
     GLAccountCreate,
     GLAccountUpdate,
-    TransactionCreate,
     ReconciliationCreate,
+    TransactionCreate,
 )
 from app.services.finance import FinanceService
 
@@ -91,21 +91,21 @@ class TestGLAccounts:
                 code=f"100{i}",
                 name=f"Account {i}",
                 account_type=acc_type,
-                is_active=True if i % 2 == 0 else False,
+                is_active=(i % 2 == 0),
             )
             await service.create_gl_account(data)
         await db.commit()
 
         # List all
-        accounts, total = await service.list_gl_accounts()
+        _accounts, total = await service.list_gl_accounts()
         assert total >= 4
 
         # Filter by type
-        assets, total_assets = await service.list_gl_accounts(account_type="asset")
+        _assets, total_assets = await service.list_gl_accounts(account_type="asset")
         assert total_assets == 2
 
         # Filter by active
-        active, total_active = await service.list_gl_accounts(is_active=True)
+        _active, total_active = await service.list_gl_accounts(is_active=True)
         assert total_active >= 2
 
     @pytest.mark.asyncio
@@ -237,12 +237,12 @@ class TestTransactions:
         await db.commit()
 
         # List all
-        transactions, total = await service.list_transactions(account_id=gl_account.id)
+        _transactions, total = await service.list_transactions(account_id=gl_account.id)
         assert total == 3
 
         # Filter by date range
         yesterday = date.today() - timedelta(days=1)
-        trans_filtered, total_filtered = await service.list_transactions(
+        _trans_filtered, total_filtered = await service.list_transactions(
             account_id=gl_account.id,
             start_date=yesterday,
         )
@@ -402,5 +402,5 @@ class TestCashFlowForecast:
             )
         await db.commit()
 
-        forecasts, total = await service.list_cash_flow_forecasts(year=2026)
+        _forecasts, total = await service.list_cash_flow_forecasts(year=2026)
         assert total >= 3

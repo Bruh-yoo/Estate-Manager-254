@@ -12,7 +12,7 @@ The UserService handles:
 - User authentication support
 """
 
-from typing import Any, List, Optional
+from typing import Any
 from uuid import UUID
 
 import structlog
@@ -51,7 +51,7 @@ class UserService:
         """
         self.db = db
 
-    async def get_by_id(self, user_id: UUID) -> Optional[User]:
+    async def get_by_id(self, user_id: UUID) -> User | None:
         """
         Get user by ID.
 
@@ -64,7 +64,7 @@ class UserService:
         result = await self.db.execute(select(User).where(User.id == user_id))
         return result.scalar_one_or_none()
 
-    async def get_by_email(self, email: str) -> Optional[User]:
+    async def get_by_email(self, email: str) -> User | None:
         """
         Get user by email address.
 
@@ -79,7 +79,7 @@ class UserService:
         result = await self.db.execute(select(User).where(User.email == email))
         return result.scalar_one_or_none()
 
-    async def get_by_phone(self, phone: str) -> Optional[User]:
+    async def get_by_phone(self, phone: str) -> User | None:
         """
         Get user by phone number.
 
@@ -94,7 +94,7 @@ class UserService:
         result = await self.db.execute(select(User).where(User.phone == phone))
         return result.scalar_one_or_none()
 
-    async def get_user_permissions(self, user_id: UUID) -> List[str]:
+    async def get_user_permissions(self, user_id: UUID) -> list[str]:
         """
         Get all permissions for a user based on their roles.
 
@@ -152,7 +152,7 @@ class UserService:
             logger.error("permission_fetch_error", user_id=str(user_id), error=str(e))
             return []
 
-    async def create(self, user_data: RegisterRequest, request: Optional[Any] = None) -> User:
+    async def create(self, user_data: RegisterRequest, request: Any | None = None) -> User:
         """
         Create a new user.
         """
@@ -200,8 +200,8 @@ class UserService:
         return user
 
     async def update(
-        self, user_id: UUID, user_data: dict, request: Optional[Any] = None
-    ) -> Optional[User]:
+        self, user_id: UUID, user_data: dict, request: Any | None = None
+    ) -> User | None:
         """
         Update user data.
         """
@@ -211,7 +211,7 @@ class UserService:
             return None
 
         old_values = {
-            field: getattr(user, field) for field in user_data.keys() if hasattr(user, field)
+            field: getattr(user, field) for field in user_data if hasattr(user, field)
         }
 
         for field, value in user_data.items():

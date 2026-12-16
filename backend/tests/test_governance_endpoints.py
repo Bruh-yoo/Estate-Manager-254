@@ -8,8 +8,9 @@ This module tests the governance API endpoints including:
 - Board role management
 """
 
-import pytest
 from datetime import datetime
+
+import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 

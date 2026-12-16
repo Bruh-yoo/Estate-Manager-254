@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from fastapi import Request
@@ -30,7 +30,7 @@ async def start_excel_import(
     original_filename: str,
     stored_filename: str,
     file_size: int,
-    imported_by: Optional[UUID],
+    imported_by: UUID | None,
     sheet_count: int = 0,
     row_count: int = 0,
 ) -> ExcelImport:
@@ -71,15 +71,15 @@ async def complete_excel_import(
     import_record: ExcelImport,
     *,
     status: str,
-    row_count: Optional[int] = None,
-    error_message: Optional[str] = None,
+    row_count: int | None = None,
+    error_message: str | None = None,
 ) -> ExcelImport:
     import_record.status = status
     if row_count is not None:
         import_record.row_count = row_count
     if error_message:
         import_record.error_message = error_message[:500]
-    import_record.completed_at = datetime.now(timezone.utc)
+    import_record.completed_at = datetime.now(UTC)
     await db.flush()
     return import_record
 
@@ -87,11 +87,11 @@ async def complete_excel_import(
 async def log_excel_import_audit(
     db: AsyncSession,
     *,
-    user_id: Optional[UUID],
+    user_id: UUID | None,
     import_id: int,
     action: str,
     summary: dict[str, Any],
-    request: Optional[Request] = None,
+    request: Request | None = None,
     risk_score: float = 0.2,
 ) -> None:
     await AuditService.log_action(
@@ -118,10 +118,10 @@ async def list_excel_imports(
 
 
 __all__ = [
-    "start_excel_import",
     "attach_import_sheet",
     "complete_excel_import",
-    "log_excel_import_audit",
-    "list_excel_imports",
     "file_sha256",
+    "list_excel_imports",
+    "log_excel_import_audit",
+    "start_excel_import",
 ]

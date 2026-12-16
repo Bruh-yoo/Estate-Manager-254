@@ -2,10 +2,10 @@
 Tests for Governance module - Meetings, resolutions, voting, minutes.
 """
 
-import pytest
 from datetime import datetime, timedelta
 from uuid import uuid4
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import get_password_hash
@@ -17,9 +17,9 @@ from app.models.user import User
 from app.schemas.governance import (
     GovernanceMeetingCreate,
     GovernanceMeetingUpdate,
+    GovernanceMinutesCreate,
     GovernanceResolutionCreate,
     GovernanceVoteCreate,
-    GovernanceMinutesCreate,
 )
 from app.services.governance import GovernanceService
 
@@ -83,11 +83,11 @@ class TestGovernanceMeetings:
         await db.commit()
 
         # List all
-        meetings, total = await service.list_meetings()
+        _meetings, total = await service.list_meetings()
         assert total >= 3
 
         # Filter by type
-        board_meetings, total_board = await service.list_meetings(meeting_type="board")
+        _board_meetings, total_board = await service.list_meetings(meeting_type="board")
         assert total_board >= 1
 
     @pytest.mark.asyncio
@@ -173,7 +173,7 @@ class TestGovernanceResolutions:
             await service.create_resolution(data, user.id)
         await db.commit()
 
-        resolutions, total = await service.list_resolutions(meeting_id=meeting.id)
+        _resolutions, total = await service.list_resolutions(meeting_id=meeting.id)
         assert total == 3
 
 
@@ -239,7 +239,7 @@ class TestGovernanceVoting:
             await service.cast_vote(data, user.id)
         await db.commit()
 
-        votes, total = await service.list_votes(resolution_for_voting.id)
+        _votes, total = await service.list_votes(resolution_for_voting.id)
         assert total == 3
 
     @pytest.mark.asyncio
@@ -346,7 +346,7 @@ class TestGovernanceMinutes:
             await service.create_minutes(data, user.id)
         await db.commit()
 
-        minutes_list, total = await service.list_minutes(meeting_id=meeting_for_minutes.id)
+        _minutes_list, total = await service.list_minutes(meeting_id=meeting_for_minutes.id)
         assert total == 3
 
 

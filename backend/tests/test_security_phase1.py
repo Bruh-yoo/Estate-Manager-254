@@ -1,10 +1,10 @@
 import pytest
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from app.services.mfa import MFAService
-from app.core.security import create_mfa_token, get_password_hash
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from tests.conftest import TEST_USER_PASSWORD
+
 
 @pytest.mark.asyncio
 async def test_mfa_totp_flow(client: AsyncClient, db: AsyncSession, test_user: dict):
@@ -29,7 +29,7 @@ async def test_mfa_totp_flow(client: AsyncClient, db: AsyncSession, test_user: d
     assert response.status_code == 200
     data = response.json()
     assert data["data"]["mfa_enrollment_required"] is True
-    mfa_token = data["data"]["mfa_token"]
+    assert data["data"]["mfa_token"]
 
     # 2. Setup MFA (needs authentication, but we use the test_user session if possible)
     # Since we are testing endpoints, we need a valid access token first.

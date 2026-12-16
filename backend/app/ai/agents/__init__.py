@@ -25,7 +25,8 @@ for _root_ai in _candidates:
         break
 
 try:
-    from agents import (  # noqa: E402
+    from agents import (
+        AccountingAgent,
         AuditAgent,
         CollectionsAgent,
         ComplianceAgent,
@@ -37,7 +38,7 @@ try:
         MeetingMinutesAgent,
         RiskAgent,
         SecurityAgent,
-        AccountingAgent,
+        accounting_agent,
         audit_agent,
         collections_agent,
         compliance_agent,
@@ -49,7 +50,6 @@ try:
         meeting_minutes_agent,
         risk_agent,
         security_agent,
-        accounting_agent,
     )
 except ImportError as exc:  # pragma: no cover - development fallback
     raise ImportError(
@@ -58,28 +58,28 @@ except ImportError as exc:  # pragma: no cover - development fallback
     ) from exc
 
 __all__ = [
-    "DataQualityAgent",
-    "data_quality_agent",
-    "CollectionsAgent",
-    "collections_agent",
-    "FinanceAgent",
-    "finance_agent",
-    "AuditAgent",
-    "audit_agent",
-    "SecurityAgent",
-    "security_agent",
-    "ComplianceAgent",
-    "compliance_agent",
-    "RiskAgent",
-    "risk_agent",
-    "ForecastAgent",
-    "forecast_agent",
-    "KnowledgeAgent",
-    "knowledge_agent",
-    "MeetingMinutesAgent",
-    "meeting_minutes_agent",
-    "EstateAssistantAgent",
-    "estate_assistant_agent",
     "AccountingAgent",
+    "AuditAgent",
+    "CollectionsAgent",
+    "ComplianceAgent",
+    "DataQualityAgent",
+    "EstateAssistantAgent",
+    "FinanceAgent",
+    "ForecastAgent",
+    "KnowledgeAgent",
+    "MeetingMinutesAgent",
+    "RiskAgent",
+    "SecurityAgent",
     "accounting_agent",
+    "audit_agent",
+    "collections_agent",
+    "compliance_agent",
+    "data_quality_agent",
+    "estate_assistant_agent",
+    "finance_agent",
+    "forecast_agent",
+    "knowledge_agent",
+    "meeting_minutes_agent",
+    "risk_agent",
+    "security_agent",
 ]

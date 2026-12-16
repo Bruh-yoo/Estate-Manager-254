@@ -1,10 +1,10 @@
 """Security models for CCTV, incidents, and gate control."""
 
 from datetime import datetime
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
-from sqlalchemy import String, DateTime, Boolean, JSON, ForeignKey, func
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -21,14 +21,14 @@ class Camera(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(500))
-    rtsp_url: Mapped[Optional[str]] = mapped_column(String(500))
-    onvif_url: Mapped[Optional[str]] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(String(500))
+    rtsp_url: Mapped[str | None] = mapped_column(String(500))
+    onvif_url: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(
         String(20), default="active"
     )  # active, inactive, maintenance
     is_ptz: Mapped[bool] = mapped_column(Boolean, default=False)
-    capabilities: Mapped[Optional[dict]] = mapped_column(JSON)
+    capabilities: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -51,10 +51,10 @@ class SecurityIncident(Base):
     __tablename__ = "security_incidents"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    camera_id: Mapped[Optional[int]] = mapped_column(
+    camera_id: Mapped[int | None] = mapped_column(
         ForeignKey("cameras.id")
     )
-    reported_by: Mapped[Optional[UUID]] = mapped_column(
+    reported_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id")
     )
     incident_type: Mapped[str] = mapped_column(
@@ -63,16 +63,16 @@ class SecurityIncident(Base):
     severity: Mapped[str] = mapped_column(
         String(20), nullable=False
     )  # low, medium, high, critical
-    description: Mapped[Optional[str]] = mapped_column(String(500))
-    location: Mapped[Optional[str]] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(String(500))
+    location: Mapped[str | None] = mapped_column(String(255))
     incident_time: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
-    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(
         String(20), default="open"
     )  # open, investigating, resolved, closed
-    evidence_urls: Mapped[Optional[list]] = mapped_column(JSON)
+    evidence_urls: Mapped[list | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -95,16 +95,16 @@ class GateEntry(Base):
     __tablename__ = "gate_entries"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    member_id: Mapped[Optional[UUID]] = mapped_column(
+    member_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("members.id")
     )
-    vehicle_number: Mapped[Optional[str]] = mapped_column(String(50))
+    vehicle_number: Mapped[str | None] = mapped_column(String(50))
     entry_time: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
-    exit_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    exit_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_inbound: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    method: Mapped[Optional[str]] = mapped_column(
+    method: Mapped[str | None] = mapped_column(
         String(50)
     )  # rfid, qr, manual, anpr
     created_at: Mapped[datetime] = mapped_column(
@@ -126,15 +126,15 @@ class PatrolLog(Base):
     __tablename__ = "patrol_logs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    guard_id: Mapped[Optional[UUID]] = mapped_column(
+    guard_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id")
     )
-    route_name: Mapped[Optional[str]] = mapped_column(String(100))
+    route_name: Mapped[str | None] = mapped_column(String(100))
     start_time: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
-    end_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    checkpoints: Mapped[Optional[dict]] = mapped_column(JSON)
+    end_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checkpoints: Mapped[dict | None] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(
         String(20), default="in_progress"
     )  # in_progress, completed, missed

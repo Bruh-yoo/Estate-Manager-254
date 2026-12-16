@@ -1,25 +1,25 @@
 """Models module - exports all database models."""
 
+from app.models.ai import AIConversation, AIFinding, AIMessage, AIModel, AIUsageLog
+from app.models.audit import AuditLog, ExcelCell, ExcelImport, ExcelSheet
 from app.models.estate import Estate
-from app.models.user import User, Role, UserRole
+from app.models.finance import (
+    Contribution,
+    ContributionPlan,
+    Expense,
+    ExpenseCategory,
+    MPESTATransaction,
+    Payment,
+    ServiceCharge,
+    ServiceChargePlan,
+)
+from app.models.governance import BoardRole, Meeting, MeetingAttendee, Resolution, ResolutionVote
+from app.models.maintenance import MaintenanceAsset, MaintenanceRequest, MaintenanceWorkOrder
 from app.models.member import Member
 from app.models.property import Plot, PlotOwner, Tenant
-from app.models.finance import (
-    ContributionPlan,
-    Contribution,
-    Payment,
-    MPESTATransaction,
-    ServiceChargePlan,
-    ServiceCharge,
-    ExpenseCategory,
-    Expense,
-)
-from app.models.security import Camera, SecurityIncident, GateEntry, PatrolLog
+from app.models.security import Camera, GateEntry, PatrolLog, SecurityIncident
+from app.models.user import Role, User, UserRole
 from app.models.visitor import VisitorLog
-from app.models.governance import Meeting, MeetingAttendee, Resolution, ResolutionVote, BoardRole
-from app.models.audit import AuditLog, ExcelImport, ExcelSheet, ExcelCell
-from app.models.maintenance import MaintenanceRequest, MaintenanceWorkOrder, MaintenanceAsset
-from app.models.ai import AIFinding, AIConversation, AIMessage, AIModel, AIUsageLog
 
 __all__ = [
     "Estate",

@@ -1,6 +1,7 @@
 import hashlib
 import json
-from typing import Any, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any
 from uuid import UUID
 
 from fastapi import Request
@@ -49,13 +50,13 @@ def _compute_entry_hash(
     *,
     previous_hash: str,
     action: str,
-    user_id: Optional[UUID],
-    resource_type: Optional[str],
-    resource_id: Optional[str],
-    old_values: Optional[dict],
-    new_values: Optional[dict],
-    ip_address: Optional[str],
-    request_id: Optional[str],
+    user_id: UUID | None,
+    resource_type: str | None,
+    resource_id: str | None,
+    old_values: dict | None,
+    new_values: dict | None,
+    ip_address: str | None,
+    request_id: str | None,
 ) -> str:
     canonical = json.dumps(
         {
@@ -85,14 +86,14 @@ class AuditService:
     async def log_action(
         db: AsyncSession,
         action: str,
-        user_id: Optional[UUID] = None,
-        resource_type: Optional[str] = None,
-        resource_id: Optional[str] = None,
-        old_values: Optional[dict] = None,
-        new_values: Optional[dict] = None,
-        request: Optional[Request] = None,
+        user_id: UUID | None = None,
+        resource_type: str | None = None,
+        resource_id: str | None = None,
+        old_values: dict | None = None,
+        new_values: dict | None = None,
+        request: Request | None = None,
         risk_score: float = 0.0,
-        estate_id: Optional[int] = None,
+        estate_id: int | None = None,
     ) -> AuditLog:
         """Log a user or system action with PII redaction and SHA-256 hash chaining."""
 
@@ -170,14 +171,14 @@ class AuditService:
     async def log_safe(
         db: AsyncSession,
         action: str,
-        user_id: Optional[UUID] = None,
-        resource_type: Optional[str] = None,
-        resource_id: Optional[str] = None,
-        old_values: Optional[dict] = None,
-        new_values: Optional[dict] = None,
-        request: Optional[Request] = None,
+        user_id: UUID | None = None,
+        resource_type: str | None = None,
+        resource_id: str | None = None,
+        old_values: dict | None = None,
+        new_values: dict | None = None,
+        request: Request | None = None,
         risk_score: float = 0.0,
-        estate_id: Optional[int] = None,
+        estate_id: int | None = None,
     ) -> None:
         """Best-effort audit wrapper that never aborts the caller transaction on mock/minimal DBs."""
         try:

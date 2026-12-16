@@ -8,13 +8,15 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, Request, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.excel import SheetMapping, mapping_engine, tabular_reader
+from app.excel.estate_tenant import resolve_import_estate_id
 from app.excel.estate_workbook import parse_estate_workbook
 from app.excel.estate_workbook_importer import EstateWorkbookImporter
 from app.excel.import_audit import (
@@ -24,8 +26,6 @@ from app.excel.import_audit import (
     log_excel_import_audit,
     start_excel_import,
 )
-from app.core.config import settings
-from app.excel.estate_tenant import resolve_import_estate_id
 from app.excel.import_writers import TabularImportWriter
 from app.excel.workbook_formulas import persist_sheet_formulas
 from app.models.user import User
@@ -49,7 +49,7 @@ class TabularImportService:
 
         suffix = Path(safe_filename).suffix.lower() or ".csv"
         total_bytes = 0
-        tmp_path: Optional[str] = None
+        tmp_path: str | None = None
         try:
             with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
                 tmp_path = tmp.name
@@ -125,8 +125,8 @@ class TabularImportService:
         file: UploadFile,
         sheet_mappings: str,
         preview_only: bool = True,
-        user_id: Optional[UUID] = None,
-        request: Optional[Request] = None,
+        user_id: UUID | None = None,
+        request: Request | None = None,
     ) -> dict[str, Any]:
         temp_path, filename = self.save_upload(file)
         file_size = os.path.getsize(temp_path)
@@ -292,10 +292,10 @@ class TabularImportService:
         db: AsyncSession,
         file: UploadFile | None = None,
         *,
-        file_path: Optional[str] = None,
-        user_id: Optional[UUID] = None,
-        user: Optional[User] = None,
-        request: Optional[Request] = None,
+        file_path: str | None = None,
+        user_id: UUID | None = None,
+        user: User | None = None,
+        request: Request | None = None,
     ) -> dict[str, Any]:
         """Import consolidated member/plot/contribution workbook (Excel_files format)."""
         temp_path: str
@@ -430,9 +430,7 @@ class TabularImportService:
     def is_estate_workbook(self, filename: str) -> bool:
         """Heuristic: filename or standard consolidated sheets."""
         lower = (filename or "").lower()
-        if "member contributions" in lower or "contrib status" in lower:
-            return True
-        return False
+        return "member contributions" in lower or "contrib status" in lower
 
 
 tabular_import_service = TabularImportService()

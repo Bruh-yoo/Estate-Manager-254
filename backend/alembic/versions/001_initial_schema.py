@@ -17,9 +17,10 @@ It includes tables for:
 Run with: alembic upgrade head
 """
 
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 # revision identifiers
 revision = "001_initial_schema"
@@ -31,7 +32,7 @@ depends_on = None
 def upgrade() -> None:
     """
     Create all tables.
-    
+
     This function creates all database tables in the correct order
     to satisfy foreign key constraints. Each table includes:
     - Primary key
@@ -41,11 +42,11 @@ def upgrade() -> None:
     - Default values
     - Timestamps
     """
-    
+
     # =========================================================================
     # Users and Authentication Tables
     # =========================================================================
-    
+
     # Create users table
     # Stores user account information for all system users
     op.create_table(
@@ -64,7 +65,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create roles table
     # Defines roles for RBAC (Role-Based Access Control)
     op.create_table(
@@ -76,7 +77,7 @@ def upgrade() -> None:
         sa.Column("is_system_role", sa.Boolean, server_default=sa.text("false")),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create user_roles table
     # Many-to-many relationship between users and roles
     op.create_table(
@@ -86,11 +87,11 @@ def upgrade() -> None:
         sa.Column("assigned_by", sa.UUID(as_uuid=True), sa.ForeignKey("users.id")),
         sa.Column("assigned_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # =========================================================================
     # Member and Property Tables
     # =========================================================================
-    
+
     # Create members table
     # Extends users with estate-specific information
     op.create_table(
@@ -109,7 +110,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create plots table
     # Represents properties in the estate
     op.create_table(
@@ -127,7 +128,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create plot_owners table
     # Many-to-many relationship between plots and members
     op.create_table(
@@ -141,7 +142,7 @@ def upgrade() -> None:
         sa.Column("end_date", sa.Date),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create tenants table
     # Records tenants for rental properties
     op.create_table(
@@ -157,11 +158,11 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # =========================================================================
     # Financial Tables
     # =========================================================================
-    
+
     # Create contribution_plans table
     # Templates for different contribution types
     op.create_table(
@@ -178,7 +179,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create contributions table
     # Individual contribution records for members
     op.create_table(
@@ -197,7 +198,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create payments table
     # Records of payments made by members
     op.create_table(
@@ -215,7 +216,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create mpesa_transactions table
     # M-PESA payment transaction records
     op.create_table(
@@ -233,7 +234,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create service_charge_plans table
     # Templates for service charge billing
     op.create_table(
@@ -248,7 +249,7 @@ def upgrade() -> None:
         sa.Column("is_active", sa.Boolean, server_default=sa.text("true")),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create service_charges table
     # Service charge billing records
     op.create_table(
@@ -264,7 +265,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create expense_categories table
     # Categories for classifying expenses
     op.create_table(
@@ -277,7 +278,7 @@ def upgrade() -> None:
         sa.Column("is_active", sa.Boolean, server_default=sa.text("true")),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create expenses table
     # Individual expense records
     op.create_table(
@@ -295,11 +296,11 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # =========================================================================
     # Security Tables
     # =========================================================================
-    
+
     # Create cameras table
     # CCTV camera records
     op.create_table(
@@ -316,7 +317,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create security_incidents table
     # Security incident reports
     op.create_table(
@@ -335,7 +336,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create visitor_logs table
     # Visitor check-in/check-out records
     op.create_table(
@@ -355,7 +356,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create gate_entries table
     # Gate access records
     op.create_table(
@@ -369,7 +370,7 @@ def upgrade() -> None:
         sa.Column("method", sa.String(50)),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create patrol_logs table
     # Security guard patrol records
     op.create_table(
@@ -383,11 +384,11 @@ def upgrade() -> None:
         sa.Column("status", sa.String(20), server_default=sa.text("'in_progress'")),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # =========================================================================
     # Governance Tables
     # =========================================================================
-    
+
     # Create meetings table
     # Meeting records
     op.create_table(
@@ -406,7 +407,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create meeting_attendees table
     # Meeting attendance records
     op.create_table(
@@ -418,7 +419,7 @@ def upgrade() -> None:
         sa.Column("attended_at", sa.DateTime(timezone=True)),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create resolutions table
     # Meeting resolutions
     op.create_table(
@@ -436,7 +437,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create resolution_votes table
     # Member votes on resolutions
     op.create_table(
@@ -448,7 +449,7 @@ def upgrade() -> None:
         sa.Column("voted_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.UniqueConstraint("resolution_id", "member_id", name="uq_resolution_vote"),
     )
-    
+
     # Create board_roles table
     # Board member positions
     op.create_table(
@@ -462,11 +463,11 @@ def upgrade() -> None:
         sa.Column("permissions", postgresql.JSONB(astext_type=sa.Text())),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # =========================================================================
     # AI and Audit Tables
     # =========================================================================
-    
+
     # Create ai_findings table
     # AI agent findings and recommendations
     op.create_table(
@@ -484,7 +485,7 @@ def upgrade() -> None:
         sa.Column("resolved_by", sa.UUID(as_uuid=True), sa.ForeignKey("users.id")),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create audit_logs table
     # Audit trail of all system actions
     op.create_table(
@@ -500,11 +501,11 @@ def upgrade() -> None:
         sa.Column("user_agent", sa.String(500)),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # =========================================================================
     # Excel Import Tables
     # =========================================================================
-    
+
     # Create excel_imports table
     # Excel file import records
     op.create_table(
@@ -521,7 +522,7 @@ def upgrade() -> None:
         sa.Column("imported_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
         sa.Column("completed_at", sa.DateTime(timezone=True)),
     )
-    
+
     # Create excel_sheets table
     # Individual sheets within an Excel file
     op.create_table(
@@ -534,7 +535,7 @@ def upgrade() -> None:
         sa.Column("column_count", sa.Integer),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # Create excel_cells table
     # Individual cells within an Excel sheet
     op.create_table(
@@ -549,48 +550,48 @@ def upgrade() -> None:
         sa.Column("data_type", sa.String(50)),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()")),
     )
-    
+
     # =========================================================================
     # Indexes
     # =========================================================================
-    
+
     # Create indexes for frequently queried columns
     # This improves query performance for common operations
-    
+
     # User indexes
     op.create_index("idx_users_email", "users", ["email"])
     op.create_index("idx_users_phone", "users", ["phone"])
     op.create_index("idx_user_roles_user_id", "user_roles", ["user_id"])
     op.create_index("idx_user_roles_role_id", "user_roles", ["role_id"])
-    
+
     # Member indexes
     op.create_index("idx_members_member_number", "members", ["member_number"])
-    
+
     # Plot indexes
     op.create_index("idx_plots_plot_number", "plots", ["plot_number"])
     op.create_index("idx_plot_owners_plot_id", "plot_owners", ["plot_id"])
     op.create_index("idx_plot_owners_member_id", "plot_owners", ["member_id"])
-    
+
     # Contribution indexes
     op.create_index("idx_contributions_plot_id", "contributions", ["plot_id"])
     op.create_index("idx_contributions_member_id", "contributions", ["member_id"])
     op.create_index("idx_contributions_due_date", "contributions", ["due_date"])
-    
+
     # Payment indexes
     op.create_index("idx_payments_member_id", "payments", ["member_id"])
     op.create_index("idx_payments_payment_date", "payments", ["payment_date"])
-    
+
     # M-PESA indexes
     op.create_index("idx_mpesa_transaction_id", "mpesa_transactions", ["transaction_id"])
-    
+
     # Service charge indexes
     op.create_index("idx_service_charges_plot_id", "service_charges", ["plot_id"])
     op.create_index("idx_service_charges_billing_period", "service_charges", ["billing_period"])
-    
+
     # Expense indexes
     op.create_index("idx_expenses_category_id", "expenses", ["category_id"])
     op.create_index("idx_expenses_expense_date", "expenses", ["expense_date"])
-    
+
     # Security indexes
     op.create_index("idx_cameras_location", "cameras", ["location"])
     op.create_index("idx_security_incidents_camera_id", "security_incidents", ["camera_id"])
@@ -599,14 +600,14 @@ def upgrade() -> None:
     op.create_index("idx_visitor_logs_host_member_id", "visitor_logs", ["host_member_id"])
     op.create_index("idx_gate_entries_entry_time", "gate_entries", ["entry_time"])
     op.create_index("idx_patrol_logs_guard_id", "patrol_logs", ["guard_id"])
-    
+
     # Governance indexes
     op.create_index("idx_meetings_scheduled_at", "meetings", ["scheduled_at"])
     op.create_index("idx_meetings_status", "meetings", ["status"])
     op.create_index("idx_resolutions_meeting_id", "resolutions", ["meeting_id"])
     op.create_index("idx_resolutions_status", "resolutions", ["status"])
     op.create_index("idx_resolution_votes_resolution_id", "resolution_votes", ["resolution_id"])
-    
+
     # AI/Audit indexes
     op.create_index("idx_ai_findings_agent_type", "ai_findings", ["agent_type"])
     op.create_index("idx_ai_findings_severity", "ai_findings", ["severity"])
@@ -619,11 +620,11 @@ def upgrade() -> None:
 def downgrade() -> None:
     """
     Drop all tables in reverse order.
-    
+
     This function drops all tables to revert the migration.
     Tables are dropped in reverse order to satisfy foreign key constraints.
     """
-    
+
     # Drop tables in reverse order of creation
     op.drop_table("excel_cells")
     op.drop_table("excel_sheets")

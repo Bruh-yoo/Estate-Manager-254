@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Optional
+from typing import Any
 
 from app.models.user import User
 
@@ -31,7 +31,7 @@ def is_default_password(plain: str) -> bool:
     return bool(plain) and plain in known_default_passwords()
 
 
-def mark_must_change_if_default(user: User, plain_password: Optional[str]) -> None:
+def mark_must_change_if_default(user: User, plain_password: str | None) -> None:
     """Set must_change_password when the typed password is a known default."""
     if plain_password is not None and is_default_password(plain_password):
         user.must_change_password = True

@@ -8,10 +8,9 @@ Tables:
 """
 
 from datetime import datetime
-from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, String, Boolean, func, Index
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -23,7 +22,7 @@ class GateAccess(Base):
     __tablename__ = "gate_access"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
@@ -31,15 +30,15 @@ class GateAccess(Base):
         String(50), nullable=False, index=True
     )  # member, visitor, vehicle, service
 
-    member_id: Mapped[Optional[UUID]] = mapped_column(
+    member_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
     )
 
-    visitor_id: Mapped[Optional[int]] = mapped_column(
+    visitor_id: Mapped[int | None] = mapped_column(
         ForeignKey("visitor_registrations.id", ondelete="CASCADE"), nullable=True
     )
 
-    vehicle_plate: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, index=True)
+    vehicle_plate: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
 
     access_level: Mapped[str] = mapped_column(
         String(50), nullable=False
@@ -54,9 +53,9 @@ class GateAccess(Base):
     granted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=func.now()
     )
-    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False
@@ -91,7 +90,7 @@ class GateAccessLog(Base):
     )
 
     access_granted: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
-    reason_denied: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    reason_denied: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     accessed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True, default=func.now()

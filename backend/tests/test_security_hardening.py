@@ -12,7 +12,7 @@ from starlette.types import Message
 
 from app.core.config import Settings
 from app.core.deps import get_request_estate_id
-from app.core.middleware import EstateCoreMiddleware, MAX_REQUEST_SIZE
+from app.core.middleware import MAX_REQUEST_SIZE, EstateCoreMiddleware
 from app.core.security import assert_token_type, is_csrf_valid
 from app.excel.service import TabularImportService
 

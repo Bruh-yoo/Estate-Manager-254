@@ -13,7 +13,6 @@ The schemas follow the standardized response envelope format:
 """
 
 from datetime import date
-from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -39,15 +38,15 @@ class MemberBase(BaseModel):
     """
 
     member_number: str = Field(..., max_length=50)
-    estate_id: Optional[int] = None
-    id_number: Optional[str] = Field(None, max_length=50)
-    kra_pin: Optional[str] = Field(None, max_length=50)
-    address: Optional[str] = None
-    emergency_contact: Optional[dict] = None
-    family_members: Optional[list] = None
-    vehicles: Optional[list] = None
-    membership_start: Optional[date] = None
-    status: Optional[str] = Field(default="active", max_length=20)
+    estate_id: int | None = None
+    id_number: str | None = Field(None, max_length=50)
+    kra_pin: str | None = Field(None, max_length=50)
+    address: str | None = None
+    emergency_contact: dict | None = None
+    family_members: list | None = None
+    vehicles: list | None = None
+    membership_start: date | None = None
+    status: str | None = Field(default="active", max_length=20)
 
 
 class MemberCreate(MemberBase):
@@ -75,17 +74,17 @@ class MemberUpdate(BaseModel):
         All fields from MemberBase, but optional
     """
 
-    member_number: Optional[str] = Field(None, max_length=50)
-    estate_id: Optional[int] = None
-    id_number: Optional[str] = Field(None, max_length=50)
-    kra_pin: Optional[str] = Field(None, max_length=50)
-    address: Optional[str] = None
-    emergency_contact: Optional[dict] = None
-    family_members: Optional[list] = None
-    vehicles: Optional[list] = None
-    membership_start: Optional[date] = None
-    membership_end: Optional[date] = None
-    status: Optional[str] = Field(None, max_length=20)
+    member_number: str | None = Field(None, max_length=50)
+    estate_id: int | None = None
+    id_number: str | None = Field(None, max_length=50)
+    kra_pin: str | None = Field(None, max_length=50)
+    address: str | None = None
+    emergency_contact: dict | None = None
+    family_members: list | None = None
+    vehicles: list | None = None
+    membership_start: date | None = None
+    membership_end: date | None = None
+    status: str | None = Field(None, max_length=20)
 
 
 class MemberResponse(BaseModel):
@@ -110,17 +109,17 @@ class MemberResponse(BaseModel):
 
     id: UUID
     member_number: str
-    estate_id: Optional[int] = None
-    id_number: Optional[str] = None
-    kra_pin: Optional[str] = None
-    address: Optional[str] = None
+    estate_id: int | None = None
+    id_number: str | None = None
+    kra_pin: str | None = None
+    address: str | None = None
     status: str
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
-    email: Optional[str] = None
-    phone: Optional[str] = None
-    occupancy_type: Optional[str] = None
-    plot_zone: Optional[str] = None
+    first_name: str | None = None
+    last_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    occupancy_type: str | None = None
+    plot_zone: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -141,8 +140,8 @@ class MemberDetailResponse(MemberResponse):
         membership_end: When membership ended
     """
 
-    emergency_contact: Optional[dict] = None
-    family_members: Optional[list] = None
-    vehicles: Optional[list] = None
-    membership_start: Optional[date] = None
-    membership_end: Optional[date] = None
+    emergency_contact: dict | None = None
+    family_members: list | None = None
+    vehicles: list | None = None
+    membership_start: date | None = None
+    membership_end: date | None = None

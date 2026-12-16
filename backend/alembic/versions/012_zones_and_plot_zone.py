@@ -4,8 +4,9 @@ Revision ID: 012_zones_and_plot_zone
 Revises: 011_user_mfa_json_columns
 """
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "012_zones_and_plot_zone"
 down_revision = "011_user_mfa_json_columns"

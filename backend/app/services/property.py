@@ -4,13 +4,12 @@ Property service for business logic.
 This module provides the service layer for Property operations.
 """
 
-from typing import Optional
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.property import Plot, PlotOwner
-from app.repositories.property import PlotRepository, PlotOwnerRepository
+from app.repositories.property import PlotOwnerRepository, PlotRepository
 from app.schemas.property import PlotCreate, PlotUpdate
 
 
@@ -27,13 +26,13 @@ class PropertyService:
         self.plot_repository = PlotRepository(db)
         self.owner_repository = PlotOwnerRepository(db)
 
-    async def get_plot_by_id(self, plot_id: int) -> Optional[Plot]:
+    async def get_plot_by_id(self, plot_id: int) -> Plot | None:
         """Get plot by ID."""
         return await self.plot_repository.get(plot_id)
 
     async def get_plot_by_number(
         self, plot_number: str, *, load_relationships: bool = True
-    ) -> Optional[Plot]:
+    ) -> Plot | None:
         """Get plot by plot number."""
         return await self.plot_repository.get_by_plot_number(
             plot_number, load_relationships=load_relationships
@@ -65,7 +64,7 @@ class PropertyService:
 
     async def update_plot(
         self, plot_id: int, plot_data: PlotUpdate, *, commit: bool = True
-    ) -> Optional[Plot]:
+    ) -> Plot | None:
         """Update plot data."""
         return await self.plot_repository.update(plot_id, plot_data, commit=commit)
 

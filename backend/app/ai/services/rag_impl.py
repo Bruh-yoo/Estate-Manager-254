@@ -9,16 +9,16 @@ from __future__ import annotations
 
 import re
 import uuid
-from typing import Any, Optional
+from typing import Any
 
 import structlog
 from openai import AsyncOpenAI
 
-from app.core.ai_config import openai_client, ai_settings
-from app.core.config import settings
 from app.ai.vector_stores.base import VectorStoreConfig
 from app.ai.vector_stores.factory import get_vector_store
 from app.ai.vector_stores.weaviate_store import DEFAULT_COLLECTION
+from app.core.ai_config import ai_settings, openai_client
+from app.core.config import settings
 
 logger = structlog.get_logger()
 
@@ -86,12 +86,12 @@ class RAGImplementation:
     """
 
     def __init__(
-        self, vector_store_config: Optional[VectorStoreConfig] = None, collection_name: str = DEFAULT_COLLECTION
+        self, vector_store_config: VectorStoreConfig | None = None, collection_name: str = DEFAULT_COLLECTION
     ) -> None:
         self.model = settings.OPENAI_MODEL
         self.embedding_model = settings.EMBEDDING_MODEL
-        self._llm: Optional[AsyncOpenAI] = None
-        self._vector_store: Optional[Any] = None
+        self._llm: AsyncOpenAI | None = None
+        self._vector_store: Any | None = None
         self._vector_store_config = vector_store_config or VectorStoreConfig(provider=ai_settings.VECTOR_STORE_PROVIDER)
         self._collection_name = collection_name
         self._seeded = False
@@ -255,7 +255,7 @@ class RAGImplementation:
         return documents, results
 
     async def query(
-        self, question: str, context: Optional[str] = None, k: int = 5,
+        self, question: str, context: str | None = None, k: int = 5,
         organization_id: str = "",
     ) -> dict[str, Any]:
         """Query knowledge base with retrieval-augmented generation."""

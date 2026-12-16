@@ -18,16 +18,15 @@ from pathlib import Path
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 
-from sqlalchemy import select  # noqa: E402
-
-import bcrypt  # noqa: E402
+import bcrypt
+from sqlalchemy import select
 
 
 def _hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
-from app.db.session import _get_session_factory  # noqa: E402
-from app.models.estate import Estate  # noqa: E402
-from app.models.user import Role, User, UserRole  # noqa: E402
+from app.db.session import _get_session_factory
+from app.models.estate import Estate
+from app.models.user import Role, User, UserRole
 
 ESTATE_CODE = "SILVERBIRCH"
 DEFAULT_PASSWORD = os.environ.get("SEED_DEFAULT_PASSWORD", "SilverBirch2026!")

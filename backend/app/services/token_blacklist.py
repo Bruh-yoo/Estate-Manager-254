@@ -10,6 +10,7 @@ import time
 
 import structlog
 from redis.asyncio import Redis
+
 from app.core.config import settings
 
 logger = structlog.get_logger()
@@ -93,11 +94,10 @@ class TokenBlacklistService:
             return False
 
         try:
-            if await self.redis.exists(f"blacklist:{digest}"):
-                return True
-            if await self.redis.exists(f"blacklist:{token}"):
-                return True
-            return False
+            return bool(
+                await self.redis.exists(f"blacklist:{digest}")
+                or await self.redis.exists(f"blacklist:{token}")
+            )
         except Exception as e:
             logger.error("blacklist_check_error", error=str(e))
             return False

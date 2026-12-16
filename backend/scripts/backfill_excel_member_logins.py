@@ -20,12 +20,12 @@ from pathlib import Path
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 
-from sqlalchemy import select  # noqa: E402
+from sqlalchemy import select
 
-from app.core.security import get_password_hash  # noqa: E402
-from app.db.session import _get_session_factory  # noqa: E402
-from app.models.member import Member  # noqa: E402
-from app.models.user import Role, User, UserRole  # noqa: E402
+from app.core.security import get_password_hash
+from app.db.session import _get_session_factory
+from app.models.member import Member
+from app.models.user import Role, User, UserRole
 
 DEFAULT_PASSWORD = os.environ.get("EXCEL_MEMBER_DEFAULT_PASSWORD", "Silverbirch2026!")
 EMAIL_PATTERN = "plot.%@silverbirch.estate"

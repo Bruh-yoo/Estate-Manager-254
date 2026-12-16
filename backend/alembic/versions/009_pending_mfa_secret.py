@@ -15,8 +15,9 @@ down_revision = "008_estate_tenant_lockout"
 branch_labels = None
 depends_on = None
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 
 def _has_column(bind, table: str, column: str) -> bool:

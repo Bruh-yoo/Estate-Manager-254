@@ -8,9 +8,9 @@ This module provides the governance API endpoints:
 - Board role management
 """
 
-from typing import Any, List
+from typing import Any
 
-from fastapi import Query, APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,28 +22,28 @@ from app.core.deps import (
     resolve_write_estate_id,
 )
 from app.db.session import get_db
-from app.models.user import User
-from app.services.audit import AuditService
 from app.models.governance import (
+    BoardRole,
     Meeting,
     MeetingAttendee,
     Resolution,
     ResolutionVote,
-    BoardRole,
 )
+from app.models.user import User
 from app.schemas.governance import (
-    MeetingCreate,
-    MeetingUpdate,
-    MeetingResponse,
+    BoardRoleCreate,
+    BoardRoleResponse,
     MeetingAttendeeCreate,
     MeetingAttendeeResponse,
+    MeetingCreate,
+    MeetingResponse,
+    MeetingUpdate,
     ResolutionCreate,
     ResolutionResponse,
     ResolutionVoteCreate,
     ResolutionVoteResponse,
-    BoardRoleCreate,
-    BoardRoleResponse,
 )
+from app.services.audit import AuditService
 
 router = APIRouter()
 
@@ -52,7 +52,7 @@ router = APIRouter()
 # Meeting Endpoints
 # ============================================================================
 
-@router.get("/meetings", response_model=List[MeetingResponse])
+@router.get("/meetings", response_model=list[MeetingResponse])
 async def list_meetings(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -186,7 +186,7 @@ async def add_attendee(
     return attendee
 
 
-@router.get("/meetings/{meeting_id}/attendees", response_model=List[MeetingAttendeeResponse])
+@router.get("/meetings/{meeting_id}/attendees", response_model=list[MeetingAttendeeResponse])
 async def list_attendees(
     meeting_id: int,
     db: AsyncSession = Depends(get_db),
@@ -211,7 +211,7 @@ async def list_attendees(
 # Resolution Endpoints
 # ============================================================================
 
-@router.get("/resolutions", response_model=List[ResolutionResponse])
+@router.get("/resolutions", response_model=list[ResolutionResponse])
 async def list_resolutions(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -339,7 +339,7 @@ async def vote_on_resolution(
 # Board Role Endpoints
 # ============================================================================
 
-@router.get("/board-roles", response_model=List[BoardRoleResponse])
+@router.get("/board-roles", response_model=list[BoardRoleResponse])
 async def list_board_roles(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

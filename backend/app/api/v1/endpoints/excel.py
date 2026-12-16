@@ -4,7 +4,7 @@ Excel import endpoints.
 Supports Excel (.xlsx, .xls) and CSV uploads for validation, preview, and import.
 """
 
-from typing import Any, List, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from pydantic import BaseModel
@@ -45,11 +45,11 @@ class TabularPreviewResponse(BaseModel):
 class ExcelImportHistoryItem(BaseModel):
     id: int
     original_filename: str
-    file_size: Optional[int] = None
-    sheet_count: Optional[int] = None
-    row_count: Optional[int] = None
+    file_size: int | None = None
+    sheet_count: int | None = None
+    row_count: int | None = None
     status: str
-    error_message: Optional[str] = None
+    error_message: str | None = None
     imported_at: Any
     completed_at: Any = None
 
@@ -57,7 +57,7 @@ class ExcelImportHistoryItem(BaseModel):
 @router.post("/validate", response_model=dict[str, Any])
 async def validate_tabular_file(
     file: UploadFile = File(...),
-    _: List[str] = Depends(require_roles(*EXCEL_IMPORT_ROLES)),
+    _: list[str] = Depends(require_roles(*EXCEL_IMPORT_ROLES)),
 ) -> Any:
     """Validate an uploaded Excel or CSV file. Admin/superadmin only."""
     return tabular_import_service.validate_upload(file)
@@ -66,7 +66,7 @@ async def validate_tabular_file(
 @router.post("/preview", response_model=TabularPreviewResponse)
 async def preview_tabular_file(
     file: UploadFile = File(...),
-    _: List[str] = Depends(require_roles(*EXCEL_IMPORT_ROLES)),
+    _: list[str] = Depends(require_roles(*EXCEL_IMPORT_ROLES)),
 ) -> Any:
     """Preview Excel or CSV contents before import. Admin/superadmin only."""
     return tabular_import_service.preview_upload(file)
@@ -80,7 +80,7 @@ async def import_tabular_file(
     preview_only: bool = Form(True),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles(*EXCEL_IMPORT_ROLES)),
+    _: list[str] = Depends(require_roles(*EXCEL_IMPORT_ROLES)),
 ) -> Any:
     """Map and import Excel or CSV rows into the database. Admin/superadmin only."""
     if (
@@ -110,7 +110,7 @@ async def import_estate_workbook(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_roles(*EXCEL_IMPORT_ROLES)),
+    _: list[str] = Depends(require_roles(*EXCEL_IMPORT_ROLES)),
 ) -> Any:
     """Import consolidated member contributions workbook (plots, members, balances)."""
     return await tabular_import_service.import_estate_workbook(
@@ -125,7 +125,7 @@ async def import_estate_workbook(
 @router.get("/imports", response_model=list[ExcelImportHistoryItem])
 async def get_excel_import_history(
     db: AsyncSession = Depends(get_db),
-    _: List[str] = Depends(require_roles(*EXCEL_IMPORT_ROLES)),
+    _: list[str] = Depends(require_roles(*EXCEL_IMPORT_ROLES)),
     limit: int = 50,
 ) -> Any:
     """List recent Excel imports for audit and reconciliation."""

@@ -1,13 +1,13 @@
 """RBAC authorization tests."""
 
+import uuid
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import create_access_token
-import uuid
+from app.core.security import create_access_token, get_password_hash
 from app.models.user import User
-from app.core.security import get_password_hash
 
 
 @pytest.mark.asyncio

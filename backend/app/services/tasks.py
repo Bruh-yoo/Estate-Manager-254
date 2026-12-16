@@ -5,7 +5,7 @@ Celery background tasks for communications and imports.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import structlog
 
@@ -85,7 +85,7 @@ async def _dispatch_communication_message(message_id: int) -> dict:
             )
 
         message.status = "sent" if success else "failed"
-        message.sent_at = datetime.now(timezone.utc) if success else None
+        message.sent_at = datetime.now(UTC) if success else None
         message.error_message = error_message
         message.retry_count = (message.retry_count or 0) + 1
         await db.commit()

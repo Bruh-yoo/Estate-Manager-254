@@ -14,33 +14,32 @@ The async engine is configured with:
 """
 
 from contextvars import ContextVar
-from typing import Optional
 
+import structlog
 from sqlalchemy import MetaData, event, text
 from sqlalchemy.ext.asyncio import AsyncAttrs, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.pool import Pool
 
 from app.core.config import settings
-import structlog
 
 logger = structlog.get_logger()
 
 # Per-request PostgreSQL RLS tenant context (reset when get_db exits)
-_rls_estate_id: ContextVar[Optional[int]] = ContextVar("rls_estate_id", default=None)
+_rls_estate_id: ContextVar[int | None] = ContextVar("rls_estate_id", default=None)
 
 
-def get_rls_estate_id() -> Optional[int]:
+def get_rls_estate_id() -> int | None:
     """Return the active request's RLS estate_id, if bound."""
     return _rls_estate_id.get()
 
 
-def set_rls_estate_id(estate_id: Optional[int]) -> None:
+def set_rls_estate_id(estate_id: int | None) -> None:
     """Bind or clear the ContextVar holding the active tenant estate_id."""
     _rls_estate_id.set(estate_id)
 
 
-async def apply_rls_estate_context(db, estate_id: Optional[int]) -> None:
+async def apply_rls_estate_context(db, estate_id: int | None) -> None:
     """Propagate app.current_estate_id to the current PostgreSQL transaction.
 
     On SQLite (unit tests), only updates the ContextVar. On PostgreSQL, sets

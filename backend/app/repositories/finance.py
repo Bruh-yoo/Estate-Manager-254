@@ -4,7 +4,8 @@ Finance repository for data access.
 This module provides repositories for Payment and Contribution models.
 """
 
-from typing import Any, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -38,7 +39,7 @@ class PaymentRepository(SQLAlchemyRepository[Payment, PaymentCreate, PaymentUpda
         )
         return list(result.scalars().all())
 
-    async def get_by_reference(self, reference: str) -> Optional[Payment]:
+    async def get_by_reference(self, reference: str) -> Payment | None:
         """Get payment by reference number."""
         result = await self.db.execute(select(Payment).where(Payment.reference == reference))
         return result.scalar_one_or_none()

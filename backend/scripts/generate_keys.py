@@ -1,6 +1,8 @@
+import os
+
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-import os
+
 
 def generate_keys():
     """Generate RSA key pair for JWT signing."""

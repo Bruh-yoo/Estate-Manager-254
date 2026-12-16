@@ -1,7 +1,9 @@
 """Alembic environment configuration."""
 
 from logging.config import fileConfig
+
 from sqlalchemy import engine_from_config, pool
+
 from alembic import context
 
 # Import the Base from our app
@@ -19,6 +21,7 @@ target_metadata = Base.metadata
 
 # Get database URL from settings
 from app.core.config import settings
+
 config.set_main_option("sqlalchemy.url", str(settings.DATABASE_URL).replace("+asyncpg", ""))
 
 

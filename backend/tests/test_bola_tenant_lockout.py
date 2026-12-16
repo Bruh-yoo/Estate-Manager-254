@@ -29,7 +29,7 @@ from app.models.property import Plot
 from app.models.user import User
 
 
-async def _make_estate(db: AsyncSession, name: str = "Test Estate", code: str = None) -> Estate:
+async def _make_estate(db: AsyncSession, name: str = "Test Estate", code: str | None = None) -> Estate:
     """Create an estate (tenant boundary) for scoping."""
     if code is None:
         code = f"EST-{uuid.uuid4().hex[:8]}"
@@ -40,7 +40,7 @@ async def _make_estate(db: AsyncSession, name: str = "Test Estate", code: str = 
     return estate
 
 
-async def _make_plot(db: AsyncSession, estate_id: int, plot_number: str = None, category: str = "residential") -> Plot:
+async def _make_plot(db: AsyncSession, estate_id: int, plot_number: str | None = None, category: str = "residential") -> Plot:
     """Create a plot required by contribution/maintenance FK constraints."""
     if plot_number is None:
         plot_number = f"P-{uuid.uuid4().hex[:8]}"
@@ -52,8 +52,9 @@ async def _make_plot(db: AsyncSession, estate_id: int, plot_number: str = None, 
 
 
 async def _make_user(db: AsyncSession, email: str, password: str = "testpassword123", estate_id=None) -> User:
-    from app.models.user import Role, UserRole
     from sqlalchemy import select
+
+    from app.models.user import Role, UserRole
 
     user = User(
         email=email,

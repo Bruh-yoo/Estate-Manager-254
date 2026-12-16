@@ -9,10 +9,9 @@ Tables:
 """
 
 from datetime import datetime
-from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Boolean, func, Index
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -24,7 +23,7 @@ class CommunicationsMessage(Base):
     __tablename__ = "communications_messages"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
@@ -43,19 +42,19 @@ class CommunicationsMessage(Base):
         String(50), nullable=False, index=True
     )  # email, sms, whatsapp, in_app
 
-    subject: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)
 
     status: Mapped[str] = mapped_column(
         String(20), default="draft", index=True
     )  # draft, queued, sent, delivered, failed, read
 
-    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    delivered_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    read_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     retry_count: Mapped[int] = mapped_column(Integer, default=0)
-    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False, index=True
@@ -84,7 +83,7 @@ class CommunicationsTemplate(Base):
     __tablename__ = "communications_templates"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
@@ -98,7 +97,7 @@ class CommunicationsTemplate(Base):
         String(50), nullable=False
     )  # email, sms, whatsapp
 
-    subject: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)  # With {{placeholders}}
 
     created_by: Mapped[UUID] = mapped_column(
@@ -132,8 +131,8 @@ class CommunicationsDeliveryLog(Base):
     attempted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=func.now()
     )
-    response_code: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
-    response_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    response_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    response_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Relationships
     message: Mapped[CommunicationsMessage] = relationship(

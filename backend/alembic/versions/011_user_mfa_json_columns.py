@@ -4,9 +4,10 @@ Revision ID: 011_user_mfa_json_columns
 Revises: 010_estate_branding
 """
 
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
+
+from alembic import op
 
 revision = "011_user_mfa_json_columns"
 down_revision = "010_estate_branding"

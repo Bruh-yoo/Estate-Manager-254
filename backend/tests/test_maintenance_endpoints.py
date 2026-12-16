@@ -12,8 +12,8 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.property import Plot
 from app.models.estate import Estate
+from app.models.property import Plot
 
 
 async def _ensure_plot(db: AsyncSession) -> int:

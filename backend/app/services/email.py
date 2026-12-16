@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import smtplib
 from email.message import EmailMessage
-from typing import Any, Optional
+from typing import Any
 
 import structlog
 
@@ -57,8 +57,8 @@ class EmailService:
         email: str,
         subject: str,
         body: str,
-        template_name: Optional[str] = None,
-        context: Optional[dict[str, Any]] = None,
+        template_name: str | None = None,
+        context: dict[str, Any] | None = None,
     ) -> bool:
         """Send an email via SMTP when configured."""
         logger.info(

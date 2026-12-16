@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,7 +25,7 @@ def _serialize_decimal(value: Any) -> float:
 async def build_accounting_snapshot(
     db: AsyncSession,
     as_of_date: date,
-    user_id: Optional[UUID] = None,
+    user_id: UUID | None = None,
 ) -> dict[str, Any]:
     """Aggregate GL accounts, transactions, and reconciliations for agent review."""
     finance = FinanceService(db)

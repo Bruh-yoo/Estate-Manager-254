@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
-import uuid
 
 import pytest
 from httpx import AsyncClient
@@ -303,7 +303,7 @@ async def test_dispatch_communication_message_handles_channels() -> None:
     assert msg.status == "sent"
     assert msg.retry_count == 1
     assert isinstance(msg.sent_at, datetime)
-    assert msg.sent_at.tzinfo == timezone.utc
+    assert msg.sent_at.tzinfo == UTC
 
 
 def test_config_forbids_skip_mfa_in_production() -> None:

@@ -15,7 +15,6 @@ Routes:
   GET    /api/v1/ai/usage             - Get usage statistics
 """
 
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
@@ -83,7 +82,7 @@ async def chat_with_estategpt(
         raise
     except Exception:
         await db.rollback()
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 @router.post("/chat/stream")
@@ -122,7 +121,7 @@ async def stream_chat_with_estategpt(
         raise
     except Exception:
         await db.rollback()
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 # ==================== CONVERSATION ENDPOINTS ====================
@@ -155,7 +154,7 @@ async def list_conversations(
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetailResponse)
@@ -206,10 +205,8 @@ async def get_conversation(
 
     except HTTPException:
         raise
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Operation failed") from exc
 
 
 @router.post("/clear-context", status_code=status.HTTP_204_NO_CONTENT)
@@ -230,10 +227,8 @@ async def clear_conversation_context(
 
     except HTTPException:
         raise
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Operation failed") from exc
 
 
 # ==================== FINDINGS ENDPOINTS ====================
@@ -241,9 +236,9 @@ async def clear_conversation_context(
 
 @router.get("/findings", response_model=dict)
 async def list_findings(
-    category: Optional[str] = Query(None),
-    risk_level: Optional[str] = Query(None),
-    is_resolved: Optional[bool] = Query(None),
+    category: str | None = Query(None),
+    risk_level: str | None = Query(None),
+    is_resolved: bool | None = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(get_current_user),
@@ -280,7 +275,7 @@ async def list_findings(
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 @router.post("/findings", response_model=AIFindingResponse, status_code=status.HTTP_201_CREATED)
@@ -332,7 +327,7 @@ async def create_finding(
         raise
     except Exception:
         await db.rollback()
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 @router.put("/findings/{finding_id}/resolve", response_model=AIFindingResponse)
@@ -383,13 +378,11 @@ async def resolve_finding(
         )
 
     except HTTPException:
-        raise
-    except HTTPException:
         await db.rollback()
         raise
-    except Exception:
+    except Exception as exc:
         await db.rollback()
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from exc
 
 
 @router.get("/findings/summary", response_model=AIFindingSummary)
@@ -435,7 +428,7 @@ async def get_findings_summary(
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 # ==================== CONTEXT & ANALYTICS ENDPOINTS ====================
@@ -464,7 +457,7 @@ async def get_user_context(
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None
 
 
 @router.get("/usage", response_model=AIUsageSummary)
@@ -517,4 +510,4 @@ async def get_usage_summary(
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=500, detail="Operation failed")
+        raise HTTPException(status_code=500, detail="Operation failed") from None

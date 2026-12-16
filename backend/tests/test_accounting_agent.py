@@ -70,7 +70,6 @@ def test_control_tests_detects_equation_imbalance():
 
 
 def test_journal_entry_math_balanced():
-    agent = AccountingAgent()
     entry = {
         "description": "Levy accrual",
         "lines": [

@@ -3,9 +3,8 @@ Security API schemas - Incident, alert, and response models.
 """
 
 from datetime import datetime
-from typing import Optional, List
-from pydantic import BaseModel, Field
 
+from pydantic import BaseModel, Field
 
 # Incident Schemas
 
@@ -26,20 +25,20 @@ class SecurityIncidentCreate(SecurityIncidentBase):
 
 class SecurityIncidentUpdate(BaseModel):
     """Update incident request."""
-    status: Optional[str] = None
-    severity: Optional[str] = None
-    assigned_to: Optional[str] = None
-    resolution_notes: Optional[str] = None
+    status: str | None = None
+    severity: str | None = None
+    assigned_to: str | None = None
+    resolution_notes: str | None = None
 
 
 class SecurityIncidentResponse(SecurityIncidentBase):
     """Incident response."""
     id: int
     status: str
-    reported_by: Optional[str] = None
+    reported_by: str | None = None
     reported_at: datetime
-    assigned_to: Optional[str] = None
-    resolved_at: Optional[datetime] = None
+    assigned_to: str | None = None
+    resolved_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
     alert_count: int = 0
@@ -53,7 +52,7 @@ class SecurityIncidentResponse(SecurityIncidentBase):
 
 class SecurityAlertCreate(BaseModel):
     """Create alert request."""
-    incident_id: Optional[int] = None
+    incident_id: int | None = None
     alert_type: str
     priority: str = Field("medium")
     title: str
@@ -63,25 +62,25 @@ class SecurityAlertCreate(BaseModel):
 
 class SecurityAlertUpdate(BaseModel):
     """Update alert request."""
-    is_acknowledged: Optional[bool] = None
-    is_escalated: Optional[bool] = None
-    escalation_reason: Optional[str] = None
+    is_acknowledged: bool | None = None
+    is_escalated: bool | None = None
+    escalation_reason: str | None = None
 
 
 class SecurityAlertResponse(BaseModel):
     """Alert response."""
     id: int
-    incident_id: Optional[int] = None
+    incident_id: int | None = None
     alert_type: str
     priority: str
     title: str
     description: str
     triggered_by: str
     is_acknowledged: bool
-    acknowledged_by: Optional[str] = None
-    acknowledged_at: Optional[datetime] = None
+    acknowledged_by: str | None = None
+    acknowledged_at: datetime | None = None
     is_escalated: bool
-    escalated_to: Optional[str] = None
+    escalated_to: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -100,8 +99,8 @@ class SecurityResponseCreate(BaseModel):
 
 class SecurityResponseUpdate(BaseModel):
     """Update response request."""
-    is_effective: Optional[bool] = None
-    effectiveness_notes: Optional[str] = None
+    is_effective: bool | None = None
+    effectiveness_notes: str | None = None
 
 
 class SecurityResponseDetail(BaseModel):
@@ -110,9 +109,9 @@ class SecurityResponseDetail(BaseModel):
     incident_id: int
     response_type: str
     action_taken: str
-    taken_by: Optional[str] = None
-    is_effective: Optional[bool] = None
-    effectiveness_notes: Optional[str] = None
+    taken_by: str | None = None
+    is_effective: bool | None = None
+    effectiveness_notes: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -147,6 +146,6 @@ class SecurityDashboard(BaseModel):
     unacknowledged_alerts: int
     pending_responses: int
 
-    critical_incidents: List[SecurityIncidentResponse] = []
-    recent_alerts: List[SecurityAlertResponse] = []
+    critical_incidents: list[SecurityIncidentResponse] = []
+    recent_alerts: list[SecurityAlertResponse] = []
     incident_summary: SecurityIncidentSummary

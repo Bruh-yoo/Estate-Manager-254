@@ -12,14 +12,14 @@ SQLite fallback is intentionally disabled in CI to prevent silent test failures.
 
 import asyncio
 import os
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 from urllib.parse import urlparse, urlunparse
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 
 from app.core.config import settings
 from app.db.session import Base, get_db
@@ -83,9 +83,7 @@ if _test_url:
     else:
         parsed = urlparse(_test_url)
         db_name = parsed.path.lstrip("/")
-        if db_name == "estate_db":
-            parsed = parsed._replace(path="/test_estate_db")
-        elif db_name == "test_estate_db":
+        if db_name == "estate_db" or db_name == "test_estate_db":
             parsed = parsed._replace(path="/test_estate_db")
         test_url = urlunparse(parsed)
 else:
@@ -316,10 +314,12 @@ async def test_user(db: AsyncSession) -> dict:
     Returns:
         dict with user id and email
     """
-    from app.models.user import User, Role, UserRole
-    from app.core.security import get_password_hash
-    from sqlalchemy import select
     import uuid
+
+    from sqlalchemy import select
+
+    from app.core.security import get_password_hash
+    from app.models.user import Role, User, UserRole
 
     email = f"test_{uuid.uuid4().hex[:8]}@example.com"
     user = User(
@@ -382,8 +382,9 @@ async def test_token(test_user: dict) -> str:
     Returns:
         str: JWT access token
     """
-    from app.core.security import create_access_token
     from datetime import timedelta
+
+    from app.core.security import create_access_token
 
     token = create_access_token(
         subject=str(test_user["id"]),
@@ -408,11 +409,12 @@ async def admin_token(test_user: dict, db: AsyncSession) -> str:
     Returns:
         str: JWT access token with admin role
     """
-    from app.core.security import create_access_token
     from datetime import timedelta
 
-    from app.models.user import Role, UserRole
     from sqlalchemy import select
+
+    from app.core.security import create_access_token
+    from app.models.user import Role, UserRole
 
     # Zero-Trust: require_roles resolves roles from the DATABASE, not from
     # JWT claims. Assign the admin role to this function-scoped test user so
@@ -483,8 +485,9 @@ async def security_user_token(test_user: dict, db: AsyncSession) -> str:
     Returns:
         str: JWT access token with security role
     """
-    from app.core.security import create_access_token
     from datetime import timedelta
+
+    from app.core.security import create_access_token
 
     token = create_access_token(
         subject=str(test_user["id"]),
@@ -511,9 +514,10 @@ async def test_token_with_permissions(db: AsyncSession) -> str:
     """
     import uuid
 
-    from app.models.user import User, Role, UserRole
-    from app.core.security import get_password_hash, create_access_token
     from sqlalchemy import select
+
+    from app.core.security import create_access_token, get_password_hash
+    from app.models.user import Role, User, UserRole
 
     email = f"perm_{uuid.uuid4().hex[:8]}@example.com"
     user = User(

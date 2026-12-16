@@ -19,8 +19,9 @@ down_revision = "006_phase_3_advanced_features"
 branch_labels = None
 depends_on = None
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 
 def _index_exists(bind, index_name: str) -> bool:

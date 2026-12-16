@@ -6,8 +6,9 @@ to prevent cascade failures and improve system resilience.
 """
 
 import asyncio
-from enum import Enum
-from typing import Any, Callable
+from collections.abc import Callable
+from enum import StrEnum
+from typing import Any
 
 import pybreaker
 import structlog
@@ -15,7 +16,7 @@ import structlog
 logger = structlog.get_logger()
 
 
-class CircuitState(str, Enum):
+class CircuitState(StrEnum):
     """Circuit breaker state enumeration."""
 
     CLOSED = "closed"

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,11 +31,11 @@ class EstateService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def get_by_id(self, estate_id: int) -> Optional[Estate]:
+    async def get_by_id(self, estate_id: int) -> Estate | None:
         result = await self.db.execute(select(Estate).where(Estate.id == estate_id))
         return result.scalar_one_or_none()
 
-    async def get_by_code(self, code: str) -> Optional[Estate]:
+    async def get_by_code(self, code: str) -> Estate | None:
         result = await self.db.execute(select(Estate).where(Estate.code == code))
         return result.scalar_one_or_none()
 

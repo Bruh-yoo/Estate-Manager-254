@@ -10,7 +10,8 @@ the abstract methods. SQLAlchemyRepository provides a generic implementation.
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Generic, Optional, Sequence, Type, TypeVar, cast
+from collections.abc import Sequence
+from typing import Any, Generic, TypeVar, cast
 
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -48,7 +49,7 @@ class BaseRepository(ABC, Generic[ModelType, CreateSchemaType, UpdateSchemaType]
         self.db = db
 
     @abstractmethod
-    async def get(self, id: Any) -> Optional[ModelType]:
+    async def get(self, id: Any) -> ModelType | None:
         """
         Get a single record by ID.
 
@@ -64,7 +65,7 @@ class BaseRepository(ABC, Generic[ModelType, CreateSchemaType, UpdateSchemaType]
         self,
         skip: int = 0,
         limit: int = 100,
-        filters: Optional[Dict[str, Any]] = None,
+        filters: dict[str, Any] | None = None,
     ) -> Sequence[ModelType]:
         """
         Get all records with optional filtering and pagination.
@@ -91,7 +92,7 @@ class BaseRepository(ABC, Generic[ModelType, CreateSchemaType, UpdateSchemaType]
         """
 
     @abstractmethod
-    async def update(self, id: Any, data: UpdateSchemaType) -> Optional[ModelType]:
+    async def update(self, id: Any, data: UpdateSchemaType) -> ModelType | None:
         """
         Update a record by ID.
 
@@ -132,7 +133,7 @@ class SQLAlchemyRepository(
                 super().__init__(db, Member)
     """
 
-    def __init__(self, db: AsyncSession, model: Type[ModelType]):
+    def __init__(self, db: AsyncSession, model: type[ModelType]):
         """
         Initialize repository with database session and model.
 
@@ -141,9 +142,9 @@ class SQLAlchemyRepository(
             model: The SQLAlchemy model class
         """
         super().__init__(db)
-        self.model: Type[Any] = model
+        self.model: type[Any] = model
 
-    async def get(self, id: Any) -> Optional[ModelType]:
+    async def get(self, id: Any) -> ModelType | None:
         """
         Get a single record by ID.
 
@@ -153,14 +154,14 @@ class SQLAlchemyRepository(
         Returns:
             Model instance if found, None otherwise
         """
-        result = await self.db.execute(select(self.model).where(getattr(self.model, "id") == id))
+        result = await self.db.execute(select(self.model).where(self.model.id == id))
         return result.scalar_one_or_none()
 
     async def get_all(
         self,
         skip: int = 0,
         limit: int = 100,
-        filters: Optional[Dict[str, Any]] = None,
+        filters: dict[str, Any] | None = None,
     ) -> Sequence[ModelType]:
         """
         Get all records with optional filtering and pagination.
@@ -207,7 +208,7 @@ class SQLAlchemyRepository(
             await self.db.flush()
         return obj
 
-    async def update(self, id: Any, data: UpdateSchemaType, *, commit: bool = True) -> Optional[ModelType]:
+    async def update(self, id: Any, data: UpdateSchemaType, *, commit: bool = True) -> ModelType | None:
         """
         Update a record by ID.
 

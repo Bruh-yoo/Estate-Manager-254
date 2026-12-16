@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import openpyxl
 from openpyxl.utils import get_column_letter
@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.audit import ExcelCell
 
 
-def _cell_formula(cell: Any) -> Optional[str]:
+def _cell_formula(cell: Any) -> str | None:
     if getattr(cell, "data_type", None) == "f":
         value = cell.value
         if value is None:
@@ -31,7 +31,7 @@ async def persist_sheet_formulas(
     file_path: str | Path,
     sheet_name: str,
     min_row: int = 1,
-    max_row: Optional[int] = None,
+    max_row: int | None = None,
     batch_size: int = 500,
 ) -> int:
     """Store formula text from a workbook sheet into excel_cells."""

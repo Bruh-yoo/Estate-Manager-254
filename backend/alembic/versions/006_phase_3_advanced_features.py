@@ -3,9 +3,10 @@ Phase 3 Database Migration - Advanced AI Agents and Production Features
 Alembic migration for all Phase 3 new tables
 """
 
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 # revision identifiers, used by Alembic
 revision = '006_phase_3_advanced_features'
@@ -16,7 +17,7 @@ depends_on = None
 
 def upgrade():
     """Upgrade database for Phase 3"""
-    
+
     # ==================== AI COLLECTIONS TABLES ====================
     op.create_table(
         'ai_collection_strategies',
@@ -33,7 +34,7 @@ def upgrade():
     )
     op.create_index('idx_ai_collection_member', 'ai_collection_strategies', ['member_id'])
     op.create_index('idx_ai_collection_status', 'ai_collection_strategies', ['status'])
-    
+
     op.create_table(
         'ai_collection_events',
         sa.Column('id', sa.Integer(), nullable=False),
@@ -48,7 +49,7 @@ def upgrade():
     )
     op.create_index('idx_ai_collection_event_strategy', 'ai_collection_events', ['strategy_id'])
     op.create_index('idx_ai_collection_event_type', 'ai_collection_events', ['event_type'])
-    
+
     # ==================== AI COMPLIANCE TABLES ====================
     op.create_table(
         'ai_compliance_violations',
@@ -64,7 +65,7 @@ def upgrade():
     )
     op.create_index('idx_ai_compliance_violation_type', 'ai_compliance_violations', ['violation_type'])
     op.create_index('idx_ai_compliance_severity', 'ai_compliance_violations', ['severity'])
-    
+
     op.create_table(
         'ai_compliance_audit_logs',
         sa.Column('id', sa.Integer(), nullable=False),
@@ -76,7 +77,7 @@ def upgrade():
     )
     op.create_index('idx_ai_compliance_audit_type', 'ai_compliance_audit_logs', ['audit_type'])
     op.create_index('idx_ai_compliance_audit_created', 'ai_compliance_audit_logs', ['created_at'])
-    
+
     # ==================== AI RISK ASSESSMENT TABLES ====================
     op.create_table(
         'ai_risk_assessments',
@@ -96,7 +97,7 @@ def upgrade():
     op.create_index('idx_ai_risk_category', 'ai_risk_assessments', ['risk_category'])
     op.create_index('idx_ai_risk_status', 'ai_risk_assessments', ['status'])
     op.create_index('idx_ai_risk_owner', 'ai_risk_assessments', ['owner_id'])
-    
+
     op.create_table(
         'ai_risk_metrics',
         sa.Column('id', sa.Integer(), nullable=False),
@@ -109,7 +110,7 @@ def upgrade():
         sa.PrimaryKeyConstraint('id'),
     )
     op.create_index('idx_ai_risk_metrics_risk', 'ai_risk_metrics', ['risk_id'])
-    
+
     # ==================== AI FORECASTING TABLES ====================
     op.create_table(
         'ai_forecasts',
@@ -127,7 +128,7 @@ def upgrade():
     )
     op.create_index('idx_ai_forecast_type', 'ai_forecasts', ['forecast_type'])
     op.create_index('idx_ai_forecast_period', 'ai_forecasts', ['forecast_period'])
-    
+
     # ==================== MOBILE APP TABLES ====================
     op.create_table(
         'mobile_devices',
@@ -145,7 +146,7 @@ def upgrade():
     )
     op.create_index('idx_mobile_device_user', 'mobile_devices', ['user_id'])
     op.create_index('idx_mobile_device_id', 'mobile_devices', ['device_id'])
-    
+
     op.create_table(
         'offline_sync_queue',
         sa.Column('id', sa.Integer(), nullable=False),
@@ -163,7 +164,7 @@ def upgrade():
     op.create_index('idx_sync_queue_user', 'offline_sync_queue', ['user_id'])
     op.create_index('idx_sync_queue_status', 'offline_sync_queue', ['status'])
     op.create_index('idx_sync_queue_device', 'offline_sync_queue', ['device_id'])
-    
+
     # ==================== DASHBOARD TABLES ====================
     op.create_table(
         'dashboards',
@@ -180,7 +181,7 @@ def upgrade():
     )
     op.create_index('idx_dashboard_user', 'dashboards', ['user_id'])
     op.create_index('idx_dashboard_default', 'dashboards', ['is_default'])
-    
+
     op.create_table(
         'dashboard_widgets',
         sa.Column('id', sa.Integer(), nullable=False),
@@ -194,7 +195,7 @@ def upgrade():
     )
     op.create_index('idx_dashboard_widget_dashboard', 'dashboard_widgets', ['dashboard_id'])
     op.create_index('idx_dashboard_widget_type', 'dashboard_widgets', ['widget_type'])
-    
+
     # ==================== BATCH OPERATIONS TABLES ====================
     op.create_table(
         'batch_jobs',
@@ -212,7 +213,7 @@ def upgrade():
     op.create_index('idx_batch_job_type', 'batch_jobs', ['job_type'])
     op.create_index('idx_batch_job_status', 'batch_jobs', ['status'])
     op.create_index('idx_batch_job_created', 'batch_jobs', ['created_at'])
-    
+
     # ==================== NOTIFICATIONS TABLE ====================
     op.create_table(
         'notifications',
@@ -228,7 +229,7 @@ def upgrade():
     )
     op.create_index('idx_notification_user', 'notifications', ['user_id'])
     op.create_index('idx_notification_read', 'notifications', ['is_read'])
-    
+
     # ==================== MONITORING TABLES ====================
     op.create_table(
         'system_metrics',
@@ -240,7 +241,7 @@ def upgrade():
     )
     op.create_index('idx_system_metrics_name', 'system_metrics', ['metric_name'])
     op.create_index('idx_system_metrics_timestamp', 'system_metrics', ['timestamp'])
-    
+
     op.create_table(
         'audit_events',
         sa.Column('id', sa.Integer(), nullable=False),
@@ -263,7 +264,7 @@ def upgrade():
 
 def downgrade():
     """Downgrade database from Phase 3"""
-    
+
     # Drop all Phase 3 tables in reverse order
     op.drop_table('audit_events')
     op.drop_table('system_metrics')

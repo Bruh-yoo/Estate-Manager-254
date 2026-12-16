@@ -12,10 +12,10 @@ Members, security officers, and administrators all have User records.
 
 import uuid
 from datetime import datetime
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
-from sqlalchemy import String, Boolean, DateTime, ForeignKey, Integer, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func
 from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -54,7 +54,7 @@ class User(Base):
     )
 
     # Phone is optional but must be unique if provided
-    phone: Mapped[Optional[str]] = mapped_column(
+    phone: Mapped[str | None] = mapped_column(
         String(20),
         unique=True,
         index=True
@@ -79,26 +79,26 @@ class User(Base):
     default_password_prompts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     # Tenant scope (nullable for legacy rows)
-    estate_id: Mapped[Optional[int]] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)
+    estate_id: Mapped[int | None] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Account lockout (brute-force protection)
     failed_login_attempts: Mapped[int] = mapped_column(default=0, nullable=False)
-    locked_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Multi-factor authentication
     mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    mfa_type: Mapped[Optional[str]] = mapped_column(String(20))  # totp, webauthn
-    mfa_secret: Mapped[Optional[str]] = mapped_column(String(255))
+    mfa_type: Mapped[str | None] = mapped_column(String(20))  # totp, webauthn
+    mfa_secret: Mapped[str | None] = mapped_column(String(255))
     # Temporary secret held between POST /auth/mfa/setup and /auth/mfa/verify;
     # promoted to mfa_secret and cleared once enrollment is confirmed.
     # Added to the DB by alembic revision 009_pending_mfa_secret.
-    pending_mfa_secret: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    backup_codes: Mapped[Optional[dict]] = mapped_column(JSON, default={})
-    webauthn_credentials: Mapped[Optional[list]] = mapped_column(JSON, default=[])
-    trusted_devices: Mapped[Optional[list]] = mapped_column(JSON, default=[])
+    pending_mfa_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    backup_codes: Mapped[dict | None] = mapped_column(JSON, default={})
+    webauthn_credentials: Mapped[list | None] = mapped_column(JSON, default=[])
+    trusted_devices: Mapped[list | None] = mapped_column(JSON, default=[])
 
     # Login tracking
-    last_login: Mapped[Optional[datetime]] = mapped_column(
+    last_login: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True)
     )
 
@@ -153,7 +153,7 @@ class Role(Base):
         unique=True,
         nullable=False
     )
-    description: Mapped[Optional[str]] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(String(500))
 
     # Permissions stored as JSON
     permissions: Mapped[dict] = mapped_column(JSON, default={})
@@ -195,7 +195,7 @@ class UserRole(Base):
     )
 
     # Optional: who assigned this role (stored as UUID, no relationship needed)
-    assigned_by: Mapped[Optional[UUID]] = mapped_column()
+    assigned_by: Mapped[UUID | None] = mapped_column()
 
     assigned_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

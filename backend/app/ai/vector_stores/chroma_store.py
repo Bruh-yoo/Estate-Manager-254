@@ -1,7 +1,8 @@
 """ChromaDB vector store implementation for local development."""
 
 import logging
-from typing import Any, Optional
+from typing import Any
+
 from .base import VectorStore, VectorStoreConfig
 
 logger = logging.getLogger(__name__)
@@ -194,8 +195,8 @@ class ChromaVectorStore(VectorStore):
         collection: str,
         query_vector: list[float],
         k: int = 5,
-        filters: Optional[dict[str, Any]] = None,
-        score_threshold: Optional[float] = None,
+        filters: dict[str, Any] | None = None,
+        score_threshold: float | None = None,
     ) -> list[dict[str, Any]]:
         """Similarity search in ChromaDB."""
         if not self._initialized:
@@ -260,7 +261,7 @@ class ChromaVectorStore(VectorStore):
         self,
         collection: str,
         vector_id: str,
-    ) -> Optional[dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """Get vector by ID."""
         if not self._initialized:
             await self.initialize()

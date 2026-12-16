@@ -2,13 +2,11 @@
 Finance API schemas - Pydantic request/response models for GL accounting.
 """
 
-from datetime import datetime, date
+from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional, List
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
-
 
 # GL Account Schemas
 
@@ -19,7 +17,7 @@ class GLAccountBase(BaseModel):
     account_type: str = Field(
         ..., description="asset, liability, equity, revenue, or expense"
     )
-    description: Optional[str] = Field(None, description="Account description")
+    description: str | None = Field(None, description="Account description")
     requires_reconciliation: bool = Field(False, description="Requires reconciliation")
     is_active: bool = Field(True, description="Account is active")
 
@@ -30,10 +28,10 @@ class GLAccountCreate(GLAccountBase):
 
 class GLAccountUpdate(BaseModel):
     """Schema for updating GL accounts."""
-    name: Optional[str] = None
-    description: Optional[str] = None
-    requires_reconciliation: Optional[bool] = None
-    is_active: Optional[bool] = None
+    name: str | None = None
+    description: str | None = None
+    requires_reconciliation: bool | None = None
+    is_active: bool | None = None
 
 
 class GLAccountResponse(GLAccountBase):
@@ -55,8 +53,8 @@ class TransactionBase(BaseModel):
     amount: Decimal = Field(..., gt=0, description="Transaction amount")
     transaction_type: str = Field(..., description="debit or credit")
     description: str = Field(..., min_length=1, max_length=500)
-    reference: Optional[str] = Field(None, max_length=100, description="Invoice/check number")
-    source: Optional[str] = Field(None, max_length=100, description="payment, manual, import")
+    reference: str | None = Field(None, max_length=100, description="Invoice/check number")
+    source: str | None = Field(None, max_length=100, description="payment, manual, import")
 
 
 class TransactionCreate(TransactionBase):
@@ -65,16 +63,16 @@ class TransactionCreate(TransactionBase):
 
 class TransactionUpdate(BaseModel):
     """Schema for updating transactions."""
-    description: Optional[str] = None
-    reference: Optional[str] = None
-    is_reconciled: Optional[bool] = None
+    description: str | None = None
+    reference: str | None = None
+    is_reconciled: bool | None = None
 
 
 class TransactionResponse(TransactionBase):
     """Schema for transaction responses."""
     id: int
     is_reconciled: bool
-    reconciled_at: Optional[datetime]
+    reconciled_at: datetime | None
     created_at: datetime
     updated_at: datetime
 
@@ -89,7 +87,7 @@ class ReconciliationBase(BaseModel):
     reconciliation_date: date
     book_balance: Decimal = Field(..., description="Balance per books")
     bank_balance: Decimal = Field(..., description="Balance per bank")
-    notes: Optional[str] = None
+    notes: str | None = None
 
 
 class ReconciliationCreate(ReconciliationBase):
@@ -101,7 +99,7 @@ class ReconciliationResponse(ReconciliationBase):
     id: int
     difference: Decimal = Field(..., description="Difference between book and bank")
     is_balanced: bool = Field(..., description="If difference is zero")
-    reconciled_by: Optional[str] = None
+    reconciled_by: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -125,7 +123,7 @@ class TrialBalanceResponse(BaseModel):
 class TrialBalanceDetailResponse(BaseModel):
     """Detailed trial balance with account breakdown."""
     as_of_date: date
-    accounts: List[GLAccountResponse] = Field(..., description="GL accounts with balances")
+    accounts: list[GLAccountResponse] = Field(..., description="GL accounts with balances")
     total_debits: Decimal
     total_credits: Decimal
     is_balanced: bool
@@ -141,7 +139,7 @@ class CashFlowForecastBase(BaseModel):
     projected_inflows: Decimal = Field(..., ge=0, description="Projected cash inflows")
     projected_outflows: Decimal = Field(..., ge=0, description="Projected cash outflows")
     confidence_level: str = Field("medium", description="low, medium, or high")
-    notes: Optional[str] = None
+    notes: str | None = None
 
 
 class CashFlowForecastCreate(CashFlowForecastBase):
@@ -160,7 +158,7 @@ class CashFlowForecastResponse(CashFlowForecastBase):
 
 class CashFlowForecastDetailResponse(BaseModel):
     """Detailed cash flow forecast with multiple months."""
-    forecasts: List[CashFlowForecastResponse]
+    forecasts: list[CashFlowForecastResponse]
     total_inflows: Decimal
     total_outflows: Decimal
     ending_balance: Decimal
@@ -190,7 +188,7 @@ class FinancialSummary(BaseModel):
     revenue_total: Decimal
     expense_total: Decimal
     net_income: Decimal
-    accounts: List[AccountSummary]
+    accounts: list[AccountSummary]
 
 
 # Error Responses
@@ -204,7 +202,7 @@ class ContributionPlanBase(BaseModel):
     name: str = Field(..., max_length=255)
     contribution_type: str = Field(..., description="monthly, first, second")
     base_amount: Decimal = Field(..., gt=0)
-    description: Optional[str] = None
+    description: str | None = None
 
 
 class ContributionPlanCreate(ContributionPlanBase):
@@ -213,10 +211,10 @@ class ContributionPlanCreate(ContributionPlanBase):
 
 class ContributionPlanUpdate(BaseModel):
     """Contribution plan update schema."""
-    name: Optional[str] = None
-    base_amount: Optional[Decimal] = None
-    description: Optional[str] = None
-    is_active: Optional[bool] = None
+    name: str | None = None
+    base_amount: Decimal | None = None
+    description: str | None = None
+    is_active: bool | None = None
 
 
 class ContributionPlanResponse(ContributionPlanBase):
@@ -236,15 +234,15 @@ class ContributionBase(BaseModel):
     """Base contribution schema with common fields."""
     member_id: UUID
     plot_id: int
-    plan_id: Optional[int] = None
-    estate_id: Optional[int] = None
+    plan_id: int | None = None
+    estate_id: int | None = None
     due_date: date
     amount_due: Decimal = Field(..., gt=0)
     amount_paid: Decimal = Field(default=Decimal("0"), ge=0)
     penalty_applied: Decimal = Field(default=Decimal("0"), ge=0)
     carry_forward: Decimal = Field(default=Decimal("0"), ge=0)
-    status: Optional[str] = "pending"
-    reference_number: Optional[str] = None
+    status: str | None = "pending"
+    reference_number: str | None = None
 
 
 class ContributionCreate(ContributionBase):
@@ -253,29 +251,29 @@ class ContributionCreate(ContributionBase):
 
 class ContributionUpdate(BaseModel):
     """Contribution update schema."""
-    due_date: Optional[date] = None
-    amount_due: Optional[Decimal] = None
-    amount_paid: Optional[Decimal] = None
-    penalty_applied: Optional[Decimal] = None
-    carry_forward: Optional[Decimal] = None
-    status: Optional[str] = None
-    reference_number: Optional[str] = None
+    due_date: date | None = None
+    amount_due: Decimal | None = None
+    amount_paid: Decimal | None = None
+    penalty_applied: Decimal | None = None
+    carry_forward: Decimal | None = None
+    status: str | None = None
+    reference_number: str | None = None
 
 
 class ContributionResponse(BaseModel):
     """Contribution response schema."""
     id: int
-    plan_id: Optional[int] = None
+    plan_id: int | None = None
     plot_id: int
     member_id: UUID
-    estate_id: Optional[int] = None
+    estate_id: int | None = None
     due_date: date
     amount_due: Decimal
     amount_paid: Decimal
     penalty_applied: Decimal
     carry_forward: Decimal
     status: str
-    reference_number: Optional[str] = None
+    reference_number: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -289,13 +287,13 @@ class ContributionResponse(BaseModel):
 class PaymentBase(BaseModel):
     """Base payment schema with common fields."""
     member_id: UUID
-    contribution_id: Optional[int] = None
-    estate_id: Optional[int] = None
+    contribution_id: int | None = None
+    estate_id: int | None = None
     amount: Decimal = Field(..., gt=0)
     payment_date: date
     payment_method: str = Field(..., description="mpesa, bank, cash, quickbooks")
-    reference: Optional[str] = None
-    status: Optional[str] = "completed"
+    reference: str | None = None
+    status: str | None = "completed"
 
 
 class PaymentCreate(PaymentBase):
@@ -304,23 +302,23 @@ class PaymentCreate(PaymentBase):
 
 class PaymentUpdate(BaseModel):
     """Payment update schema."""
-    amount: Optional[Decimal] = None
-    payment_date: Optional[date] = None
-    payment_method: Optional[str] = None
-    reference: Optional[str] = None
-    status: Optional[str] = None
+    amount: Decimal | None = None
+    payment_date: date | None = None
+    payment_method: str | None = None
+    reference: str | None = None
+    status: str | None = None
 
 
 class PaymentResponse(BaseModel):
     """Payment response schema."""
     id: int
     member_id: UUID
-    contribution_id: Optional[int] = None
-    estate_id: Optional[int] = None
+    contribution_id: int | None = None
+    estate_id: int | None = None
     amount: Decimal
     payment_date: date
     payment_method: str
-    reference: Optional[str] = None
+    reference: str | None = None
     status: str
     created_at: datetime
     updated_at: datetime

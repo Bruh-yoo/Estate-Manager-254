@@ -50,16 +50,16 @@ class ContributionPlan(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(String(500))
 
     # Type: first, second, monthly
     contribution_type: Mapped[str] = mapped_column(String(50), nullable=False)
 
     # Financial details
     base_amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
-    discount_rate: Mapped[Optional[float]] = mapped_column(Numeric(5, 4), default=0)
-    penalty_rate: Mapped[Optional[float]] = mapped_column(Numeric(5, 4), default=0)
-    penalty_cap: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), default=0)
+    discount_rate: Mapped[float | None] = mapped_column(Numeric(5, 4), default=0)
+    penalty_rate: Mapped[float | None] = mapped_column(Numeric(5, 4), default=0)
+    penalty_cap: Mapped[float | None] = mapped_column(Numeric(12, 2), default=0)
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
@@ -118,14 +118,14 @@ class Contribution(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     # Optional plan reference
-    plan_id: Mapped[Optional[int]] = mapped_column(ForeignKey("contribution_plans.id"))
+    plan_id: Mapped[int | None] = mapped_column(ForeignKey("contribution_plans.id"))
 
     # Required references
     plot_id: Mapped[int] = mapped_column(ForeignKey("plots.id"))
     member_id: Mapped[UUID] = mapped_column(ForeignKey("members.id"))
 
     # Tenant scope (nullable for legacy rows)
-    estate_id: Mapped[Optional[int]] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)
+    estate_id: Mapped[int | None] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Financial details
     due_date: Mapped[date] = mapped_column(Date, nullable=False)
@@ -137,7 +137,7 @@ class Contribution(Base):
     # Status: pending, paid, overdue, cancelled
     status: Mapped[str] = mapped_column(String(20), default="pending")
 
-    reference_number: Mapped[Optional[str]] = mapped_column(String(100))
+    reference_number: Mapped[str | None] = mapped_column(String(100))
 
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -201,10 +201,10 @@ class Payment(Base):
 
     # References
     member_id: Mapped[UUID] = mapped_column(ForeignKey("members.id"))
-    contribution_id: Mapped[Optional[int]] = mapped_column(ForeignKey("contributions.id"))
+    contribution_id: Mapped[int | None] = mapped_column(ForeignKey("contributions.id"))
 
     # Tenant scope (nullable for legacy rows)
-    estate_id: Mapped[Optional[int]] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)
+    estate_id: Mapped[int | None] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Financial details
     amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
@@ -213,13 +213,13 @@ class Payment(Base):
     # Payment method: mpesa, bank, cash, quickbooks
     payment_method: Mapped[str] = mapped_column(String(50), nullable=False)
 
-    reference: Mapped[Optional[str]] = mapped_column(String(100))
-    mpesa_transaction_id: Mapped[Optional[str]] = mapped_column(String(100))
+    reference: Mapped[str | None] = mapped_column(String(100))
+    mpesa_transaction_id: Mapped[str | None] = mapped_column(String(100))
 
     # Status: pending, completed, failed, refunded
     status: Mapped[str] = mapped_column(String(20), default="completed")
 
-    receipt_url: Mapped[Optional[str]] = mapped_column(String(500))
+    receipt_url: Mapped[str | None] = mapped_column(String(500))
 
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -276,7 +276,7 @@ class MPESTATransaction(Base):
     # Unique M-PESA transaction ID
     transaction_id: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
 
-    payment_id: Mapped[Optional[int]] = mapped_column(ForeignKey("payments.id"))
+    payment_id: Mapped[int | None] = mapped_column(ForeignKey("payments.id"))
 
     # Transaction details
     amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
@@ -286,14 +286,14 @@ class MPESTATransaction(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False)
 
     # M-PESA specific fields - marked as unique for idempotency
-    merchant_request_id: Mapped[Optional[str]] = mapped_column(
+    merchant_request_id: Mapped[str | None] = mapped_column(
         String(100), unique=True, nullable=True, index=True
     )
-    checkout_request_id: Mapped[Optional[str]] = mapped_column(
+    checkout_request_id: Mapped[str | None] = mapped_column(
         String(100), unique=True, nullable=True, index=True
     )
-    result_code: Mapped[Optional[int]] = mapped_column()
-    result_description: Mapped[Optional[str]] = mapped_column(String(500))
+    result_code: Mapped[int | None] = mapped_column()
+    result_description: Mapped[str | None] = mapped_column(String(500))
 
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -335,15 +335,15 @@ class ServiceChargePlan(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(String(500))
 
     # Financial details
     base_amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
-    rate_per_sq_m: Mapped[Optional[float]] = mapped_column(Numeric(10, 4), default=0)
+    rate_per_sq_m: Mapped[float | None] = mapped_column(Numeric(10, 4), default=0)
 
     # Date range
     effective_from: Mapped[date] = mapped_column(Date, nullable=False)
-    effective_to: Mapped[Optional[date]] = mapped_column(Date)
+    effective_to: Mapped[date | None] = mapped_column(Date)
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
@@ -391,7 +391,7 @@ class ServiceCharge(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     # Optional plan reference
-    plan_id: Mapped[Optional[int]] = mapped_column(ForeignKey("service_charge_plans.id"))
+    plan_id: Mapped[int | None] = mapped_column(ForeignKey("service_charge_plans.id"))
 
     # Required reference
     plot_id: Mapped[int] = mapped_column(ForeignKey("plots.id"))
@@ -452,9 +452,9 @@ class ExpenseCategory(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     code: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(String(500))
 
-    budgeted_amount: Mapped[Optional[float]] = mapped_column(Numeric(12, 2))
+    budgeted_amount: Mapped[float | None] = mapped_column(Numeric(12, 2))
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
@@ -502,21 +502,21 @@ class Expense(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     # Optional category reference
-    category_id: Mapped[Optional[int]] = mapped_column(ForeignKey("expense_categories.id"))
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("expense_categories.id"))
 
     # Expense details
-    vendor_name: Mapped[Optional[str]] = mapped_column(String(255))
+    vendor_name: Mapped[str | None] = mapped_column(String(255))
     amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
     expense_date: Mapped[date] = mapped_column(Date, nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(500))
-    receipt_url: Mapped[Optional[str]] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(String(500))
+    receipt_url: Mapped[str | None] = mapped_column(String(500))
 
     # Status: pending, approved, paid
     status: Mapped[str] = mapped_column(String(20), default="pending")
 
     # Approval tracking
-    approved_by: Mapped[Optional[UUID]] = mapped_column(ForeignKey("users.id"))
-    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    approved_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -545,7 +545,7 @@ class GLAccount(Base):
     __tablename__ = "gl_accounts"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
     code: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False)
@@ -553,7 +553,7 @@ class GLAccount(Base):
     account_type: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True
     )  # asset, liability, equity, revenue, expense
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     balance: Mapped[Decimal] = mapped_column(
         Numeric(15, 2), default=Decimal("0.00"), nullable=False
     )
@@ -591,7 +591,7 @@ class Transaction(Base):
     __tablename__ = "transactions"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
     gl_account_id: Mapped[int] = mapped_column(
@@ -605,16 +605,16 @@ class Transaction(Base):
     )  # debit, credit
 
     description: Mapped[str] = mapped_column(String(500), nullable=False)
-    reference: Mapped[Optional[str]] = mapped_column(
+    reference: Mapped[str | None] = mapped_column(
         String(100), nullable=True, index=True
     )  # Invoice, check number, etc.
 
-    source: Mapped[Optional[str]] = mapped_column(
+    source: Mapped[str | None] = mapped_column(
         String(100), nullable=True
     )  # payment, manual, import
 
     is_reconciled: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
-    reconciled_at: Mapped[Optional[datetime]] = mapped_column(
+    reconciled_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
 
@@ -649,7 +649,7 @@ class Reconciliation(Base):
     __tablename__ = "reconciliations"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
     gl_account_id: Mapped[int] = mapped_column(
@@ -667,7 +667,7 @@ class Reconciliation(Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
-    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False
@@ -732,7 +732,7 @@ class CashFlowForecast(Base):
     projected_closing_balance: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False)
 
     confidence_level: Mapped[str] = mapped_column(String(20), default="medium")  # low, medium, high
-    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_by: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True

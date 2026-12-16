@@ -10,11 +10,11 @@ Tables:
 """
 
 from datetime import datetime
-from typing import Optional, TYPE_CHECKING
-from uuid import UUID
 from decimal import Decimal
+from typing import TYPE_CHECKING, Optional
+from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, Boolean, func, Index, Date, Numeric, JSON
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -31,7 +31,7 @@ class MaintenanceRequest(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
-    title: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    title: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     issue_type: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True
@@ -59,24 +59,24 @@ class MaintenanceRequest(Base):
         ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
     )
 
-    member_id: Mapped[Optional[UUID]] = mapped_column(
+    member_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("members.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
-    requested_by: Mapped[Optional[UUID]] = mapped_column(
+    requested_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
     requested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )
 
-    completed_at: Mapped[Optional[datetime]] = mapped_column(
+    completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    completion_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    completion_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False, index=True
@@ -112,16 +112,16 @@ class MaintenanceWorkOrder(Base):
     __tablename__ = "maintenance_work_orders"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    request_id: Mapped[Optional[int]] = mapped_column(
+    request_id: Mapped[int | None] = mapped_column(
         ForeignKey("maintenance_requests.id", ondelete="CASCADE"), nullable=True, index=True
     )
     plot_id: Mapped[int] = mapped_column(
         ForeignKey("plots.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    vendor_id: Mapped[Optional[int]] = mapped_column(
+    vendor_id: Mapped[int | None] = mapped_column(
         ForeignKey("maintenance_vendors.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
@@ -130,25 +130,25 @@ class MaintenanceWorkOrder(Base):
     )
 
     title: Mapped[str] = mapped_column(String(255))
-    description: Mapped[Optional[str]] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
     priority: Mapped[str] = mapped_column(String(20), default="medium")
 
-    assigned_to: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)  # Vendor name
+    assigned_to: Mapped[str | None] = mapped_column(String(255), nullable=True)  # Vendor name
 
-    estimated_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
-    actual_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
+    estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    actual_cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
 
-    start_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    completion_date: Mapped[Optional[datetime]] = mapped_column(
+    start_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completion_date: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True)
-    estimated_completion: Mapped[Optional[datetime]] = mapped_column(
+    estimated_completion: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True)
 
     status: Mapped[str] = mapped_column(
         String(20), default="pending", index=True
     )  # pending, in_progress, completed, on_hold
 
-    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False
@@ -175,25 +175,25 @@ class MaintenanceAsset(Base):
     __tablename__ = "maintenance_assets"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
-    plot_id: Mapped[Optional[int]] = mapped_column(
+    plot_id: Mapped[int | None] = mapped_column(
         ForeignKey("plots.id", ondelete="CASCADE"), nullable=True, index=True
     )
 
     asset_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    serial_number: Mapped[Optional[str]] = mapped_column(String(100))
-    location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    serial_number: Mapped[str | None] = mapped_column(String(100))
+    location: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
-    purchase_date: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)
-    warranty_end: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)
+    purchase_date: Mapped[datetime | None] = mapped_column(Date, nullable=True)
+    warranty_end: Mapped[datetime | None] = mapped_column(Date, nullable=True)
 
-    last_maintained: Mapped[Optional[datetime]] = mapped_column(
+    last_maintained: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True)
-    maintenance_interval_days: Mapped[Optional[int]] = mapped_column(nullable=True)
+    maintenance_interval_days: Mapped[int | None] = mapped_column(nullable=True)
 
     status: Mapped[str] = mapped_column(
         String(20), default="active", index=True
@@ -220,15 +220,15 @@ class Vendor(Base):
     __tablename__ = "maintenance_vendors"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    contact_person: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
-    email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    services: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
-    rating: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2), nullable=True)
+    contact_person: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    services: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    rating: Mapped[Decimal | None] = mapped_column(Numeric(3, 2), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False

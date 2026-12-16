@@ -4,7 +4,8 @@ Property repository for data access.
 This module provides the repository for Plot model operations.
 """
 
-from typing import Any, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -27,7 +28,7 @@ class PlotRepository(SQLAlchemyRepository[Plot, PlotCreate, PlotUpdate]):
 
     async def get_by_plot_number(
         self, plot_number: str, *, load_relationships: bool = True
-    ) -> Optional[Plot]:
+    ) -> Plot | None:
         """Get plot by plot number."""
         query = select(Plot).where(Plot.plot_number == plot_number)
         if not load_relationships:

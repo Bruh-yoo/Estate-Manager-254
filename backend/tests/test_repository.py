@@ -2,13 +2,13 @@
 
 import pytest
 
+from app.repositories.finance import PaymentRepository
 from app.repositories.member import MemberRepository
 from app.repositories.property import PlotRepository
-from app.repositories.finance import PaymentRepository
-from app.services.member import MemberService
+from app.schemas.finance import PaymentCreate
 from app.schemas.member import MemberCreate
 from app.schemas.property import PlotCreate
-from app.schemas.finance import PaymentCreate
+from app.services.member import MemberService
 
 
 @pytest.mark.asyncio
@@ -25,8 +25,8 @@ async def test_member_repository_create_and_get(db):
     repo = MemberRepository(db)
 
     # Create a test user first
-    from app.models.user import User
     from app.core.security import get_password_hash
+    from app.models.user import User
 
     user = User(
         email="member_test@example.com",
@@ -81,9 +81,9 @@ async def test_payment_repository_create_and_get(db):
     repo = PaymentRepository(db)
 
     # Create a test user and member first
-    from app.models.user import User
-    from app.models.member import Member
     from app.core.security import get_password_hash
+    from app.models.member import Member
+    from app.models.user import User
 
     user = User(
         email="payment_test@example.com",
@@ -123,9 +123,9 @@ async def test_member_service_calculate_balance(db):
     service = MemberService(db)
 
     # Create a test user and member
-    from app.models.user import User
-    from app.models.member import Member
     from app.core.security import get_password_hash
+    from app.models.member import Member
+    from app.models.user import User
 
     user = User(
         email="balance_test@example.com",
@@ -154,7 +154,12 @@ async def test_member_service_calculate_balance(db):
 @pytest.mark.asyncio
 async def test_payment_factory_dispatch(db):
     """Test payment factory creates correct processor."""
-    from app.services.payment_factory import PaymentFactory, MpesapaymentProcessor, BankPaymentProcessor, CashPaymentProcessor
+    from app.services.payment_factory import (
+        BankPaymentProcessor,
+        CashPaymentProcessor,
+        MpesapaymentProcessor,
+        PaymentFactory,
+    )
 
     # Test M-Pesa processor
     mpesa_processor = PaymentFactory.create("mpesa")
@@ -177,6 +182,7 @@ async def test_payment_factory_dispatch(db):
 async def test_penalty_strategies():
     """Test penalty strategy calculations."""
     from decimal import Decimal
+
     from app.services.penalties import DailyPenalty, MonthlyPenalty, NoPenalty
 
     amount = Decimal("1000.00")
@@ -201,9 +207,13 @@ async def test_penalty_strategies():
 async def test_notification_observers():
     """Test notification observer pattern."""
     from unittest.mock import AsyncMock, patch
+
     from app.services.notifications import (
-        Event, EmailNotification, SMSNotification,
-        PushNotification, WhatsAppNotification
+        EmailNotification,
+        Event,
+        PushNotification,
+        SMSNotification,
+        WhatsAppNotification,
     )
 
     # Create test event
@@ -241,8 +251,12 @@ async def test_notification_observers():
 async def test_notification_dispatcher():
     """Test notification dispatcher."""
     from unittest.mock import AsyncMock, patch
+
     from app.services.notifications import (
-        Event, EmailNotification, SMSNotification, NotificationDispatcher
+        EmailNotification,
+        Event,
+        NotificationDispatcher,
+        SMSNotification,
     )
 
     dispatcher = NotificationDispatcher()
@@ -274,8 +288,11 @@ async def test_notification_dispatcher():
 async def test_notification_observer_no_recipient():
     """Test notification observer with no recipient."""
     from app.services.notifications import (
-        Event, EmailNotification, SMSNotification,
-        PushNotification, WhatsAppNotification
+        EmailNotification,
+        Event,
+        PushNotification,
+        SMSNotification,
+        WhatsAppNotification,
     )
 
     # Create event without recipient

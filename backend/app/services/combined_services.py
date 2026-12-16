@@ -4,23 +4,22 @@ Implements all core CRUD and business logic operations.
 """
 
 from datetime import datetime
-from typing import List, Optional, Tuple
 from uuid import UUID
 
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import apply_optional_estate_scope
-from app.models.maintenance import (
-    MaintenanceRequest,
-)
-from app.models.user import User
-from app.models.visitor import VisitorRegistration, VisitorLog
 from app.models.communications import (
     CommunicationsMessage,
     CommunicationsTemplate,
 )
 from app.models.gate import GateAccess, GateAccessLog
+from app.models.maintenance import (
+    MaintenanceRequest,
+)
+from app.models.user import User
+from app.models.visitor import VisitorLog, VisitorRegistration
 
 
 class DomainServicesHub:
@@ -55,11 +54,11 @@ class DomainServicesHub:
 
     async def list_maintenance_requests(
         self,
-        priority: Optional[str] = None,
-        status: Optional[str] = None,
+        priority: str | None = None,
+        status: str | None = None,
         skip: int = 0,
         limit: int = 100,
-    ) -> Tuple[List[MaintenanceRequest], int]:
+    ) -> tuple[list[MaintenanceRequest], int]:
         """List maintenance requests."""
         query = select(MaintenanceRequest)
 
@@ -84,9 +83,9 @@ class DomainServicesHub:
         purpose: str,
         host_member_id: UUID,
         expected_check_in: datetime,
-        expected_check_out: Optional[datetime],
+        expected_check_out: datetime | None,
         user_id: UUID,
-        visitor_phone: Optional[str] = None,
+        visitor_phone: str | None = None,
     ) -> VisitorRegistration:
         """Register visitor."""
         registration = VisitorRegistration(
@@ -167,8 +166,8 @@ class DomainServicesHub:
         message_type: str,
         channel: str,
         content: str,
-        subject: Optional[str] = None,
-        estate_id: Optional[int] = None,
+        subject: str | None = None,
+        estate_id: int | None = None,
     ) -> CommunicationsMessage:
         """Send message."""
         message = CommunicationsMessage(
@@ -188,14 +187,14 @@ class DomainServicesHub:
 
     async def list_messages(
         self,
-        recipient_id: Optional[UUID] = None,
-        status: Optional[str] = None,
-        channel: Optional[str] = None,
+        recipient_id: UUID | None = None,
+        status: str | None = None,
+        channel: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        estate_id: Optional[int] = None,
-        current_user: Optional[User] = None,
-    ) -> Tuple[List[CommunicationsMessage], int]:
+        estate_id: int | None = None,
+        current_user: User | None = None,
+    ) -> tuple[list[CommunicationsMessage], int]:
         """List messages."""
         query = select(CommunicationsMessage)
         count_stmt = select(func.count(CommunicationsMessage.id))
@@ -232,8 +231,8 @@ class DomainServicesHub:
         channel: str,
         content: str,
         user_id: UUID,
-        subject: Optional[str] = None,
-        estate_id: Optional[int] = None,
+        subject: str | None = None,
+        estate_id: int | None = None,
     ) -> CommunicationsTemplate:
         """Create message template."""
         template = CommunicationsTemplate(
@@ -257,11 +256,11 @@ class DomainServicesHub:
         access_type: str,
         access_level: str,
         user_id: UUID,
-        member_id: Optional[UUID] = None,
-        visitor_id: Optional[int] = None,
-        vehicle_plate: Optional[str] = None,
-        expires_at: Optional[datetime] = None,
-        reason: Optional[str] = None,
+        member_id: UUID | None = None,
+        visitor_id: int | None = None,
+        vehicle_plate: str | None = None,
+        expires_at: datetime | None = None,
+        reason: str | None = None,
     ) -> GateAccess:
         """Grant gate access."""
         access = GateAccess(
@@ -285,7 +284,7 @@ class DomainServicesHub:
         self,
         access_id: int,
         access_granted: bool,
-        reason_denied: Optional[str] = None,
+        reason_denied: str | None = None,
     ) -> GateAccessLog:
         """Log access attempt."""
         log = GateAccessLog(
@@ -299,7 +298,7 @@ class DomainServicesHub:
         await self.db.refresh(log)
         return log
 
-    async def validate_access(self, access_id: int) -> Tuple[bool, Optional[str]]:
+    async def validate_access(self, access_id: int) -> tuple[bool, str | None]:
         """Validate gate access."""
         access = await self.db.get(GateAccess, access_id)
 
@@ -314,7 +313,7 @@ class DomainServicesHub:
 
         return True, None
 
-    async def revoke_access(self, access_id: int) -> Optional[GateAccess]:
+    async def revoke_access(self, access_id: int) -> GateAccess | None:
         """Revoke gate access."""
         access = await self.db.get(GateAccess, access_id)
         if access:
@@ -325,11 +324,11 @@ class DomainServicesHub:
 
     async def list_access_logs(
         self,
-        access_id: Optional[int] = None,
+        access_id: int | None = None,
         granted_only: bool = False,
         skip: int = 0,
         limit: int = 100,
-    ) -> Tuple[List[GateAccessLog], int]:
+    ) -> tuple[list[GateAccessLog], int]:
         """List access logs."""
         query = select(GateAccessLog)
 

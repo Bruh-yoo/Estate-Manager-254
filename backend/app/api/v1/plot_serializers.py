@@ -36,4 +36,4 @@ def plot_detail_response(plot: Plot) -> PlotDetailResponse:
     )
 
 
-__all__ = ["plot_response", "plot_detail_response"]
+__all__ = ["plot_detail_response", "plot_response"]

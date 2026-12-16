@@ -12,6 +12,7 @@ not take down authentication endpoints.
 """
 
 import ipaddress
+
 import structlog
 from fastapi import Request
 from slowapi import Limiter
@@ -90,4 +91,4 @@ limiter: Limiter = Limiter(
     default_limits=[],
 )
 
-__all__ = ["limiter", "get_client_ip"]
+__all__ = ["get_client_ip", "limiter"]

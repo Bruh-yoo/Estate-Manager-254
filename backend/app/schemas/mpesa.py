@@ -1,7 +1,6 @@
 """M-PESA Daraja API schemas."""
 
 from decimal import Decimal
-from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -12,9 +11,9 @@ class MpesaStkPushRequest(BaseModel):
     member_id: UUID
     amount: Decimal = Field(..., gt=0)
     phone_number: str = Field(..., min_length=9, max_length=15)
-    contribution_id: Optional[int] = None
-    account_reference: Optional[str] = Field(None, max_length=12)
-    description: Optional[str] = Field("Estate levy payment", max_length=100)
+    contribution_id: int | None = None
+    account_reference: str | None = Field(None, max_length=12)
+    description: str | None = Field("Estate levy payment", max_length=100)
 
 
 class MpesaStkPushResponse(BaseModel):
@@ -31,10 +30,10 @@ class MpesaStkPushResponse(BaseModel):
 class MpesaStatusResponse(BaseModel):
     """M-PESA transaction status."""
     checkout_request_id: str
-    payment_id: Optional[int] = None
+    payment_id: int | None = None
     status: str
-    result_code: Optional[int] = None
-    result_description: Optional[str] = None
-    mpesa_receipt_number: Optional[str] = None
-    amount: Optional[Decimal] = None
-    phone_number: Optional[str] = None
+    result_code: int | None = None
+    result_description: str | None = None
+    mpesa_receipt_number: str | None = None
+    amount: Decimal | None = None
+    phone_number: str | None = None

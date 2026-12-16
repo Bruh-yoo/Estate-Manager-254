@@ -3,8 +3,9 @@ EstateGPT - Main AI chat agent for estate management.
 """
 
 import logging
+from collections.abc import AsyncGenerator
 from datetime import datetime
-from typing import Any, AsyncGenerator, Optional
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,7 +51,7 @@ When you don't know something, say so clearly and suggest escalation."""
         user_id: UUID,
         message: str,
         user: User,
-        conversation_id: Optional[int] = None,
+        conversation_id: int | None = None,
         use_rag: bool = True,
     ) -> ChatResponse:
         """Process a chat message from user."""
@@ -98,7 +99,7 @@ When you don't know something, say so clearly and suggest escalation."""
         user_id: UUID,
         message: str,
         user: User,
-        conversation_id: Optional[int] = None,
+        conversation_id: int | None = None,
         use_rag: bool = True,
     ) -> AsyncGenerator[str, None]:
         """Stream chat response (falls back to full response chunks)."""
@@ -239,7 +240,7 @@ When you don't know something, say so clearly and suggest escalation."""
         stmt = select(func.count(AIConversation.id)).where(AIConversation.user_id == user_id)
         return (await self.db.execute(stmt)).scalar() or 0
 
-    async def _get_last_conversation(self, user_id: UUID) -> Optional[datetime]:
+    async def _get_last_conversation(self, user_id: UUID) -> datetime | None:
         from sqlalchemy import desc, select
 
         stmt = (

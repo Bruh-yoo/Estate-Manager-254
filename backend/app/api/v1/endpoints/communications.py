@@ -2,8 +2,9 @@
 Communications API endpoints.
 """
 
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,9 +60,9 @@ async def send_message(
 
 @router.get("/messages", response_model=dict)
 async def list_messages(
-    recipient_id: Optional[UUID] = Query(None),
-    status: Optional[str] = Query(None),
-    channel: Optional[str] = Query(None),
+    recipient_id: UUID | None = Query(None),
+    status: str | None = Query(None),
+    channel: str | None = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     db: AsyncSession = Depends(get_db),

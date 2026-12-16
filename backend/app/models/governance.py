@@ -18,7 +18,7 @@ Phase 2 tables (extended governance):
 """
 
 from datetime import date, datetime
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
 from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, func
@@ -41,11 +41,11 @@ class Meeting(Base):
     __tablename__ = "meetings"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(1000))
+    description: Mapped[str | None] = mapped_column(String(1000))
     meeting_type: Mapped[str] = mapped_column(String(50), nullable=False)  # agm, board, committee
     scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
@@ -57,18 +57,18 @@ class Meeting(Base):
     def meeting_date(self, value):
         self.scheduled_at = value
 
-    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    location: Mapped[Optional[str]] = mapped_column(String(255))
-    agenda: Mapped[Optional[str]] = mapped_column(String(1000))
-    minutes_url: Mapped[Optional[str]] = mapped_column(String(500))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    location: Mapped[str | None] = mapped_column(String(255))
+    agenda: Mapped[str | None] = mapped_column(String(1000))
+    minutes_url: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(
         String(20), default="scheduled"
     )  # scheduled, in_progress, completed, cancelled
-    expected_attendees: Mapped[Optional[int]] = mapped_column(Integer)
+    expected_attendees: Mapped[int | None] = mapped_column(Integer)
     quorum_required: Mapped[int] = mapped_column(Integer, default=50)
-    scheduled_by: Mapped[Optional[UUID]] = mapped_column(ForeignKey("users.id"))
-    quorum_met: Mapped[Optional[bool]] = mapped_column(Boolean)
+    scheduled_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    quorum_met: Mapped[bool | None] = mapped_column(Boolean)
 
     @property
     def resolution_count(self):
@@ -78,7 +78,7 @@ class Meeting(Base):
     def minutes_approved(self):
         return False  # Default for compatibility
 
-    created_by: Mapped[Optional[UUID]] = mapped_column(ForeignKey("users.id"))
+    created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -103,9 +103,9 @@ class MeetingAttendee(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     meeting_id: Mapped[int] = mapped_column(ForeignKey("meetings.id", ondelete="CASCADE"))
-    member_id: Mapped[Optional[UUID]] = mapped_column(ForeignKey("members.id"))
+    member_id: Mapped[UUID | None] = mapped_column(ForeignKey("members.id"))
     status: Mapped[str] = mapped_column(String(20), default="invited")  # invited, attended, absent
-    attended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    attended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
@@ -124,15 +124,15 @@ class Resolution(Base):
     __tablename__ = "resolutions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    meeting_id: Mapped[Optional[int]] = mapped_column(ForeignKey("meetings.id"))
+    meeting_id: Mapped[int | None] = mapped_column(ForeignKey("meetings.id"))
     title: Mapped[str] = mapped_column(String(255), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(1000))
+    description: Mapped[str | None] = mapped_column(String(1000))
     voting_required: Mapped[bool] = mapped_column(Boolean, default=True)
     voting_method: Mapped[str] = mapped_column(String(50), default="majority")
-    resolution_type: Mapped[Optional[str]] = mapped_column(
+    resolution_type: Mapped[str | None] = mapped_column(
         String(50)
     )  # policy, financial, maintenance, security
     status: Mapped[str] = mapped_column(
@@ -144,12 +144,12 @@ class Resolution(Base):
     required_majority: Mapped[str] = mapped_column(
         String(20), default="simple"
     )  # simple, two_thirds, unanimous
-    resolution_number: Mapped[Optional[str]] = mapped_column(String(50))
-    proposed_by: Mapped[Optional[UUID]] = mapped_column(ForeignKey("users.id"))
-    passed: Mapped[Optional[bool]] = mapped_column(Boolean)
-    voting_concluded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    resolution_number: Mapped[str | None] = mapped_column(String(50))
+    proposed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    passed: Mapped[bool | None] = mapped_column(Boolean)
+    voting_concluded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     implementation_status: Mapped[str] = mapped_column(String(50), default="pending")
-    implementation_deadline: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    implementation_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -185,8 +185,8 @@ class ResolutionVote(Base):
         self.member_id = value
 
     vote: Mapped[str] = mapped_column(String(20), nullable=False)  # for, against, abstain
-    rationale: Mapped[Optional[str]] = mapped_column(Text)
-    proxy_voter_id: Mapped[Optional[UUID]] = mapped_column(ForeignKey("users.id"))
+    rationale: Mapped[str | None] = mapped_column(Text)
+    proxy_voter_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     voted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
@@ -203,7 +203,7 @@ class BoardRole(Base):
     __tablename__ = "board_roles"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
     member_id: Mapped[UUID] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"))
@@ -211,9 +211,9 @@ class BoardRole(Base):
         String(50), nullable=False
     )  # chairperson, treasurer, secretary, etc.
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
-    end_date: Mapped[Optional[date]] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    permissions: Mapped[Optional[dict]] = mapped_column(JSON)
+    permissions: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
@@ -236,12 +236,12 @@ class GovernanceMeeting(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
     title: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     meeting_date: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )
-    location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    location: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     meeting_type: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True
@@ -255,11 +255,11 @@ class GovernanceMeeting(Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
-    expected_attendees: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    actual_attendees: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    expected_attendees: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    actual_attendees: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     quorum_required: Mapped[int] = mapped_column(Integer, default=50)  # percentage
-    quorum_met: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    quorum_met: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False, index=True
@@ -269,10 +269,10 @@ class GovernanceMeeting(Base):
     )
 
     # Relationships
-    resolutions: Mapped[List["GovernanceResolution"]] = relationship(
+    resolutions: Mapped[list["GovernanceResolution"]] = relationship(
         "GovernanceResolution", back_populates="meeting", cascade="all, delete-orphan"
     )
-    minutes: Mapped[List["GovernanceMinutes"]] = relationship(
+    minutes: Mapped[list["GovernanceMinutes"]] = relationship(
         "GovernanceMinutes", back_populates="meeting", cascade="all, delete-orphan"
     )
 
@@ -316,12 +316,12 @@ class GovernanceResolution(Base):
     votes_against: Mapped[int] = mapped_column(Integer, default=0)
     votes_abstain: Mapped[int] = mapped_column(Integer, default=0)
 
-    passed: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
-    voting_concluded_at: Mapped[Optional[datetime]] = mapped_column(
+    passed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    voting_concluded_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
 
-    implementation_deadline: Mapped[Optional[datetime]] = mapped_column(
+    implementation_deadline: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     implementation_status: Mapped[str] = mapped_column(
@@ -339,7 +339,7 @@ class GovernanceResolution(Base):
     meeting: Mapped[GovernanceMeeting] = relationship(
         "GovernanceMeeting", back_populates="resolutions"
     )
-    votes: Mapped[List["GovernanceVote"]] = relationship(
+    votes: Mapped[list["GovernanceVote"]] = relationship(
         "GovernanceVote", back_populates="resolution", cascade="all, delete-orphan"
     )
 
@@ -365,9 +365,9 @@ class GovernanceVote(Base):
 
     vote: Mapped[str] = mapped_column(String(20), nullable=False)  # yes, no, abstain
 
-    rationale: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    proxy_voter_id: Mapped[Optional[UUID]] = mapped_column(
+    proxy_voter_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )  # If voted by proxy
 
@@ -399,20 +399,20 @@ class GovernanceMinutes(Base):
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
 
-    attendees: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # JSON array
+    attendees: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON array
 
-    agenda_items: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # JSON
-    action_items: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # JSON
+    agenda_items: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
+    action_items: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
 
     prepared_by: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
     approved: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
-    approved_by: Mapped[Optional[UUID]] = mapped_column(
+    approved_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False, index=True

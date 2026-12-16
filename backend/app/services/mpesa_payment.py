@@ -5,7 +5,6 @@ from __future__ import annotations
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Optional
 
 import structlog
 from sqlalchemy import select
@@ -218,7 +217,7 @@ class MpesaPaymentService:
         await self.db.commit()
         return {"ResultCode": 0, "ResultDesc": "Callback processed"}
 
-    async def get_status(self, checkout_request_id: str) -> Optional[MpesaStatusResponse]:
+    async def get_status(self, checkout_request_id: str) -> MpesaStatusResponse | None:
         result = await self.db.execute(
             select(MPESTATransaction).where(
                 MPESTATransaction.checkout_request_id == checkout_request_id

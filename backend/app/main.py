@@ -22,21 +22,20 @@ The application follows a modular architecture with:
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Depends
+import redis.asyncio as aioredis
+import structlog
+from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-import redis.asyncio as aioredis
 
+from app.api.v1.api import api_router
 from app.core.config import settings
+from app.core.exceptions import register_exception_handlers
 from app.core.logging import setup_logging
 from app.core.middleware import setup_middleware
 from app.core.security import setup_security
-from app.core.exceptions import register_exception_handlers
-from app.api.v1.api import api_router
 from app.db.session import get_db
-import structlog
-
 
 # =========================================================================
 # Application Lifespan

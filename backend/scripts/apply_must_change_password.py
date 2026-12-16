@@ -20,8 +20,8 @@ sys.path.insert(0, str(ROOT))
 async def backfill() -> None:
     from sqlalchemy import select, text
 
-    from app.core.security import verify_password
     from app.core.default_passwords import known_default_passwords
+    from app.core.security import verify_password
     from app.db.session import AsyncSessionLocal
     from app.models.user import User
 

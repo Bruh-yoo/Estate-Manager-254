@@ -12,7 +12,7 @@ All endpoints require authentication via JWT token and appropriate permissions.
 
 import hmac
 import ipaddress
-from typing import Any, List, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,11 +31,11 @@ from app.core.limiter import get_client_ip, limiter
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.finance import PaymentCreate, PaymentResponse
-from app.schemas.mpesa import MpesaStkPushRequest, MpesaStkPushResponse, MpesaStatusResponse
+from app.schemas.mpesa import MpesaStatusResponse, MpesaStkPushRequest, MpesaStkPushResponse
 from app.services.audit import AuditService
-from app.services.payment import PaymentService
 from app.services.mpesa_daraja import MpesaDarajaError
 from app.services.mpesa_payment import MpesaPaymentService
+from app.services.payment import PaymentService
 
 # Create router for payment endpoints
 router = APIRouter()
@@ -48,10 +48,11 @@ async def mpesa_stk_push(
     data: MpesaStkPushRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("payments:manage")),
+    _: list[str] = Depends(require_permissions("payments:manage")),
 ) -> Any:
     """Initiate M-PESA STK push for levy collection."""
     from sqlalchemy import select as _select
+
     from app.models.member import Member as _Member
 
     if not is_privileged(current_user) and str(data.member_id) != str(current_user.id):
@@ -69,7 +70,7 @@ async def mpesa_stk_push(
     try:
         return await service.initiate_stk_push(data)
     except MpesaDarajaError as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
 
 
 def _verify_mpesa_callback_origin(request: Request) -> None:
@@ -159,7 +160,7 @@ async def mpesa_status(
     checkout_request_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("payments:read")),
+    _: list[str] = Depends(require_permissions("payments:read")),
 ) -> Any:
     """Poll M-PESA STK transaction status."""
     service = MpesaPaymentService(db)
@@ -179,15 +180,15 @@ async def mpesa_status(
     return status_response
 
 
-@router.get("", response_model=List[PaymentResponse])
+@router.get("", response_model=list[PaymentResponse])
 async def get_payments(
     request: Request,
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
-    estate_id: Optional[int] = None,
+    estate_id: int | None = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _perms: List[str] = Depends(require_permissions("payments:read")),
+    _perms: list[str] = Depends(require_permissions("payments:read")),
 ) -> Any:
     """
     Get all payments.
@@ -217,7 +218,7 @@ async def get_payment(
     payment_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("payments:read")),
+    _: list[str] = Depends(require_permissions("payments:read")),
 ) -> Any:
     """
     Get payment by ID.
@@ -259,7 +260,7 @@ async def create_payment(
     payment_data: PaymentCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("payments:manage")),
+    _: list[str] = Depends(require_permissions("payments:manage")),
 ) -> Any:
     """
     Create a new payment.
@@ -310,7 +311,7 @@ async def create_payment(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=type(e).__name__,
-        )
+        ) from e
 
 
 @router.delete("/{payment_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -318,7 +319,7 @@ async def delete_payment(
     payment_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("payments:manage")),
+    _: list[str] = Depends(require_permissions("payments:manage")),
 ) -> None:
     """
     Delete a payment.

@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -52,7 +52,7 @@ class MpesaDarajaService:
 
     @staticmethod
     def _timestamp() -> str:
-        return datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+        return datetime.now(UTC).strftime("%Y%m%d%H%M%S")
 
     def _password(self, timestamp: str) -> str:
         raw = f"{settings.MPESA_BUSINESS_SHORTCODE}{settings.MPESA_PASSKEY}{timestamp}"
@@ -87,7 +87,7 @@ class MpesaDarajaService:
             "Password": self._password(timestamp),
             "Timestamp": timestamp,
             "TransactionType": "CustomerPayBillOnline",
-            "Amount": int(round(amount)),
+            "Amount": round(amount),
             "PartyA": phone,
             "PartyB": settings.MPESA_BUSINESS_SHORTCODE,
             "PhoneNumber": phone,

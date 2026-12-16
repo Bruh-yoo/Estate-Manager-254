@@ -5,7 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -96,8 +96,9 @@ async def reset_password(
     successful reset so it cannot be replayed, and all prior user sessions
     are revoked.
     """
-    from app.services.token_blacklist import blacklist_service
     import time
+
+    from app.services.token_blacklist import blacklist_service
 
     # 1. Decode and verify token type
     try:
@@ -106,7 +107,7 @@ async def reset_password(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired reset token",
-        )
+        ) from None
 
     assert_token_type(payload, "password_reset")
 
@@ -125,7 +126,7 @@ async def reset_password(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid reset token: malformed subject",
-        )
+        ) from None
 
     # 2. Single-use: reject if JTI already blacklisted
     if jti and await blacklist_service.is_jti_blacklisted(jti):

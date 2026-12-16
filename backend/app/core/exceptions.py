@@ -14,18 +14,18 @@ application. All errors are returned in a consistent envelope format:
 This format makes it easy for clients to handle errors consistently.
 """
 
-from typing import Any, Optional
 import uuid
-import structlog
+from typing import Any
 
+import structlog
 from fastapi import HTTPException, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import ConfigDict, BaseModel
+from pydantic import BaseModel, ConfigDict
 
 _logger = structlog.get_logger()
 
 
-class AppException(Exception):
+class AppException(Exception):  # noqa: N818
     """
     Application exception with error code and status.
 
@@ -99,7 +99,7 @@ class ResponseEnvelope(BaseModel):
     success: bool
     data: Any = None
     message: str = ""
-    errors: Optional[list[ErrorResponse]] = None
+    errors: list[ErrorResponse] | None = None
 
     model_config = ConfigDict(protected_namespaces=())
 

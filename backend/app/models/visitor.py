@@ -8,10 +8,10 @@ Tables:
 """
 
 from datetime import datetime
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func, Index
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -26,15 +26,15 @@ class VisitorRegistration(Base):
     __tablename__ = "visitor_registrations"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    estate_id: Mapped[Optional[int]] = mapped_column(
+    estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
     visitor_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    visitor_phone: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    visitor_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
-    visitor_id_type: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
-    visitor_id_number: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    visitor_id_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    visitor_id_number: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     purpose: Mapped[str] = mapped_column(String(255), nullable=False)
 
@@ -45,7 +45,7 @@ class VisitorRegistration(Base):
     expected_check_in: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )
-    expected_check_out: Mapped[Optional[datetime]] = mapped_column(
+    expected_check_out: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
 
@@ -93,17 +93,17 @@ class VisitorLog(Base):
         ForeignKey("visitor_registrations.id", ondelete="CASCADE"), nullable=False, index=True
     )
 
-    check_in_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    check_out_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    check_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    check_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    checked_in_by: Mapped[Optional[UUID]] = mapped_column(
+    checked_in_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    checked_out_by: Mapped[Optional[UUID]] = mapped_column(
+    checked_out_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
-    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False, index=True

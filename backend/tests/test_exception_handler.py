@@ -8,6 +8,7 @@ Injects a route that raises a deliberate unhandled exception and verifies:
 """
 
 import re
+
 import pytest
 from fastapi import APIRouter
 from httpx import AsyncClient

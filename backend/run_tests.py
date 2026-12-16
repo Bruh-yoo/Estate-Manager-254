@@ -38,7 +38,7 @@ def _ensure_test_rsa_env() -> None:
 def main() -> int:
     _ensure_test_rsa_env()
     backend = Path(__file__).resolve().parent
-    args = [sys.executable, "-m", "pytest", *sys.argv[1:]] or [sys.executable, "-m", "pytest", "tests/"]
+    args = [sys.executable, "-m", "pytest", *sys.argv[1:]]
     if len(sys.argv) == 1:
         args = [sys.executable, "-m", "pytest", "tests/", "-q"]
     return subprocess.call(args, cwd=backend)

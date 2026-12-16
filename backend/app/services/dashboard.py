@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
-from typing import Any, Optional
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
 from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,7 +22,7 @@ class DashboardService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def get_kpis(self, estate_id: Optional[int]) -> DashboardKPIResponse:
+    async def get_kpis(self, estate_id: int | None) -> DashboardKPIResponse:
         if estate_id is None:
             return DashboardKPIResponse(contributions_as_of=EXCEL_CONTRIBUTIONS_AS_OF)
 
@@ -174,8 +175,8 @@ class DashboardService:
     async def _visitor_stats_inner(self, estate_id: int) -> dict[str, int]:
         from app.models.visitor import VisitorRegistration
 
-        today = datetime.now(timezone.utc).date()
-        start = datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc)
+        today = datetime.now(UTC).date()
+        start = datetime.combine(today, datetime.min.time(), tzinfo=UTC)
         end = start + timedelta(days=1)
 
         day_filter = and_(
@@ -276,7 +277,7 @@ class DashboardService:
                     id=f"pay-{payment.id}",
                     kind="payment",
                     message=f"Payment KES {float(payment.amount):,.0f} — {name}",
-                    occurred_at=payment.created_at or datetime.now(timezone.utc),
+                    occurred_at=payment.created_at or datetime.now(UTC),
                     href="/financial-management",
                 )
             )
@@ -300,7 +301,7 @@ class DashboardService:
                             id=f"mreq-{row['id']}",
                             kind="maintenance",
                             message=f"{title} — {row.get('status', 'open')}",
-                            occurred_at=row.get("requested_at") or datetime.now(timezone.utc),
+                            occurred_at=row.get("requested_at") or datetime.now(UTC),
                             href="/maintenance-work-orders",
                         )
                     )
@@ -311,4 +312,4 @@ class DashboardService:
         return items[:8]
 
 
-__all__ = ["DashboardService", "EXCEL_CONTRIBUTIONS_AS_OF"]
+__all__ = ["EXCEL_CONTRIBUTIONS_AS_OF", "DashboardService"]

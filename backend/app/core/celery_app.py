@@ -6,6 +6,7 @@ report generation, data exports, and AI analysis.
 """
 
 from celery import Celery
+
 from app.core.config import settings
 
 # Create Celery instance

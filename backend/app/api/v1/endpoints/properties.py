@@ -11,12 +11,13 @@ This module provides the Property API endpoints:
 All endpoints require authentication via JWT token and appropriate permissions.
 """
 
-from typing import Any, List
+from typing import Any
 
-from fastapi import Query, APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.plot_serializers import plot_detail_response, plot_response
 from app.core.deps import (
     apply_optional_estate_scope,
     assert_same_estate,
@@ -29,11 +30,10 @@ from app.models.property import Plot, PlotOwner
 from app.models.user import User
 from app.schemas.property import (
     PlotCreate,
-    PlotUpdate,
-    PlotResponse,
     PlotDetailResponse,
+    PlotResponse,
+    PlotUpdate,
 )
-from app.api.v1.plot_serializers import plot_detail_response, plot_response
 from app.services.audit import AuditService
 from app.services.property import PropertyService
 
@@ -41,13 +41,13 @@ from app.services.property import PropertyService
 router = APIRouter()
 
 
-@router.get("", response_model=List[PlotResponse])
+@router.get("", response_model=list[PlotResponse])
 async def get_plots(
     skip: int = 0,
     limit: int = Query(100, ge=1, le=1000),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("properties:read")),
+    _: list[str] = Depends(require_permissions("properties:read")),
 ) -> Any:
     """
     Get plots.
@@ -119,7 +119,7 @@ async def create_plot(
     plot_data: PlotCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("properties:manage")),
+    _: list[str] = Depends(require_permissions("properties:manage")),
 ) -> Any:
     """
     Create a new plot.
@@ -157,7 +157,7 @@ async def create_plot(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=type(e).__name__,
-        )
+        ) from e
 
 
 @router.put("/{plot_id}", response_model=PlotResponse)
@@ -166,7 +166,7 @@ async def update_plot(
     plot_data: PlotUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("properties:manage")),
+    _: list[str] = Depends(require_permissions("properties:manage")),
 ) -> Any:
     """
     Update plot data.
@@ -220,7 +220,7 @@ async def delete_plot(
     plot_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    _: List[str] = Depends(require_permissions("properties:manage")),
+    _: list[str] = Depends(require_permissions("properties:manage")),
 ) -> None:
     """
     Delete a plot.

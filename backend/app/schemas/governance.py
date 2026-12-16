@@ -2,22 +2,21 @@
 Governance API schemas - Meetings, resolutions, votes, minutes.
 """
 
-from datetime import datetime, date
-from typing import Optional, List, Union
+from datetime import date, datetime
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field
 
+from pydantic import BaseModel, ConfigDict, Field
 
 # Meeting Schemas
 
 class GovernanceMeetingBase(BaseModel):
     """Base meeting schema."""
     title: str = Field(..., max_length=255)
-    description: Optional[str] = None
+    description: str | None = None
     meeting_date: datetime
-    location: Optional[str] = Field(None, max_length=255)
+    location: str | None = Field(None, max_length=255)
     meeting_type: str = Field(..., description="board, general, emergency, special")
-    expected_attendees: Optional[int] = Field(None, ge=0)
+    expected_attendees: int | None = Field(None, ge=0)
     quorum_required: int = Field(50, ge=0, le=100, description="Percentage")
 
 
@@ -27,17 +26,17 @@ class GovernanceMeetingCreate(GovernanceMeetingBase):
 
 class GovernanceMeetingUpdate(BaseModel):
     """Update meeting request."""
-    status: Optional[str] = None
-    actual_attendees: Optional[int] = None
-    quorum_met: Optional[bool] = None
+    status: str | None = None
+    actual_attendees: int | None = None
+    quorum_met: bool | None = None
 
 
 class GovernanceMeetingResponse(GovernanceMeetingBase):
     """Meeting response."""
     id: int
     status: str
-    scheduled_by: Optional[str] = None
-    quorum_met: Optional[bool] = None
+    scheduled_by: str | None = None
+    quorum_met: bool | None = None
     resolution_count: int = 0
     minutes_approved: bool = False
     created_at: datetime
@@ -54,7 +53,7 @@ class GovernanceResolutionBase(BaseModel):
     description: str
     voting_required: bool = True
     voting_method: str = Field("majority", description="majority, consensus, supermajority")
-    implementation_deadline: Optional[datetime] = None
+    implementation_deadline: datetime | None = None
 
 
 class GovernanceResolutionCreate(GovernanceResolutionBase):
@@ -64,8 +63,8 @@ class GovernanceResolutionCreate(GovernanceResolutionBase):
 
 class GovernanceResolutionUpdate(BaseModel):
     """Update resolution request."""
-    status: Optional[str] = None
-    implementation_status: Optional[str] = None
+    status: str | None = None
+    implementation_status: str | None = None
 
 
 class GovernanceResolutionResponse(GovernanceResolutionBase):
@@ -73,13 +72,13 @@ class GovernanceResolutionResponse(GovernanceResolutionBase):
     id: int
     meeting_id: int
     resolution_number: str
-    proposed_by: Optional[str] = None
+    proposed_by: str | None = None
     status: str
     votes_for: int = 0
     votes_against: int = 0
     votes_abstain: int = 0
-    passed: Optional[bool] = None
-    voting_concluded_at: Optional[datetime] = None
+    passed: bool | None = None
+    voting_concluded_at: datetime | None = None
     implementation_status: str
     created_at: datetime
     updated_at: datetime
@@ -92,20 +91,20 @@ class GovernanceResolutionResponse(GovernanceResolutionBase):
 class GovernanceVoteCreate(BaseModel):
     """Create vote request."""
     resolution_id: int
-    member_id: Optional[str] = None
+    member_id: str | None = None
     vote: str = Field(..., description="yes, no, abstain")
-    rationale: Optional[str] = None
-    proxy_voter_id: Optional[str] = None
+    rationale: str | None = None
+    proxy_voter_id: str | None = None
 
 
 class GovernanceVoteResponse(BaseModel):
     """Vote response."""
     id: int
     resolution_id: int
-    voter_id: Union[UUID, str]
+    voter_id: UUID | str
     vote: str
-    rationale: Optional[str] = None
-    proxy_voter_id: Optional[str] = None
+    rationale: str | None = None
+    proxy_voter_id: str | None = None
     voted_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -118,16 +117,16 @@ class GovernanceMinutesCreate(BaseModel):
     meeting_id: int
     title: str
     content: str
-    attendees: Optional[str] = None  # JSON
-    agenda_items: Optional[str] = None  # JSON
-    action_items: Optional[str] = None  # JSON
+    attendees: str | None = None  # JSON
+    agenda_items: str | None = None  # JSON
+    action_items: str | None = None  # JSON
 
 
 class GovernanceMinutesUpdate(BaseModel):
     """Update minutes request."""
-    content: Optional[str] = None
-    action_items: Optional[str] = None
-    approved: Optional[bool] = None
+    content: str | None = None
+    action_items: str | None = None
+    approved: bool | None = None
 
 
 class GovernanceMinutesResponse(BaseModel):
@@ -136,13 +135,13 @@ class GovernanceMinutesResponse(BaseModel):
     meeting_id: int
     title: str
     content: str
-    attendees: Optional[str] = None
-    agenda_items: Optional[str] = None
-    action_items: Optional[str] = None
-    prepared_by: Optional[str] = None
+    attendees: str | None = None
+    agenda_items: str | None = None
+    action_items: str | None = None
+    prepared_by: str | None = None
     approved: bool
-    approved_by: Optional[str] = None
-    approved_at: Optional[datetime] = None
+    approved_by: str | None = None
+    approved_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -159,7 +158,7 @@ class GovernanceMeetingSummary(BaseModel):
     cancelled_count: int
 
     by_type: dict = Field(default_factory=dict)
-    attendance_average: Optional[float] = None
+    attendance_average: float | None = None
 
 
 class GovernanceResolutionSummary(BaseModel):
@@ -170,13 +169,13 @@ class GovernanceResolutionSummary(BaseModel):
     pending_implementation: int
 
     by_meeting: dict = Field(default_factory=dict)
-    approval_rate: Optional[float] = None
+    approval_rate: float | None = None
 
 
 class GovernanceDashboard(BaseModel):
     """Governance dashboard."""
-    upcoming_meetings: List[GovernanceMeetingResponse] = []
-    recent_resolutions: List[GovernanceResolutionResponse] = []
+    upcoming_meetings: list[GovernanceMeetingResponse] = []
+    recent_resolutions: list[GovernanceResolutionResponse] = []
     pending_approvals: int
     unapproved_minutes: int
 
@@ -191,7 +190,7 @@ class GovernanceDashboard(BaseModel):
 class MeetingAttendeeBase(BaseModel):
     """Base meeting attendee schema."""
     meeting_id: int
-    member_id: Optional[Union[UUID, str]] = None
+    member_id: UUID | str | None = None
     status: str = Field("invited", description="invited, attended, absent")
 
 
@@ -201,14 +200,14 @@ class MeetingAttendeeCreate(MeetingAttendeeBase):
 
 class MeetingAttendeeUpdate(BaseModel):
     """Update meeting attendee request."""
-    status: Optional[str] = None
-    attended_at: Optional[datetime] = None
+    status: str | None = None
+    attended_at: datetime | None = None
 
 
 class MeetingAttendeeResponse(MeetingAttendeeBase):
     """Meeting attendee response."""
     id: int
-    attended_at: Optional[datetime] = None
+    attended_at: datetime | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -220,11 +219,11 @@ class MeetingAttendeeResponse(MeetingAttendeeBase):
 
 class GovernanceBoardRoleBase(BaseModel):
     """Base board role schema."""
-    member_id: Union[UUID, str]
+    member_id: UUID | str
     role_name: str = Field(..., description="chairperson, treasurer, secretary, etc.")
     start_date: date
-    end_date: Optional[date] = None
-    permissions: Optional[dict] = None
+    end_date: date | None = None
+    permissions: dict | None = None
 
 
 class GovernanceBoardRoleCreate(GovernanceBoardRoleBase):
@@ -233,8 +232,8 @@ class GovernanceBoardRoleCreate(GovernanceBoardRoleBase):
 
 class GovernanceBoardRoleUpdate(BaseModel):
     """Update board role request."""
-    end_date: Optional[date] = None
-    is_active: Optional[bool] = None
+    end_date: date | None = None
+    is_active: bool | None = None
 
 
 class GovernanceBoardRoleResponse(GovernanceBoardRoleBase):
@@ -255,22 +254,22 @@ class MeetingCreate(BaseModel):
     title: str = Field(..., max_length=255)
     meeting_type: str = Field(..., max_length=50)
     scheduled_at: datetime
-    location: Optional[str] = Field(None, max_length=255)
-    agenda: Optional[str] = None
-    status: Optional[str] = "scheduled"
+    location: str | None = Field(None, max_length=255)
+    agenda: str | None = None
+    status: str | None = "scheduled"
 
 
 class MeetingUpdate(BaseModel):
     """Update meeting request."""
-    title: Optional[str] = None
-    meeting_type: Optional[str] = None
-    scheduled_at: Optional[datetime] = None
-    started_at: Optional[datetime] = None
-    ended_at: Optional[datetime] = None
-    location: Optional[str] = None
-    agenda: Optional[str] = None
-    minutes_url: Optional[str] = None
-    status: Optional[str] = None
+    title: str | None = None
+    meeting_type: str | None = None
+    scheduled_at: datetime | None = None
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
+    location: str | None = None
+    agenda: str | None = None
+    minutes_url: str | None = None
+    status: str | None = None
 
 
 class MeetingResponse(BaseModel):
@@ -279,11 +278,11 @@ class MeetingResponse(BaseModel):
     title: str
     meeting_type: str
     scheduled_at: datetime
-    started_at: Optional[datetime] = None
-    ended_at: Optional[datetime] = None
-    location: Optional[str] = None
-    agenda: Optional[str] = None
-    minutes_url: Optional[str] = None
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
+    location: str | None = None
+    agenda: str | None = None
+    minutes_url: str | None = None
     status: str
     created_at: datetime
     updated_at: datetime
@@ -293,31 +292,31 @@ class MeetingResponse(BaseModel):
 
 class ResolutionCreate(BaseModel):
     """Create resolution request."""
-    meeting_id: Optional[int] = None
+    meeting_id: int | None = None
     title: str = Field(..., max_length=255)
-    description: Optional[str] = None
-    resolution_type: Optional[str] = None
-    status: Optional[str] = "proposed"
-    required_majority: Optional[str] = "simple"
+    description: str | None = None
+    resolution_type: str | None = None
+    status: str | None = "proposed"
+    required_majority: str | None = "simple"
 
 
 class ResolutionUpdate(BaseModel):
     """Update resolution request."""
-    title: Optional[str] = None
-    description: Optional[str] = None
-    status: Optional[str] = None
-    votes_for: Optional[int] = None
-    votes_against: Optional[int] = None
-    votes_abstain: Optional[int] = None
+    title: str | None = None
+    description: str | None = None
+    status: str | None = None
+    votes_for: int | None = None
+    votes_against: int | None = None
+    votes_abstain: int | None = None
 
 
 class ResolutionResponse(BaseModel):
     """Resolution response for Phase 1 resolutions table."""
     id: int
-    meeting_id: Optional[int] = None
+    meeting_id: int | None = None
     title: str
-    description: Optional[str] = None
-    resolution_type: Optional[str] = None
+    description: str | None = None
+    resolution_type: str | None = None
     status: str
     votes_for: int = 0
     votes_against: int = 0

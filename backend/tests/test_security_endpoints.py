@@ -14,14 +14,14 @@ Authorization Audit: All security, visitor check-in/out, and gate logs
 endpoints must enforce role-based access control.
 """
 
+from datetime import UTC, datetime
+
 import pytest
-from datetime import datetime, timezone
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import get_password_hash, create_access_token
-
+from app.core.security import create_access_token, get_password_hash
 
 # ---------------------------------------------------------------------------
 # Fixtures for role-based tests
@@ -30,7 +30,7 @@ from app.core.security import get_password_hash, create_access_token
 @pytest.fixture
 async def security_user_token(db: AsyncSession) -> str:
     """Create a user with the 'security' role and return a valid JWT for them."""
-    from app.models.user import User, Role, UserRole
+    from app.models.user import Role, User, UserRole
 
     result = await db.execute(select(Role).where(Role.name == "security"))
     role = result.scalar_one_or_none()
@@ -65,7 +65,7 @@ async def security_user_token(db: AsyncSession) -> str:
 @pytest.fixture
 async def admin_user_token(db: AsyncSession) -> str:
     """Create a user with the 'admin' role and return a valid JWT for them."""
-    from app.models.user import User, Role, UserRole
+    from app.models.user import Role, User, UserRole
 
     result = await db.execute(select(Role).where(Role.name == "admin"))
     role = result.scalar_one_or_none()
@@ -312,7 +312,7 @@ async def test_create_incident_requires_security_role(client: AsyncClient, test_
             "severity": "medium",
             "location": "Main Gate",
             "description": "test",
-            "occurred_at": datetime.now(timezone.utc).isoformat(),
+            "occurred_at": datetime.now(UTC).isoformat(),
         },
         headers={"Authorization": f"Bearer {test_token}"},
     )
@@ -329,7 +329,7 @@ async def test_create_incident_accepts_security_role(client: AsyncClient, securi
             "severity": "medium",
             "location": "Main Gate",
             "description": "test",
-            "occurred_at": datetime.now(timezone.utc).isoformat(),
+            "occurred_at": datetime.now(UTC).isoformat(),
         },
         headers={"Authorization": f"Bearer {security_user_token}"},
     )
@@ -420,7 +420,7 @@ async def test_create_patrol_requires_security_role(client: AsyncClient, test_to
         "/api/v1/security/patrol",
         json={
             "route_name": "Perimeter Check",
-            "start_time": datetime.now(timezone.utc).isoformat(),
+            "start_time": datetime.now(UTC).isoformat(),
             "status": "in_progress",
         },
         headers={"Authorization": f"Bearer {test_token}"},
@@ -435,7 +435,7 @@ async def test_create_patrol_accepts_security_role(client: AsyncClient, security
         "/api/v1/security/patrol",
         json={
             "route_name": "Perimeter Check",
-            "start_time": datetime.now(timezone.utc).isoformat(),
+            "start_time": datetime.now(UTC).isoformat(),
             "status": "in_progress",
         },
         headers={"Authorization": f"Bearer {security_user_token}"},
@@ -624,7 +624,7 @@ async def test_create_incident_func(client: AsyncClient, security_user_token: st
         "severity": "medium",
         "location": "Main Gate",
         "description": "Unknown person loitering",
-        "occurred_at": datetime.now(timezone.utc).isoformat(),
+        "occurred_at": datetime.now(UTC).isoformat(),
         "witness_count": 0,
         "evidence_count": 0,
     }
@@ -651,7 +651,7 @@ async def test_create_patrol_func(client: AsyncClient, security_user_token: str)
     headers = {"Authorization": f"Bearer {security_user_token}"}
     patrol_data = {
         "route_name": "Perimeter Check",
-        "start_time": datetime.now(timezone.utc).isoformat(),
+        "start_time": datetime.now(UTC).isoformat(),
         "checkpoints": {"checkpoint1": "completed"},
         "status": "in_progress",
     }

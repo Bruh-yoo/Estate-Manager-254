@@ -4,7 +4,7 @@ Notification observers for event-driven notifications.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 import structlog
 
@@ -20,7 +20,7 @@ class Event:
 
     event_type: str
     data: dict
-    recipient: Optional[str] = None
+    recipient: str | None = None
 
 
 class NotificationObserver(ABC):
@@ -80,7 +80,7 @@ class SMSNotification(NotificationObserver):
     Sends SMS notifications via Twilio.
     """
 
-    def __init__(self, twilio_sid: Optional[str] = None, twilio_token: Optional[str] = None):
+    def __init__(self, twilio_sid: str | None = None, twilio_token: str | None = None):
         """Initialize SMS notification with Twilio settings."""
         self.twilio_sid = twilio_sid or settings.TWILIO_ACCOUNT_SID
         self.twilio_token = twilio_token or settings.TWILIO_AUTH_TOKEN

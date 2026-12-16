@@ -1,6 +1,7 @@
 """Authentication endpoint tests."""
 
 import os
+
 import pytest
 from httpx import AsyncClient
 
@@ -119,9 +120,10 @@ async def test_mfa_recovery_failure_does_not_raise_nameerror(
     Previously auth.py called logger.warning(...) in the mfa_recover failure
     path without a defined logger, crashing with NameError instead of 401.
     """
-    from app.models.user import User
-    from app.core.security import get_password_hash, create_mfa_token
     import uuid
+
+    from app.core.security import create_mfa_token, get_password_hash
+    from app.models.user import User
 
     user = User(
         email=f"mfa_recover_{uuid.uuid4().hex[:8]}@example.com",

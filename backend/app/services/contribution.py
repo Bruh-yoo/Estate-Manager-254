@@ -4,13 +4,12 @@ Contribution service for business logic.
 This module provides the service layer for Contribution operations.
 """
 
-from typing import Optional
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.finance import Contribution, ContributionPlan
-from app.repositories.finance import ContributionRepository, ContributionPlanRepository
+from app.repositories.finance import ContributionPlanRepository, ContributionRepository
 from app.schemas.finance import ContributionCreate, ContributionUpdate
 
 
@@ -27,7 +26,7 @@ class ContributionService:
         self.repository = ContributionRepository(db)
         self.plan_repository = ContributionPlanRepository(db)
 
-    async def get_by_id(self, contribution_id: int) -> Optional[Contribution]:
+    async def get_by_id(self, contribution_id: int) -> Contribution | None:
         """Get contribution by ID."""
         return await self.repository.get(contribution_id)
 
@@ -78,7 +77,7 @@ class ContributionService:
             contribution_id: int,
             contribution_data: ContributionUpdate,
             *,
-            commit: bool = True) -> Optional[Contribution]:
+            commit: bool = True) -> Contribution | None:
         """Update contribution data."""
         return await self.repository.update(contribution_id, contribution_data, commit=commit)
 
@@ -101,7 +100,7 @@ class ContributionService:
 
         return contribution
 
-    async def get_plan_by_id(self, plan_id: int) -> Optional[ContributionPlan]:
+    async def get_plan_by_id(self, plan_id: int) -> ContributionPlan | None:
         """Get contribution plan by ID."""
         return await self.plan_repository.get(plan_id)
 

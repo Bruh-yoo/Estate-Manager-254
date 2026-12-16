@@ -10,13 +10,13 @@ These dependencies are used in route handlers to secure endpoints.
 They automatically validate tokens and load user information.
 """
 
-from typing import List, Optional, Union, Any
+from typing import Any
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.security import assert_token_type, decode_token, oauth2_scheme
 from app.db.session import apply_rls_estate_context, get_db, set_rls_estate_id
@@ -255,7 +255,7 @@ def require_permissions(*required_permissions: str):
     async def permission_checker(
         current_user: User = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
-    ) -> List[str]:
+    ) -> list[str]:
         """
         Check that the user has all required permissions **from the DB**.
 
@@ -309,9 +309,9 @@ def require_roles(*required_roles: str):
     """
     async def role_checker(
         current_user: User = Depends(get_current_user),
-    ) -> List[str]:
+    ) -> list[str]:
         # Collect role names from the user's loaded relationships (Zero Trust)
-        user_role_names: List[str] = [
+        user_role_names: list[str] = [
             ur.role.name for ur in (current_user.roles or []) if ur.role
         ]
 
@@ -336,7 +336,7 @@ def require_roles(*required_roles: str):
 
 
 async def check_ownership(
-    resource_owner_id: Union[UUID, str],
+    resource_owner_id: UUID | str,
     user: User = Depends(get_current_user),
     allow_admin: bool = True,
 ) -> None:
@@ -473,7 +473,7 @@ async def check_resource_ownership(
     )
 
 
-def get_caller_estate_id(current_user: User) -> Optional[int]:
+def get_caller_estate_id(current_user: User) -> int | None:
     """Return the caller's own estate scope (User, then linked Member)."""
     estate_id = getattr(current_user, "estate_id", None)
     if estate_id is None:
@@ -492,7 +492,7 @@ def is_superadmin(user: User) -> bool:
     return "superadmin" in role_names
 
 
-def get_request_estate_id(request: Any, current_user: User) -> Optional[int]:
+def get_request_estate_id(request: Any, current_user: User) -> int | None:
     """Resolve the tenant scope for list endpoints.
 
     Precedence:
@@ -505,7 +505,7 @@ def get_request_estate_id(request: Any, current_user: User) -> Optional[int]:
     from fastapi import HTTPException
 
     caller_estate = get_caller_estate_id(current_user)
-    requested: Optional[int] = None
+    requested: int | None = None
     try:
         qp = request.query_params.get("estate_id") if request is not None else None
         if qp is not None and str(qp) != "":
@@ -552,8 +552,8 @@ def apply_optional_estate_scope(query: Any, model: Any, current_user: User) -> A
 
 
 def resolve_write_estate_id(
-    current_user: User, requested_estate_id: Optional[int] = None
-) -> Optional[int]:
+    current_user: User, requested_estate_id: int | None = None
+) -> int | None:
     """Validate and resolve estate_id for create operations."""
     if requested_estate_id is not None:
         assert_same_estate(current_user, requested_estate_id)
@@ -561,7 +561,7 @@ def resolve_write_estate_id(
     return get_caller_estate_id(current_user)
 
 
-def apply_estate_filter(query: Any, model: Any, estate_id: Optional[int]) -> Any:
+def apply_estate_filter(query: Any, model: Any, estate_id: int | None) -> Any:
     """Apply tenant isolation to a SELECT query when the model is scoped.
 
     Fail-closed: when ``estate_id`` is ``None``, return no rows rather than
@@ -576,7 +576,7 @@ def apply_estate_filter(query: Any, model: Any, estate_id: Optional[int]) -> Any
     return query.where(model.estate_id == estate_id)
 
 
-def assert_same_estate(user: User, resource_estate_id: Optional[int]) -> None:
+def assert_same_estate(user: User, resource_estate_id: int | None) -> None:
     """Raise 403 unless the caller shares the resource's estate (or is superadmin)."""
     if is_superadmin(user):
         return

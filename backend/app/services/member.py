@@ -4,7 +4,6 @@ Member service for business logic.
 This module provides the service layer for Member operations.
 """
 
-from typing import Optional
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,15 +26,15 @@ class MemberService:
         self.db = db
         self.repository = MemberRepository(db)
 
-    async def get_by_id(self, member_id: UUID) -> Optional[Member]:
+    async def get_by_id(self, member_id: UUID) -> Member | None:
         """Get member by ID."""
         return await self.repository.get(member_id)
 
-    async def get_by_user_id(self, user_id: UUID) -> Optional[Member]:
+    async def get_by_user_id(self, user_id: UUID) -> Member | None:
         """Get member by user ID."""
         return await self.repository.get_by_user_id(user_id)
 
-    async def get_by_member_number(self, member_number: str) -> Optional[Member]:
+    async def get_by_member_number(self, member_number: str) -> Member | None:
         """Get member by member number."""
         return await self.repository.get_by_member_number(member_number)
 
@@ -66,7 +65,7 @@ class MemberService:
         # Create member
         return await self.repository.create(member_data)
 
-    async def update(self, member_id: UUID, member_data: MemberUpdate) -> Optional[Member]:
+    async def update(self, member_id: UUID, member_data: MemberUpdate) -> Member | None:
         """Update member data."""
         return await self.repository.update(member_id, member_data)
 

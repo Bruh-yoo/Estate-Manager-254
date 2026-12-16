@@ -8,15 +8,16 @@ Create Date: 2026-10-21
 from __future__ import annotations
 
 import json
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision: str = "013_rbac_role_permissions"
-down_revision: Union[str, None] = "012_zones_and_plot_zone"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = "012_zones_and_plot_zone"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 # Member: no estate-wide member roster. Plot list is ownership-filtered in the API.
 MEMBER_PERMISSIONS = {

@@ -1,7 +1,6 @@
 """Dashboard KPI schemas (estate manager overview)."""
 
 from datetime import date, datetime
-from typing import Optional
 
 from pydantic import BaseModel, Field
 
@@ -17,8 +16,8 @@ class DashboardActivityItem(BaseModel):
 class DashboardKPIResponse(BaseModel):
     """Live counts from DB (Excel-imported plots/members + operational data)."""
 
-    estate_id: Optional[int] = None
-    contributions_as_of: Optional[date] = Field(
+    estate_id: int | None = None
+    contributions_as_of: date | None = Field(
         None,
         description="As-of date from consolidated contributions workbook (Excel import)",
     )
@@ -45,6 +44,6 @@ class DashboardKPIResponse(BaseModel):
     visitors_pending: int = 0
 
     leases_expiring_30d: int = 0
-    expiring_lease_summary: Optional[str] = None
+    expiring_lease_summary: str | None = None
 
     recent_activity: list[DashboardActivityItem] = Field(default_factory=list)

@@ -9,10 +9,9 @@ Tables:
 """
 
 from datetime import datetime
-from typing import Optional, List
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Boolean, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -29,7 +28,7 @@ class AIConversation(Base):
     )
 
     title: Mapped[str] = mapped_column(String(255), nullable=False)
-    summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     model_used: Mapped[str] = mapped_column(String(50), default="gpt-4")
     total_tokens: Mapped[int] = mapped_column(Integer, default=0)
@@ -42,10 +41,10 @@ class AIConversation(Base):
     )
 
     # Relationships
-    messages: Mapped[List["AIMessage"]] = relationship(
+    messages: Mapped[list["AIMessage"]] = relationship(
         "AIMessage", back_populates="conversation", cascade="all, delete-orphan"
     )
-    findings: Mapped[List["AIFinding"]] = relationship(
+    findings: Mapped[list["AIFinding"]] = relationship(
         "AIFinding", back_populates="conversation", cascade="all, delete-orphan"
     )
 
@@ -88,7 +87,7 @@ class AIFinding(Base):
     __tablename__ = "ai_findings"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    conversation_id: Mapped[Optional[int]] = mapped_column(
+    conversation_id: Mapped[int | None] = mapped_column(
         ForeignKey("ai_conversations.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
@@ -104,17 +103,17 @@ class AIFinding(Base):
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
 
-    evidence: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    recommendation: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
+    recommendation: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    affected_entity: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    affected_entity_id: Mapped[Optional[int]] = mapped_column(nullable=True)
+    affected_entity: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    affected_entity_id: Mapped[int | None] = mapped_column(nullable=True)
 
     is_actionable: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     is_resolved: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
 
-    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    resolved_by: Mapped[Optional[UUID]] = mapped_column(
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
@@ -126,7 +125,7 @@ class AIFinding(Base):
     )
 
     # Relationships
-    conversation: Mapped[Optional[AIConversation]] = relationship(
+    conversation: Mapped[AIConversation | None] = relationship(
         "AIConversation", back_populates="findings"
     )
 
@@ -154,7 +153,7 @@ class AIModel(Base):
     temperature: Mapped[float] = mapped_column(default=0.7)
     top_p: Mapped[float] = mapped_column(default=1.0)
 
-    cost_per_1k_tokens: Mapped[Optional[float]] = mapped_column(nullable=True)
+    cost_per_1k_tokens: Mapped[float | None] = mapped_column(nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False
@@ -174,10 +173,10 @@ class AIUsageLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
-    user_id: Mapped[Optional[UUID]] = mapped_column(
+    user_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    conversation_id: Mapped[Optional[int]] = mapped_column(
+    conversation_id: Mapped[int | None] = mapped_column(
         ForeignKey("ai_conversations.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
@@ -192,12 +191,12 @@ class AIUsageLog(Base):
     tokens_output: Mapped[int] = mapped_column(Integer, default=0)
     total_tokens: Mapped[int] = mapped_column(Integer, default=0)
 
-    estimated_cost: Mapped[Optional[float]] = mapped_column(nullable=True)
+    estimated_cost: Mapped[float | None] = mapped_column(nullable=True)
 
-    latency_ms: Mapped[Optional[int]] = mapped_column(nullable=True)
+    latency_ms: Mapped[int | None] = mapped_column(nullable=True)
     success: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
 
-    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False, index=True

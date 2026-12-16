@@ -17,9 +17,9 @@ import base64
 import hashlib
 import hmac
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from http.cookies import SimpleCookie
-from typing import List, Optional
+from typing import ClassVar
 
 import jwt
 from cryptography.fernet import Fernet, InvalidToken
@@ -140,7 +140,7 @@ def _get_fernet() -> Fernet:
     return Fernet(base64.urlsafe_b64encode(digest))
 
 
-def encrypt_sensitive_value(plaintext: Optional[str]) -> Optional[str]:
+def encrypt_sensitive_value(plaintext: str | None) -> str | None:
     """Encrypt a sensitive string (e.g., TOTP seed) for database storage."""
     if not plaintext:
         return plaintext
@@ -150,7 +150,7 @@ def encrypt_sensitive_value(plaintext: Optional[str]) -> Optional[str]:
     return f"{_ENC_PREFIX}{token}"
 
 
-def decrypt_sensitive_value(stored: Optional[str]) -> Optional[str]:
+def decrypt_sensitive_value(stored: str | None) -> str | None:
     """Decrypt a value encrypted by :func:`encrypt_sensitive_value`.
 
     Legacy plaintext values (without the ``enc:v1:`` prefix) pass through
@@ -197,28 +197,28 @@ def _encode_jwt(payload: dict) -> str:
 
 def create_access_token(
     subject: str,
-    expires_delta: Optional[timedelta] = None,
-    permissions: Optional[List[str]] = None,
-    roles: Optional[List[str]] = None,
+    expires_delta: timedelta | None = None,
+    permissions: list[str] | None = None,
+    roles: list[str] | None = None,
     mfa_authenticated: bool = False,
-    device_id: Optional[str] = None,
-    estate_id: Optional[int] = None,
-    estate_code: Optional[str] = None,
-    email: Optional[str] = None,
-    first_name: Optional[str] = None,
-    last_name: Optional[str] = None,
+    device_id: str | None = None,
+    estate_id: int | None = None,
+    estate_code: str | None = None,
+    email: str | None = None,
+    first_name: str | None = None,
+    last_name: str | None = None,
 ) -> str:
     """Create a JWT access token for authenticated users using RS256."""
     if expires_delta:
-        expire = datetime.now(timezone.utc) + expires_delta
+        expire = datetime.now(UTC) + expires_delta
     else:
-        expire = datetime.now(timezone.utc) + timedelta(
+        expire = datetime.now(UTC) + timedelta(
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
 
     to_encode: dict[str, object] = {
         "exp": expire,
-        "iat": int(datetime.now(timezone.utc).timestamp()),
+        "iat": int(datetime.now(UTC).timestamp()),
         "sub": str(subject),
         "permissions": permissions or [],
         "roles": roles or [],
@@ -248,14 +248,14 @@ def create_access_token(
 def create_refresh_token(
     subject: str,
     mfa_authenticated: bool = False,
-    device_id: Optional[str] = None,
+    device_id: str | None = None,
 ) -> str:
     """Create a JWT refresh token with RS256."""
-    expire = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    expire = datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
     to_encode: dict[str, object] = {
         "exp": expire,
-        "iat": int(datetime.now(timezone.utc).timestamp()),
+        "iat": int(datetime.now(UTC).timestamp()),
         "sub": str(subject),
         "mfa_auth": mfa_authenticated,
         "type": "refresh",
@@ -272,7 +272,7 @@ def create_refresh_token(
 
 def create_mfa_token(subject: str) -> str:
     """Create a short-lived token for MFA challenge or enrollment."""
-    expire = datetime.now(timezone.utc) + timedelta(minutes=5)
+    expire = datetime.now(UTC) + timedelta(minutes=5)
 
     to_encode = {
         "exp": expire,
@@ -287,13 +287,13 @@ def create_mfa_token(subject: str) -> str:
 
 
 def create_password_reset_token(
-    subject: str, expires_delta: Optional[timedelta] = None
+    subject: str, expires_delta: timedelta | None = None
 ) -> str:
     """Create a short-lived, single-use password-reset token."""
     if expires_delta:
-        expire = datetime.now(timezone.utc) + expires_delta
+        expire = datetime.now(UTC) + expires_delta
     else:
-        expire = datetime.now(timezone.utc) + timedelta(hours=1)
+        expire = datetime.now(UTC) + timedelta(hours=1)
 
     to_encode = {
         "exp": expire,
@@ -359,7 +359,7 @@ class SecurityHeadersMiddleware:
     for the generic 500 handler.
     """
 
-    _HEADERS = {
+    _HEADERS: ClassVar[dict[str, str]] = {
         "x-content-type-options": "nosniff",
         "x-frame-options": "DENY",
         "x-xss-protection": "1; mode=block",
@@ -437,7 +437,7 @@ CSRF_EXEMPT_PATHS = frozenset(
 )
 
 
-def parse_cookie_header(cookie_header: Optional[str]) -> dict[str, str]:
+def parse_cookie_header(cookie_header: str | None) -> dict[str, str]:
     """Parse a raw Cookie HTTP header into a key->value dict."""
     if not cookie_header:
         return {}
@@ -453,9 +453,9 @@ def is_csrf_valid(
     *,
     method: str,
     path: str,
-    authorization_header: Optional[str],
+    authorization_header: str | None,
     cookies: dict[str, str],
-    csrf_header: Optional[str],
+    csrf_header: str | None,
 ) -> bool:
     """Validate double-submit CSRF token for cookie-authenticated mutations.
 
@@ -481,7 +481,7 @@ def is_csrf_valid(
 
 async def verify_csrf(
     request: Request,
-    x_csrf_token: Optional[str] = Header(None, alias="X-CSRF-Token"),
+    x_csrf_token: str | None = Header(None, alias="X-CSRF-Token"),
 ) -> None:
     """Enforce double-submit CSRF protection for cookie-authenticated mutations."""
     if not is_csrf_valid(

@@ -4,6 +4,7 @@ Load consolidated estate workbook rows into domain tables (upsert + audit-friend
 
 from __future__ import annotations
 
+import os
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -29,8 +30,6 @@ from app.excel.estate_workbook import (
 from app.models.finance import Contribution
 from app.models.member import Member
 from app.models.property import PlotOwner, Zone
-import os
-
 from app.models.user import Role, User, UserRole
 from app.repositories.member import MemberRepository
 from app.schemas.finance import ContributionCreate, ContributionUpdate
@@ -38,7 +37,6 @@ from app.schemas.member import MemberCreate, MemberUpdate
 from app.schemas.property import PlotCreate, PlotUpdate
 from app.services.contribution import ContributionService
 from app.services.property import PropertyService
-
 
 DEFAULT_AS_OF = date(2022, 6, 30)
 
@@ -119,7 +117,7 @@ class EstateWorkbookImporter:
                 async with self.db.begin_nested():
                     await self._import_row(row, stats)
                 stats["rows_processed"] += 1
-            except Exception as exc:  # noqa: BLE001 — collect per-row failures for reconciliation
+            except Exception as exc:
                 stats["errors"].append(
                     f"Plot {row.plot_number} (row {row.source_row}): {exc}"
                 )
@@ -432,4 +430,4 @@ class EstateWorkbookImporter:
         return True, False
 
 
-__all__ = ["EstateWorkbookImporter", "DEFAULT_AS_OF"]
+__all__ = ["DEFAULT_AS_OF", "EstateWorkbookImporter"]
