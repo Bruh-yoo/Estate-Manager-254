@@ -116,6 +116,40 @@ export const authApi = {
       code,
     });
   },
+
+  async webauthnRegisterOptions(token?: string): Promise<any> {
+    return apiClient.post('/auth/webauthn/register/options', undefined, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+  },
+
+  async webauthnRegisterVerify(
+    response: Record<string, any>,
+    challenge: string,
+    token?: string
+  ): Promise<{ success: boolean; message: string }> {
+    return apiClient.post(
+      '/auth/webauthn/register/verify',
+      { response, challenge },
+      { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+    );
+  },
+
+  async webauthnLoginOptions(mfaToken: string): Promise<any> {
+    return apiClient.post('/auth/webauthn/login/options', { mfa_token: mfaToken });
+  },
+
+  async webauthnLoginVerify(
+    mfaToken: string,
+    response: Record<string, any>,
+    challenge: string
+  ): Promise<AuthTokens> {
+    return apiClient.post('/auth/webauthn/login/verify', {
+      mfa_token: mfaToken,
+      response,
+      challenge,
+    });
+  },
 };
 
 export default authApi;

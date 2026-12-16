@@ -161,6 +161,30 @@ jobs:
           severity: 'CRITICAL,HIGH'
           exit-code: '1'
 
+      - name: Generate CycloneDX SBOM (backend image)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ github.sha }}
+          format: 'cyclonedx'
+          output: 'sbom-backend.cdx.json'
+
+      - name: Upload CycloneDX SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-backend
+          path: sbom-backend.cdx.json
+          retention-days: 90
+
+      - name: Install Cosign and sign released images
+        uses: sigstore/cosign-installer@v3.7.0
+
+      - name: Sign backend and frontend release images
+        env:
+          COSIGN_EXPERIMENTAL: "1"
+        run: |
+          cosign sign --yes "${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ github.sha }}"
+          cosign sign --yes "${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:${{ github.sha }}"
+
   # ---------------------------------------------------------------------------
   # Stage 3: Deploy
   # ---------------------------------------------------------------------------

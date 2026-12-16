@@ -82,3 +82,21 @@ jobs:
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
           exit-code: '1'
+
+  sbom-inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate repository CycloneDX SBOM
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'cyclonedx'
+          output: 'estate-manager-sbom.cdx.json'
+      - name: Upload repository SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: repository-sbom-cyclonedx
+          path: estate-manager-sbom.cdx.json
+          retention-days: 90

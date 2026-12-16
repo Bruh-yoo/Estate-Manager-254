@@ -24,6 +24,7 @@ from app.schemas.combined_modules import (
     GateAccessResponse,
     GateAccessValidation,
 )
+from app.services.audit import AuditService
 from app.services.combined_services import DomainServicesHub
 
 router = APIRouter()
@@ -61,6 +62,15 @@ async def grant_access(
         reason=data.reason,
     )
     access.estate_id = get_caller_estate_id(current_user)
+    await AuditService.log_safe(
+        db,
+        action="gate.access_granted",
+        user_id=current_user.id,
+        resource_type="gate_access",
+        resource_id=str(getattr(access, "id", "")),
+        new_values={"access_type": data.access_type, "access_level": data.access_level},
+        estate_id=access.estate_id,
+    )
     await db.commit()
     return access
 
@@ -95,6 +105,16 @@ async def validate_access(
         access_id=data.access_id,
         access_granted=is_valid,
         reason_denied=reason,
+    )
+    await AuditService.log_safe(
+        db,
+        action="gate.access_validated",
+        user_id=current_user.id,
+        resource_type="gate_access",
+        resource_id=str(data.access_id),
+        new_values={"granted": is_valid},
+        estate_id=getattr(access, "estate_id", None),
+        risk_score=0.3 if not is_valid else 0.0,
     )
     await db.commit()
     return log

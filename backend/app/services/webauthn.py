@@ -13,7 +13,6 @@ from webauthn import (
 from webauthn.helpers import base64url_to_bytes
 from webauthn.helpers.structs import (
     AttestationConveyancePreference,
-    AuthenticatorAttachment,
     AuthenticatorSelectionCriteria,
     PublicKeyCredentialDescriptor,
     PublicKeyCredentialType,
@@ -68,7 +67,7 @@ class WebAuthnService:
             user_display_name=user_name,
             attestation=AttestationConveyancePreference.NONE,
             authenticator_selection=AuthenticatorSelectionCriteria(
-                authenticator_attachment=AuthenticatorAttachment.PLATFORM,
+                authenticator_attachment=None,
                 user_verification=UserVerificationRequirement.REQUIRED,
                 resident_key=ResidentKeyRequirement.REQUIRED,
             ),

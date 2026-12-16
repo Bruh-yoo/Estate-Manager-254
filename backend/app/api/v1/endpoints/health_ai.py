@@ -23,9 +23,6 @@ async def ai_service_health():
             content={
                 "status": health["status"],
                 "service": "ai",
-                "vector_store": health.get("vector_store"),
-                "vector_store_ready": health.get("vector_store_ready"),
-                "collection_exists": health.get("collection_exists"),
             },
         )
     except Exception as e:

@@ -11,6 +11,7 @@ permissions:
   packages: write
   pull-requests: read
   security-events: write
+  id-token: write
 
 env:
   REGISTRY: ghcr.io
@@ -158,6 +159,8 @@ jobs:
         with:
           context: .
           file: ./backend/Dockerfile
+          provenance: true
+          sbom: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ github.sha }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ steps.version.outputs.version }}
@@ -169,7 +172,19 @@ jobs:
         with:
           context: .
           file: ./frontend/Dockerfile
+          provenance: true
+          sbom: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:${{ github.sha }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:${{ steps.version.outputs.version }}
           push: true
+
+      - name: Install Cosign for keyless artifact signing
+        uses: sigstore/cosign-installer@v3.7.0
+
+      - name: Sign pushed container images (OIDC keyless)
+        env:
+          COSIGN_EXPERIMENTAL: "1"
+        run: |
+          cosign sign --yes "${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend@${{ steps.backend.outputs.digest }}"
+          cosign sign --yes "${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend@${{ steps.frontend.outputs.digest }}"

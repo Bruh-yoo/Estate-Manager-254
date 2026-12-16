@@ -32,6 +32,7 @@ from app.schemas.finance import (
     ContributionResponse,
     ContributionUpdate,
 )
+from app.services.audit import AuditService
 from app.services.contribution import ContributionService
 
 # Create router for contribution endpoints
@@ -150,6 +151,15 @@ async def create_contribution(
         from app.schemas.finance import ContributionCreate as _ContributionCreate
 
         contribution = await service.create(_ContributionCreate(**data))
+        await AuditService.log_safe(
+            db,
+            action="contribution.created",
+            user_id=current_user.id,
+            resource_type="contribution",
+            resource_id=str(getattr(contribution, "id", "")),
+            estate_id=getattr(contribution, "estate_id", None),
+        )
+        await db.commit()
         return ContributionResponse.model_validate(contribution)
     except ValueError as e:
         raise HTTPException(
@@ -202,6 +212,16 @@ async def update_contribution(
             detail="Contribution not found",
         )
 
+    await AuditService.log_safe(
+        db,
+        action="contribution.updated",
+        user_id=current_user.id,
+        resource_type="contribution",
+        resource_id=str(contribution_id),
+        new_values=contribution_data.model_dump(exclude_unset=True),
+        estate_id=getattr(contribution, "estate_id", None),
+    )
+    await db.commit()
     return ContributionResponse.model_validate(contribution)
 
 
@@ -243,3 +263,14 @@ async def delete_contribution(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Contribution not found",
         )
+
+    await AuditService.log_safe(
+        db,
+        action="contribution.deleted",
+        user_id=current_user.id,
+        resource_type="contribution",
+        resource_id=str(contribution_id),
+        estate_id=getattr(existing, "estate_id", None),
+        risk_score=0.4,
+    )
+    await db.commit()

@@ -524,6 +524,9 @@ class Settings(BaseSettings):
     SKIP_PRIVILEGED_MFA_ENROLLMENT: bool = False
     """Local dev only: allow privileged login without MFA enrollment first."""
 
+    PASSWORD_HIBP_CHECK_ENABLED: bool = False
+    """Enable online HaveIBeenPwned k-anonymity screening during password registration/reset."""
+
     WEBAUTHN_RP_ID: str | None = None
     """Optional WebAuthn Relying Party ID (defaults to hostname from FRONTEND_URL)."""
 

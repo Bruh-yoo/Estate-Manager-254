@@ -18,7 +18,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,13 +27,13 @@ from app.core.cache import CacheService, get_cache
 from app.core.config import settings
 from app.core.default_passwords import (
     clear_must_change_password,
-    is_default_password,
     mark_must_change_if_default,
     password_change_status,
     record_password_change_prompt,
 )
 from app.core.deps import get_mfa_enrollment_user
 from app.core.limiter import limiter
+from app.core.password_policy import validate_password_against_nist_policy
 from app.core.security import (
     assert_token_type,
     create_refresh_token,
@@ -348,10 +348,17 @@ async def change_password(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Current password is incorrect",
         )
-    if is_default_password(body.new_password):
+    ok, reason = await validate_password_against_nist_policy(
+        body.new_password,
+        has_mfa=bool(getattr(current_user, "mfa_enabled", False)),
+        email=current_user.email,
+        first_name=current_user.first_name,
+        last_name=current_user.last_name,
+    )
+    if not ok:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Choose a password that is not a temporary estate default",
+            detail=reason or "Password does not meet security policy",
         )
 
     current_user.password_hash = get_password_hash(body.new_password)
@@ -415,6 +422,19 @@ async def register(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already registered",
+        )
+
+    ok, reason = await validate_password_against_nist_policy(
+        register_data.password,
+        has_mfa=False,
+        email=register_data.email,
+        first_name=register_data.first_name,
+        last_name=register_data.last_name,
+    )
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=reason or "Password does not meet security policy",
         )
 
     # Create user
@@ -950,7 +970,7 @@ async def mfa_recover(
 
 @router.post("/webauthn/register/options")
 async def webauthn_register_options(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_mfa_enrollment_user),
     cache: CacheService = Depends(get_cache),
 ) -> Any:
     """Get WebAuthn registration options."""
@@ -968,7 +988,7 @@ async def webauthn_register_options(
 @router.post("/webauthn/register/verify")
 async def webauthn_register_verify(
     verify_data: WebAuthnRegisterVerifyRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_mfa_enrollment_user),
     db: AsyncSession = Depends(get_db),
     cache: CacheService = Depends(get_cache),
 ) -> Any:
@@ -1000,12 +1020,16 @@ async def webauthn_register_verify(
         "created_at": time.time(),
     }
 
-    if not current_user.webauthn_credentials:
-        current_user.webauthn_credentials = []
+    from sqlalchemy.orm.attributes import flag_modified
 
-    current_user.webauthn_credentials.append(new_credential)
+    current_user.webauthn_credentials = [
+        *(current_user.webauthn_credentials or []),
+        new_credential,
+    ]
+    flag_modified(current_user, "webauthn_credentials")
     current_user.mfa_enabled = True
-    current_user.mfa_type = "webauthn"
+    if not current_user.mfa_type:
+        current_user.mfa_type = "webauthn"
 
     await db.flush()
     await db.commit()
@@ -1018,15 +1042,20 @@ async def webauthn_register_verify(
 @limiter.limit("10/minute")
 async def webauthn_login_options(
     request: Request,
-    mfa_token: str,
+    mfa_token: str | None = Query(None),
+    body: dict[str, Any] | None = Body(None),
     db: AsyncSession = Depends(get_db),
     cache: CacheService = Depends(get_cache),
 ) -> Any:
     """Get WebAuthn login options."""
     from app.core.security import decode_token
 
+    resolved_mfa_token = mfa_token or (body.get("mfa_token") if isinstance(body, dict) else None)
+    if not resolved_mfa_token:
+        raise HTTPException(status_code=400, detail="mfa_token is required")
+
     try:
-        payload = decode_token(mfa_token)
+        payload = decode_token(resolved_mfa_token)
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid token") from None
 

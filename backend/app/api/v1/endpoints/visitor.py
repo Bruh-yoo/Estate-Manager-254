@@ -27,6 +27,7 @@ from app.schemas.combined_modules import (
     VisitorRegistrationCreate,
     VisitorRegistrationResponse,
 )
+from app.services.audit import AuditService
 from app.services.combined_services import DomainServicesHub
 
 router = APIRouter()
@@ -54,6 +55,14 @@ async def register_visitor(
         visitor_phone=data.visitor_phone,
     )
     registration.estate_id = get_caller_estate_id(current_user)
+    await AuditService.log_safe(
+        db,
+        action="visitor.registered",
+        user_id=current_user.id,
+        resource_type="visitor_registration",
+        resource_id=str(getattr(registration, "id", "")),
+        estate_id=registration.estate_id,
+    )
     await db.commit()
     return registration
 
@@ -83,6 +92,14 @@ async def check_in_visitor(
     assert_same_estate(current_user, getattr(registration, "estate_id", None))
     service = DomainServicesHub(db)
     log = await service.check_in_visitor(registration_id, current_user.id)
+    await AuditService.log_safe(
+        db,
+        action="visitor.checked_in",
+        user_id=current_user.id,
+        resource_type="visitor_registration",
+        resource_id=str(registration_id),
+        estate_id=getattr(registration, "estate_id", None),
+    )
     await db.commit()
     return log
 
@@ -112,5 +129,13 @@ async def check_out_visitor(
     assert_same_estate(current_user, getattr(registration, "estate_id", None))
     service = DomainServicesHub(db)
     log = await service.check_out_visitor(registration_id, current_user.id)
+    await AuditService.log_safe(
+        db,
+        action="visitor.checked_out",
+        user_id=current_user.id,
+        resource_type="visitor_registration",
+        resource_id=str(registration_id),
+        estate_id=getattr(registration, "estate_id", None),
+    )
     await db.commit()
     return log

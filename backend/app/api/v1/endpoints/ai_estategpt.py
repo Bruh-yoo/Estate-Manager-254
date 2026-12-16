@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.services.guardrails import inspect_user_prompt
 from app.api.dependencies import get_current_user, get_db, require_roles
 from app.core.config import settings
 from app.core.limiter import limiter
@@ -36,6 +37,7 @@ from app.schemas.ai import (
     ConversationDetailResponse,
     ConversationMessage,
 )
+from app.services.audit import AuditService
 from app.services.estate_gpt import EstateGPT
 
 router = APIRouter(
@@ -44,6 +46,31 @@ router = APIRouter(
 
 
 # ==================== CHAT ENDPOINTS ====================
+
+
+async def _enforce_prompt_guardrails(
+    db: AsyncSession,
+    request: Request,
+    current_user: User,
+    message: str,
+    resource_type: str,
+) -> None:
+    safe_ok, safe_reason = inspect_user_prompt(message)
+    if not safe_ok:
+        await AuditService.log_safe(
+            db,
+            action="ai.prompt_blocked",
+            user_id=current_user.id,
+            resource_type=resource_type,
+            request=request,
+            risk_score=0.8,
+            estate_id=getattr(current_user, "estate_id", None),
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=safe_reason or "Blocked by AI safety policy",
+        )
 
 
 @router.post("/chat", response_model=ChatResponse, status_code=status.HTTP_200_OK)
@@ -61,6 +88,7 @@ async def chat_with_estategpt(
     Maintains conversation context for personalization.
     """
     try:
+        await _enforce_prompt_guardrails(db, request, current_user, body.message, "ai_chat")
         if not settings.OPENAI_API_KEY:
             raise HTTPException(status_code=503, detail="OPENAI_API_KEY not configured")
 
@@ -97,6 +125,7 @@ async def stream_chat_with_estategpt(
     Stream chat response token by token (Server-Sent Events).
     """
     try:
+        await _enforce_prompt_guardrails(db, request, current_user, body.message, "ai_chat_stream")
         if not settings.OPENAI_API_KEY:
             raise HTTPException(status_code=503, detail="OPENAI_API_KEY not configured")
 

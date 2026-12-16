@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.services import rag_service
+from app.ai.services.guardrails import inspect_user_prompt, sanitize_ai_output
 from app.ai.services.rag_impl import scrub_pii
 from app.core.ai_config import ai_settings, openai_client
 from app.models.ai import AIConversation
@@ -61,6 +62,10 @@ When you don't know something, say so clearly and suggest escalation."""
             else:
                 conversation = await self._create_conversation(user_id, user)
 
+            safe_ok, safe_reason = inspect_user_prompt(message)
+            if not safe_ok:
+                raise ValueError(safe_reason or "Blocked by AI safety policy")
+
             context = await self._build_context(user, conversation)
             org_id = str(getattr(user, "estate_id", None) or user_id)
 
@@ -81,6 +86,7 @@ When you don't know something, say so clearly and suggest escalation."""
                     model=ai_settings.OPENAI_MODEL,
                 )
 
+            response_text = sanitize_ai_output(response_text)
             await self._store_exchange(conversation, message, response_text, user_id)
             logger.info("EstateGPT response for user %s", user_id)
 

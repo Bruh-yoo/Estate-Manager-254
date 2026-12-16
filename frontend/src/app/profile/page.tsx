@@ -42,6 +42,7 @@ import { useAuthStore } from '@/store/authStore';
 import { membersApi } from '@/lib/api/members';
 
 import { authApi } from '@/lib/api/auth';
+import { isWebAuthnSupported, registerPasskey } from '@/lib/webauthn';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -678,6 +679,20 @@ function MfaSettingsSection() {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [enabling, setEnabling] = useState(false);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const webAuthnSupported = isWebAuthnSupported();
+
+  const handleRegisterPasskey = async () => {
+    setPasskeyBusy(true);
+    try {
+      const msg = await registerPasskey();
+      toast.success(msg);
+    } catch (error: any) {
+      toast.error(error?.message || 'Unable to register passkey');
+    } finally {
+      setPasskeyBusy(false);
+    }
+  };
 
   const handleSetup = async () => {
     setLoading(true);
@@ -771,6 +786,26 @@ function MfaSettingsSection() {
           </Button>
         </div>
       )}
+
+      <div className="mt-5 pt-4 border-t border-border/60 flex items-center justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium flex items-center gap-1.5">
+            <Key size={14} className="text-primary" /> Passkey / Security Key (Phishing-Resistant
+            MFA)
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Register a biometric passkey or FIDO2 hardware key for passwordless/MFA verification.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleRegisterPasskey}
+          disabled={!webAuthnSupported || passkeyBusy}
+        >
+          {passkeyBusy ? 'Registering...' : 'Register Passkey'}
+        </Button>
+      </div>
     </div>
   );
 }

@@ -10,8 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.default_passwords import clear_must_change_password, is_default_password
+from app.core.default_passwords import clear_must_change_password
 from app.core.limiter import limiter
+from app.core.password_policy import validate_password_against_nist_policy
 from app.core.security import (
     assert_token_type,
     create_password_reset_token,
@@ -135,12 +136,6 @@ async def reset_password(
             detail="Reset token already used",
         )
 
-    if is_default_password(data.new_password):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Choose a password that is not a temporary estate default",
-        )
-
     # 3. Load user
     result = await db.execute(select(User).where(User.id == user_uuid))
     user = result.scalar_one_or_none()
@@ -149,6 +144,19 @@ async def reset_password(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found or disabled",
+        )
+
+    ok, reason = await validate_password_against_nist_policy(
+        data.new_password,
+        has_mfa=bool(getattr(user, "mfa_enabled", False)),
+        email=user.email,
+        first_name=user.first_name,
+        last_name=user.last_name,
+    )
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=reason or "Password does not meet security policy",
         )
 
     # 4. Update password, clear temporary-password flags and lockout state
