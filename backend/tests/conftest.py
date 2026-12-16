@@ -28,6 +28,28 @@ from app.main import app
 # Enforce strict Zero-Trust MFA posture during pytest regardless of local .env
 settings.SKIP_PRIVILEGED_MFA_ENROLLMENT = False
 
+
+def _ensure_test_rsa_keypair() -> None:
+    """Populate ephemeral RS256 keys when CI/test runs without .env or certs/."""
+    if settings.JWT_PRIVATE_KEY and settings.JWT_PUBLIC_KEY:
+        return
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    settings.JWT_PRIVATE_KEY = private_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    ).decode("utf-8")
+    settings.JWT_PUBLIC_KEY = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    ).decode("utf-8")
+
+
+_ensure_test_rsa_keypair()
+
 # Test password loaded from environment — matches TEST_USER_PASSWORD in test_auth.py
 TEST_USER_PASSWORD = os.getenv("TEST_USER_PASSWORD", "testpassword123")
 

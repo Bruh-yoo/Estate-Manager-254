@@ -14,6 +14,10 @@ paths = [
 commits = [
   "6b873e104df95e39e9bdf31f43a606c3c4bcd7e9",
   "ac026cdd3809dbe535a746e42a8001d222a8184c",
+  # Historical documentation commits containing placeholder example JWTs:
+  # docs/standards/API_STANDARDS.md:171 and docs/api.md:113-114
+  "40cb045d8b6ed3f5d55271ca76a6a5070b49c7bb",
+  "02a496e344b18f45d4d373476ba66b687855d3dd",
 ]
 regexes = [
   '''CHANGE_ME_[A-Za-z0-9_]+''',

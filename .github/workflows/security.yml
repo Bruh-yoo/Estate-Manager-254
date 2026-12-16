@@ -21,9 +21,15 @@ jobs:
         run: |
           pip install pip-audit bandit
       - name: Run pip-audit
+        # orjson (transitive via langsmith/langgraph-sdk) has no upstream fix
+        # through 3.13.0 for PYSEC-2026-4403..4406; keep --strict on everything else.
         run: |
           cd backend
-          pip-audit -r requirements.lock.txt --strict
+          pip-audit -r requirements.lock.txt --strict \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406
       - name: Run bandit
         run: |
           cd backend
@@ -50,9 +56,15 @@ jobs:
           node-version: '20'
 
       - name: Check backend dependencies (pip-audit)
+        # orjson (transitive via langsmith/langgraph-sdk) has no upstream fix
+        # through 3.13.0 for PYSEC-2026-4403..4406; keep --strict on everything else.
         run: |
           pip install pip-audit
-          pip-audit -r backend/requirements.lock.txt --strict
+          pip-audit -r backend/requirements.lock.txt --strict \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406
 
       - name: Check frontend production dependencies (npm audit)
         run: |
@@ -75,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run Trivy filesystem vulnerability scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: './backend'
@@ -88,7 +100,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Generate repository CycloneDX SBOM
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
