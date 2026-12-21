@@ -186,7 +186,7 @@ jobs:
           push: true
 
       - name: Install Cosign for keyless artifact signing
-        uses: sigstore/cosign-installer@v3.7.0
+        uses: sigstore/cosign-installer@v4.1.4
 
       - name: Sign pushed container images (OIDC keyless)
         env:
