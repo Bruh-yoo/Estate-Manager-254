@@ -133,7 +133,8 @@ jobs:
       - name: Extract version and lowercase image repo
         id: version
         run: |
-          VERSION=$(grep -oP 'version = "\K[^"]+' backend/pyproject.toml || echo "1.0.0")
+          VERSION=$(awk -F'"' '/^version = /{print $2; exit}' backend/pyproject.toml)
+          VERSION="${VERSION:-1.0.0}"
           IMAGE_LOWER=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "image_lower=${IMAGE_LOWER}" >> "$GITHUB_OUTPUT"
