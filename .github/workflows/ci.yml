@@ -86,15 +86,18 @@ jobs:
           pytest --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=50 -v tests/
 
       - name: Dependency scan (pip-audit)
-        # orjson (transitive via langsmith/langgraph-sdk) has no upstream fix
-        # through 3.13.0 for PYSEC-2026-4403..4406; keep --strict on everything else.
+        # orjson (via langsmith/langgraph-sdk) has no fix through 3.13.0 (PYSEC-2026-4403..4406);
+        # pillow 13.0.0 is latest on PyPI with no fix for CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9).
+        # Keep --strict enabled for every other package and advisory.
         run: |
           cd backend
           pip-audit -r requirements.lock.txt --strict \
             --ignore-vuln PYSEC-2026-4403 \
             --ignore-vuln PYSEC-2026-4404 \
             --ignore-vuln PYSEC-2026-4405 \
-            --ignore-vuln PYSEC-2026-4406
+            --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940 \
+            --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       - name: SAST (bandit)
         run: |
@@ -121,7 +124,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: package-lock.json
       - name: Install dependencies
