@@ -181,19 +181,14 @@ def setup_middleware(app):
     # app.core.limiter, so counters are consistent across the app.
     from app.core.limiter import limiter
 
-    # Register with the app so slowapi can resolve limits per-request.
-    # slowapi.Limiter.init_app was removed in some installed versions, so
-    # guard with hasattr to avoid AttributeError on startup.
+    # Register with the app so slowapi decorators and RateLimitExceeded handler
+    # share the same Limiter instance (recent slowapi releases wire decorators via
+    # app.state.limiter without exposing Limiter.init_app).
     if hasattr(limiter, "init_app"):
         try:
             limiter.init_app(app)
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("rate_limiter_init_failed", error=str(exc))
-    else:
-        logger.warning(
-            "rate_limiter_init_app_missing",
-            message="slowapi.Limiter.init_app not available in installed version; rate limiting via decorators may be limited",
-        )
 
     app.state.limiter = limiter
 

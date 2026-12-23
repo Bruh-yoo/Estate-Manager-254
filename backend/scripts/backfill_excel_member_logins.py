@@ -2,12 +2,13 @@
 """
 Provision login credentials for Excel-imported SilverBirch plot owners.
 
-- Sets password to Silverbirch2026! (override with EXCEL_MEMBER_DEFAULT_PASSWORD)
+- Sets a one-time password from EXCEL_MEMBER_DEFAULT_PASSWORD or generates a random
+  per-user temporary password (never a shared hardcoded literal)
 - Assigns the `member` role
 - Activates users linked to active members; keeps vacant inventory users inactive
 
 Usage (from backend/):
-  python3 scripts/backfill_excel_member_logins.py
+  EXCEL_MEMBER_DEFAULT_PASSWORD="<temp-pass>" python3 scripts/backfill_excel_member_logins.py
 """
 
 from __future__ import annotations
@@ -22,12 +23,13 @@ sys.path.insert(0, str(BACKEND_ROOT))
 
 from sqlalchemy import select
 
+from app.core.default_passwords import generate_temporary_password
 from app.core.security import get_password_hash
 from app.db.session import _get_session_factory
 from app.models.member import Member
 from app.models.user import Role, User, UserRole
 
-DEFAULT_PASSWORD = os.environ.get("EXCEL_MEMBER_DEFAULT_PASSWORD", "Silverbirch2026!")
+CONFIGURED_PASSWORD = (os.environ.get("EXCEL_MEMBER_DEFAULT_PASSWORD") or "").strip()
 EMAIL_PATTERN = "plot.%@silverbirch.estate"
 # Staff seed accounts must never be overwritten by this backfill.
 STAFF_EMAILS = {
@@ -41,7 +43,7 @@ STAFF_EMAILS = {
 
 async def main() -> None:
     session_factory = _get_session_factory()
-    password_hash = get_password_hash(DEFAULT_PASSWORD)
+    shared_hash = get_password_hash(CONFIGURED_PASSWORD) if CONFIGURED_PASSWORD else None
 
     async with session_factory() as db:
         role_result = await db.execute(select(Role).where(Role.name == "member"))
@@ -67,7 +69,7 @@ async def main() -> None:
             member = member_result.scalar_one_or_none()
             is_active_member = bool(member and member.status == "active")
 
-            user.password_hash = password_hash
+            user.password_hash = shared_hash or get_password_hash(generate_temporary_password())
             user.must_change_password = True
             user.default_password_prompts = 0
             user.is_verified = True
@@ -98,12 +100,12 @@ async def main() -> None:
 
         print("Excel member login backfill complete.")
         print(f"  Pattern: {EMAIL_PATTERN}")
-        print(f"  Password: {DEFAULT_PASSWORD}")
+        mode = "configured EXCEL_MEMBER_DEFAULT_PASSWORD" if CONFIGURED_PASSWORD else "unique random one-time password per user"
+        print(f"  Credential mode: {mode} (must_change_password=True; plaintext omitted)")
         print(f"  Users updated: {updated}")
         print(f"  Member roles assigned: {roles_added}")
         print(f"  Activated: {activated}")
         print(f"  Deactivated (vacant/inactive): {deactivated}")
-        print("\nExample login: plot.1@silverbirch.estate / Silverbirch2026!")
 
 
 if __name__ == "__main__":

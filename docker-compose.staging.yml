@@ -45,11 +45,29 @@ services:
       retries: 3
     restart: always
 
+  # One-shot Database Schema Migration
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: estate-migrate-staging
+    environment:
+      - ENVIRONMENT=staging
+      - DEBUG=false
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: python3 -m alembic upgrade head
+    restart: "no"
+
   # Backend API
   backend:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: estate-backend-staging
     environment:
       - ENVIRONMENT=staging
@@ -66,12 +84,14 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       minio:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/ready"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -80,8 +100,8 @@ services:
   # Celery Worker
   worker:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: estate-worker-staging
     environment:
       - ENVIRONMENT=staging
@@ -93,16 +113,30 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import os, redis; redis.Redis.from_url(os.environ['REDIS_URL'], socket_connect_timeout=2).ping(); from app.core.celery_app import celery_app; assert celery_app.control.inspect(timeout=3.0).ping()",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     command: python3 -m celery -A app.core.celery_app worker --loglevel=info
     restart: always
 
   # Celery Beat
   beat:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: estate-beat-staging
     environment:
       - ENVIRONMENT=staging
@@ -114,16 +148,30 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import os, redis; os.kill(1, 0); redis.Redis.from_url(os.environ['REDIS_URL'], socket_connect_timeout=2).ping()",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     command: python3 -m celery -A app.core.celery_app beat --loglevel=info
     restart: always
 
   # Frontend
   frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: frontend/Dockerfile
     container_name: estate-frontend-staging
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:8000

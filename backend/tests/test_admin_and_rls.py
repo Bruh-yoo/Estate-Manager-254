@@ -322,3 +322,177 @@ def test_config_forbids_skip_mfa_in_production() -> None:
             POSTGRES_PASSWORD="strong-pg-password",
             SKIP_PRIVILEGED_MFA_ENROLLMENT=True,
         )
+
+
+@pytest.mark.asyncio
+async def test_fail_closed_rls_enforced_for_non_owner_and_owner_roles(db: AsyncSession) -> None:
+    """Fail-closed RLS hides all rows (including NULL estate_id) without context and under FORCE RLS."""
+    bind = db.get_bind()
+    if bind is None or bind.dialect.name != "postgresql":
+        pytest.skip("Postgres-only fail-closed RLS verification")
+
+    from app.db.session import apply_rls_bypass, set_rls_bypass
+    from app.models.member import Member
+
+    estate_a = Estate(name="RLS Estate A", code=f"RLSA_{uuid.uuid4().hex[:6]}")
+    estate_b = Estate(name="RLS Estate B", code=f"RLSB_{uuid.uuid4().hex[:6]}")
+    db.add_all([estate_a, estate_b])
+    await db.flush()
+
+    user_a = User(
+        id=uuid.uuid4(),
+        email=f"rls_a_{uuid.uuid4().hex[:6]}@example.com",
+        password_hash=get_password_hash("StrongPass!123"),
+        first_name="A",
+        last_name="Member",
+        estate_id=estate_a.id,
+    )
+    user_b = User(
+        id=uuid.uuid4(),
+        email=f"rls_b_{uuid.uuid4().hex[:6]}@example.com",
+        password_hash=get_password_hash("StrongPass!123"),
+        first_name="B",
+        last_name="Member",
+        estate_id=estate_b.id,
+    )
+    user_null = User(
+        id=uuid.uuid4(),
+        email=f"rls_null_{uuid.uuid4().hex[:6]}@example.com",
+        password_hash=get_password_hash("StrongPass!123"),
+        first_name="Null",
+        last_name="Member",
+        estate_id=None,
+    )
+    db.add_all([user_a, user_b, user_null])
+    await db.flush()
+
+    db.add_all(
+        [
+            Member(id=user_a.id, member_number=f"MA-{uuid.uuid4().hex[:6]}", estate_id=estate_a.id),
+            Member(id=user_b.id, member_number=f"MB-{uuid.uuid4().hex[:6]}", estate_id=estate_b.id),
+            Member(id=user_null.id, member_number=f"MN-{uuid.uuid4().hex[:6]}", estate_id=None),
+        ]
+    )
+    eid_a, eid_b = estate_a.id, estate_b.id
+    uid_a, uid_b, uid_null = user_a.id, user_b.id, user_null.id
+    await db.commit()
+
+    # Apply migration 018 fail-closed RLS + FORCE RLS in transaction-scoped setup
+    await db.execute(
+        text(
+            """
+            CREATE OR REPLACE FUNCTION app_current_estate_id()
+            RETURNS integer AS $$
+            DECLARE raw_val text;
+            BEGIN
+                raw_val := current_setting('app.current_estate_id', true);
+                IF raw_val IS NULL OR raw_val = '' THEN RETURN NULL; END IF;
+                RETURN raw_val::integer;
+            EXCEPTION WHEN invalid_text_representation THEN RETURN NULL;
+            END;
+            $$ LANGUAGE plpgsql STABLE;
+            """
+        )
+    )
+    await db.execute(
+        text(
+            """
+            CREATE OR REPLACE FUNCTION app_rls_bypass()
+            RETURNS boolean AS $$
+            BEGIN
+                RETURN COALESCE(current_setting('app.rls_bypass', true), '') = 'on';
+            END;
+            $$ LANGUAGE plpgsql STABLE;
+            """
+        )
+    )
+    await db.execute(text("ALTER TABLE members ENABLE ROW LEVEL SECURITY"))
+    await db.execute(text("ALTER TABLE members FORCE ROW LEVEL SECURITY"))
+    await db.execute(text("DROP POLICY IF EXISTS p_members_estate_isolation ON members"))
+    await db.execute(
+        text(
+            """
+            CREATE POLICY p_members_estate_isolation ON members
+            USING (
+                app_rls_bypass()
+                OR (
+                    app_current_estate_id() IS NOT NULL
+                    AND estate_id = app_current_estate_id()
+                )
+            )
+            WITH CHECK (
+                app_rls_bypass()
+                OR (
+                    app_current_estate_id() IS NOT NULL
+                    AND estate_id = app_current_estate_id()
+                )
+            )
+            """
+        )
+    )
+    await db.commit()
+
+    try:
+        await db.execute(
+            text(
+                """
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'estate_rls_test_reader') THEN
+                        CREATE ROLE estate_rls_test_reader NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+                    END IF;
+                END $$;
+                """
+            )
+        )
+        await db.execute(text("GRANT USAGE ON SCHEMA public TO estate_rls_test_reader"))
+        await db.execute(text("GRANT SELECT ON members TO estate_rls_test_reader"))
+        await db.commit()
+
+        # 1. Fail-closed with NO context as non-superuser runtime role (NULL rows hidden too)
+        await apply_rls_estate_context(db, None)
+        await db.execute(text("SET LOCAL ROLE estate_rls_test_reader"))
+        no_ctx_rows = (await db.execute(text("SELECT id FROM members"))).scalars().all()
+        assert no_ctx_rows == []
+        await db.rollback()
+
+        # 2. Scoped to Estate A sees ONLY Estate A (B and NULL hidden)
+        await apply_rls_estate_context(db, eid_a)
+        await db.execute(text("SET LOCAL ROLE estate_rls_test_reader"))
+        non_owner_a = (await db.execute(text("SELECT id FROM members"))).scalars().all()
+        assert set(non_owner_a) == {uid_a}
+
+        # Clearing context within the transaction immediately fails closed again
+        await db.execute(text("SELECT set_config('app.current_estate_id', '', true)"))
+        non_owner_empty = (await db.execute(text("SELECT id FROM members"))).scalars().all()
+        assert non_owner_empty == []
+        await db.rollback()
+
+        # 3. FORCE ROW LEVEL SECURITY also enforces isolation on a non-superuser table owner
+        is_super = (
+            await db.execute(
+                text("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")
+            )
+        ).scalar_one()
+        if not is_super:
+            await apply_rls_estate_context(db, None)
+            owner_empty = (await db.execute(text("SELECT id FROM members"))).scalars().all()
+            assert owner_empty == []
+            await apply_rls_estate_context(db, eid_b)
+            owner_b = (await db.execute(text("SELECT id FROM members"))).scalars().all()
+            assert set(owner_b) == {uid_b}
+            await db.rollback()
+
+        # 4. Explicit superadmin bypass sees all rows
+        await apply_rls_bypass(db, True)
+        await db.execute(text("SET LOCAL ROLE estate_rls_test_reader"))
+        all_rows = (await db.execute(text("SELECT id FROM members"))).scalars().all()
+        assert {uid_a, uid_b, uid_null}.issubset(set(all_rows))
+    finally:
+        set_rls_estate_id(None)
+        set_rls_bypass(False)
+        await db.rollback()
+        await db.execute(text("DROP POLICY IF EXISTS p_members_estate_isolation ON members"))
+        await db.execute(text("ALTER TABLE members NO FORCE ROW LEVEL SECURITY"))
+        await db.execute(text("ALTER TABLE members DISABLE ROW LEVEL SECURITY"))
+        await db.commit()

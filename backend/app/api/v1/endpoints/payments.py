@@ -14,6 +14,7 @@ import hmac
 import ipaddress
 from typing import Any
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +37,8 @@ from app.services.audit import AuditService
 from app.services.mpesa_daraja import MpesaDarajaError
 from app.services.mpesa_payment import MpesaPaymentService
 from app.services.payment import PaymentService
+
+logger = structlog.get_logger()
 
 # Create router for payment endpoints
 router = APIRouter()
@@ -70,7 +73,11 @@ async def mpesa_stk_push(
     try:
         return await service.initiate_stk_push(data)
     except MpesaDarajaError as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+        logger.warning("mpesa_stk_push_failed", error=type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Payment gateway error. Please try again later.",
+        ) from exc
 
 
 def _verify_mpesa_callback_origin(request: Request) -> None:

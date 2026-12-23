@@ -437,3 +437,46 @@ def test_audit_router_mounted_on_api_v1() -> None:
         for route in api_router.routes
     }
     assert "/audit" in included_prefixes
+
+
+def test_rate_limiter_fails_loudly_without_redis_in_production(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Staging/production startup fails loudly if Redis rate-limit storage is unreachable."""
+    import redis as _redis
+
+    from app.core.config import settings
+    from app.core.limiter import _resolve_storage_uri
+
+    class _DownRedis:
+        @staticmethod
+        def from_url(*_args, **_kwargs):
+            raise ConnectionError("redis unreachable")
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production", raising=False)
+    monkeypatch.setattr(_redis, "Redis", _DownRedis)
+
+    with pytest.raises(RuntimeError, match="Redis is required for rate limiting in production"):
+        _resolve_storage_uri()
+
+
+@pytest.mark.asyncio
+async def test_login_rate_limit_enforces_429(
+    client,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """POST /auth/login enforces @limiter.limit('30/minute') and returns HTTP 429 on excess."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_CIDRS", ["127.0.0.1/32"], raising=False)
+    headers = {"X-Forwarded-For": "203.0.113.77"}
+    payload = {"email": "ratelimit-probe@example.com", "password": "wrong-password-attempt"}
+
+    statuses: list[int] = []
+    for _ in range(32):
+        resp = await client.post("/api/v1/auth/login", json=payload, headers=headers)
+        statuses.append(resp.status_code)
+        if resp.status_code == 429:
+            break
+
+    assert 429 in statuses, f"Expected HTTP 429 rate limit response, got {statuses}"

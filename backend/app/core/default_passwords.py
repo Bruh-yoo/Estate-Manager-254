@@ -1,13 +1,15 @@
-"""Detect SilverBirch / Excel default passwords and force-reset policy."""
+"""Detect legacy/configured temporary passwords and enforce forced password rotation."""
 
 from __future__ import annotations
 
+import hashlib
 import os
+import secrets
 from typing import Any
 
 from app.models.user import User
 
-# After this many successful logins still on a default password, change is mandatory (non-dismissible).
+# After this many successful logins still on a temporary password, change is mandatory.
 DEFAULT_PASSWORD_PROMPT_LIMIT = 3
 
 # Paths still allowed when password_change_required (prompts >= limit).
@@ -18,17 +20,43 @@ PASSWORD_CHANGE_ALLOWED_SUFFIXES = (
     "/auth/refresh",
 )
 
+# SHA-256 digests of historical seeded defaults kept only so any existing accounts
+# still using them are detected and forced to rotate on next login.
+_LEGACY_DEFAULT_PASSWORD_SHA256: frozenset[str] = frozenset(
+    {
+        "dda530ff289f7c3a0292b09cf5a957f529cad903285348a4fe6be550e40bd836",
+        "82a3f2db2300a9059852f665a27c4bcfbba364470cc79de825556d6b1f81449d",
+    }
+)
+
+
+def generate_temporary_password() -> str:
+    """Return a high-entropy random one-time password for provisioning."""
+    return secrets.token_urlsafe(18)
+
 
 def known_default_passwords() -> set[str]:
-    """Configured temporary passwords used by seed / Excel provision."""
-    return {
-        os.environ.get("SEED_DEFAULT_PASSWORD", "SilverBirch2026!"),
-        os.environ.get("EXCEL_MEMBER_DEFAULT_PASSWORD", "Silverbirch2026!"),
-    }
+    """Return operator-supplied temporary passwords from environment variables."""
+    candidates: set[str] = set()
+    for var in ("SEED_DEFAULT_PASSWORD", "EXCEL_MEMBER_DEFAULT_PASSWORD"):
+        val = (os.environ.get(var) or "").strip()
+        if val:
+            candidates.add(val)
+    extra = os.environ.get("KNOWN_DEFAULT_PASSWORDS") or ""
+    for part in extra.split(","):
+        cleaned = part.strip()
+        if cleaned:
+            candidates.add(cleaned)
+    return candidates
 
 
 def is_default_password(plain: str) -> bool:
-    return bool(plain) and plain in known_default_passwords()
+    if not plain:
+        return False
+    if plain in known_default_passwords():
+        return True
+    digest = hashlib.sha256(plain.encode("utf-8")).hexdigest()
+    return digest in _LEGACY_DEFAULT_PASSWORD_SHA256
 
 
 def mark_must_change_if_default(user: User, plain_password: str | None) -> None:

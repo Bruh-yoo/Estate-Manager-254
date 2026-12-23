@@ -31,8 +31,8 @@ services:
     image: postgres:15-alpine
     container_name: estate-postgres-test
     environment:
-      POSTGRES_USER: test_user
-      POSTGRES_PASSWORD: test_password
+      POSTGRES_USER: ${TEST_POSTGRES_USER:-test_user}
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:-test_password}
       POSTGRES_DB: test_estate_db
     deploy:
       resources:
@@ -44,7 +44,7 @@ services:
     ports:
       - "127.0.0.1:5433:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U test_user -d test_estate_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${TEST_POSTGRES_USER:-test_user} -d test_estate_db"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -71,6 +71,24 @@ services:
       timeout: 5s
       retries: 5
 
+  # One-shot Database Schema Migration
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: estate-migrate
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-estate_admin}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    command: alembic upgrade head
+    restart: "no"
+
   # Backend API
   backend:
     build:
@@ -96,6 +114,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       weaviate:
@@ -198,8 +218,8 @@ services:
     environment:
       - EXPO_PUBLIC_API_URL=http://backend:8000
     ports:
-      - "127.0.0.1:8081:8081"
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:18081:8081"
+      - "127.0.0.1:18082:8080"
     volumes:
       - ./mobile/src:/app/src
       - ./mobile/app.json:/app/app.json
@@ -228,6 +248,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       weaviate:
@@ -236,11 +258,17 @@ services:
       - ./backend:/app
       - ./ai:/ai
     healthcheck:
-      test: ["CMD", "python", "-c", "from app.core.celery_app import celery_app; celery_app.control.inspect().ping()"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, redis; redis.Redis.from_url(os.environ['REDIS_URL'], socket_connect_timeout=2).ping(); from app.core.celery_app import celery_app; assert celery_app.control.inspect(timeout=3.0).ping()",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 15s
+      start_period: 20s
     command: celery -A app.core.celery_app worker --loglevel=info
 
   # Celery Beat
@@ -265,6 +293,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       weaviate:
@@ -273,13 +303,15 @@ services:
       - ./backend:/app
       - ./ai:/ai
     healthcheck:
-      # Celery Beat is a scheduler, not a server: it neither listens on a port
-      # nor answers `celery control inspect` broadcasts (those target workers).
-      # The appropriate check is scheduler-process liveness (PID 1 is the
-      # `celery beat` process wrapper). Signal 0 only asserts existence.
-      test: ["CMD", "python", "-c", "import os; os.kill(1, 0)"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, redis; os.kill(1, 0); redis.Redis.from_url(os.environ['REDIS_URL'], socket_connect_timeout=2).ping()",
+        ]
       interval: 30s
-      timeout: 5s
+      timeout: 10s
       retries: 3
       start_period: 15s
     command: celery -A app.core.celery_app beat --loglevel=info

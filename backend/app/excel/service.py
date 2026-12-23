@@ -422,7 +422,10 @@ class TabularImportService:
             except Exception:
                 pass
             await db.commit()
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise HTTPException(
+                status_code=400,
+                detail="Estate workbook import failed. Please verify the file format and try again.",
+            ) from exc
         finally:
             if owns_temp:
                 os.unlink(temp_path)

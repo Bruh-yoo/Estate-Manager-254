@@ -14,6 +14,7 @@ The async engine is configured with:
 """
 
 from contextvars import ContextVar
+from typing import Any
 
 import structlog
 from sqlalchemy import MetaData, event, text
@@ -27,6 +28,7 @@ logger = structlog.get_logger()
 
 # Per-request PostgreSQL RLS tenant context (reset when get_db exits)
 _rls_estate_id: ContextVar[int | None] = ContextVar("rls_estate_id", default=None)
+_rls_bypass: ContextVar[bool] = ContextVar("rls_bypass", default=False)
 
 
 def get_rls_estate_id() -> int | None:
@@ -39,15 +41,26 @@ def set_rls_estate_id(estate_id: int | None) -> None:
     _rls_estate_id.set(estate_id)
 
 
+def get_rls_bypass() -> bool:
+    """Return whether explicit superadmin RLS bypass is active."""
+    return _rls_bypass.get()
+
+
+def set_rls_bypass(enabled: bool) -> None:
+    """Enable or disable explicit RLS bypass in ContextVar (for superadmin only)."""
+    _rls_bypass.set(bool(enabled))
+
+
 async def apply_rls_estate_context(db, estate_id: int | None) -> None:
     """Propagate app.current_estate_id to the current PostgreSQL transaction.
 
     On SQLite (unit tests), only updates the ContextVar. On PostgreSQL, sets
-    ``app.current_estate_id`` transaction-locally so RLS policies enforce
-    database-level tenant isolation for the remainder of the transaction
+    ``app.current_estate_id`` transaction-locally so fail-closed RLS policies
+    enforce database-level tenant isolation for the remainder of the transaction
     (and subsequent transactions via the ``after_begin`` session hook).
     """
     _rls_estate_id.set(estate_id)
+    _rls_bypass.set(False)
     try:
         bind = db.get_bind()
         dialect_name = bind.dialect.name if bind is not None else ""
@@ -58,13 +71,42 @@ async def apply_rls_estate_context(db, estate_id: int | None) -> None:
             text("SELECT set_config('app.current_estate_id', :eid, true)"),
             {"eid": "" if estate_id is None else str(estate_id)},
         )
+        await db.execute(
+            text("SELECT set_config('app.rls_bypass', 'off', true)"),
+        )
+
+
+async def apply_rls_bypass(db, enabled: bool) -> None:
+    """Explicitly enable/disable PostgreSQL RLS bypass for platform superadmin."""
+    _rls_bypass.set(bool(enabled))
+    if enabled:
+        _rls_estate_id.set(None)
+    try:
+        bind = db.get_bind()
+        dialect_name = bind.dialect.name if bind is not None else ""
+    except Exception:
+        dialect_name = ""
+    if dialect_name == "postgresql":
+        await db.execute(
+            text("SELECT set_config('app.rls_bypass', :val, true)"),
+            {"val": "on" if enabled else "off"},
+        )
+        if enabled:
+            await db.execute(text("SELECT set_config('app.current_estate_id', '', true)"))
 
 
 @event.listens_for(Session, "after_begin")
 def _apply_rls_on_begin(session, transaction, connection):
-    """Automatically bind app.current_estate_id whenever a Postgres tx begins."""
+    """Automatically bind RLS GUCs whenever a Postgres tx begins."""
+    if connection.dialect.name != "postgresql":
+        return
+    if _rls_bypass.get():
+        connection.execute(text("SELECT set_config('app.rls_bypass', 'on', true)"))
+        connection.execute(text("SELECT set_config('app.current_estate_id', '', true)"))
+        return
+    connection.execute(text("SELECT set_config('app.rls_bypass', 'off', true)"))
     eid = _rls_estate_id.get()
-    if eid is not None and connection.dialect.name == "postgresql":
+    if eid is not None:
         connection.execute(
             text("SELECT set_config('app.current_estate_id', :eid, true)"),
             {"eid": str(eid)},
@@ -118,7 +160,7 @@ def _build_engine():
 
     if engine is None:
         _db_url = str(settings.DATABASE_URL)
-        _engine_kwargs = {
+        _engine_kwargs: dict[str, Any] = {
             "echo": settings.DEBUG,
             "pool_pre_ping": True,
         }
@@ -214,8 +256,10 @@ async def get_db():
     """
     session_factory = _get_session_factory()
     token = _rls_estate_id.set(None)
+    bypass_token = _rls_bypass.set(False)
     try:
         async with session_factory() as session:
             yield session
     finally:
+        _rls_bypass.reset(bypass_token)
         _rls_estate_id.reset(token)

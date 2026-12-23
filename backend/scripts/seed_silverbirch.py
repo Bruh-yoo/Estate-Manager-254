@@ -3,9 +3,10 @@
 Provision SilverBirch Estate tenant, branding, finance settings, and role users.
 
 Usage (from backend/ with DATABASE_URL set):
-  python3 scripts/seed_silverbirch.py
+  SEED_DEFAULT_PASSWORD="<strong-one-time-password>" python3 scripts/seed_silverbirch.py
 
-Default password for seeded users: SilverBirch2026!  (override with SEED_DEFAULT_PASSWORD)
+If SEED_DEFAULT_PASSWORD is omitted, each newly created account receives a unique
+random temporary password (never a shared literal) with must_change_password=True.
 """
 
 from __future__ import annotations
@@ -24,12 +25,13 @@ from sqlalchemy import select
 
 def _hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+from app.core.default_passwords import generate_temporary_password
 from app.db.session import _get_session_factory
 from app.models.estate import Estate
 from app.models.user import Role, User, UserRole
 
 ESTATE_CODE = "SILVERBIRCH"
-DEFAULT_PASSWORD = os.environ.get("SEED_DEFAULT_PASSWORD", "SilverBirch2026!")
+CONFIGURED_PASSWORD = (os.environ.get("SEED_DEFAULT_PASSWORD") or "").strip()
 
 SILVERBIRCH_BRANDING = {
     "logo_url": "/estates/silverbirch/logo-primary.jpg",
@@ -122,9 +124,10 @@ async def main() -> None:
             user_result = await db.execute(select(User).where(User.email == email))
             user = user_result.scalar_one_or_none()
             if not user:
+                temp_pw = CONFIGURED_PASSWORD or generate_temporary_password()
                 user = User(
                     email=email,
-                    password_hash=_hash_password(DEFAULT_PASSWORD),
+                    password_hash=_hash_password(temp_pw),
                     first_name=first,
                     last_name=last,
                     is_active=True,
@@ -155,7 +158,8 @@ async def main() -> None:
         await db.commit()
         print("\nSilverBirch seed complete.")
         print(f"  Estate code: {ESTATE_CODE}")
-        print(f"  Default password: {DEFAULT_PASSWORD}")
+        mode = "configured SEED_DEFAULT_PASSWORD" if CONFIGURED_PASSWORD else "random one-time password per new user"
+        print(f"  Credential mode: {mode} (must_change_password=True; plaintext omitted)")
         print("  Users:", ", ".join(u[0] for u in SEED_USERS))
 
 

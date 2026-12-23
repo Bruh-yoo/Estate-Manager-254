@@ -64,7 +64,7 @@ def get_client_ip(request: Request) -> str:
 
 
 def _resolve_storage_uri() -> str:
-    """Return the Redis storage URI when reachable, else in-memory fallback."""
+    """Return Redis storage URI; fail loudly in staging/production if unreachable."""
     try:
         import redis as _redis
 
@@ -72,6 +72,15 @@ def _resolve_storage_uri() -> str:
         client.ping()
         return _REDIS_URI
     except Exception as exc:  # pragma: no cover - depends on environment
+        if settings.ENVIRONMENT in ("staging", "production"):
+            logger.error(
+                "rate_limiter_redis_unavailable",
+                environment=settings.ENVIRONMENT,
+                error=str(exc),
+            )
+            raise RuntimeError(
+                f"Redis is required for rate limiting in {settings.ENVIRONMENT}"
+            ) from exc
         logger.warning(
             "rate_limiter_redis_unavailable",
             error=str(exc),

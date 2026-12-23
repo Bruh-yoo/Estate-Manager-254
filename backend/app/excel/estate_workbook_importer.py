@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.default_passwords import generate_temporary_password
 from app.core.security import get_password_hash
 from app.excel.estate_workbook import (
     ConsolidatedPlotRow,
@@ -39,12 +40,13 @@ from app.services.contribution import ContributionService
 from app.services.property import PropertyService
 
 DEFAULT_AS_OF = date(2022, 6, 30)
-
-# Default login for Excel-imported plot owners (override with EXCEL_MEMBER_DEFAULT_PASSWORD).
-EXCEL_MEMBER_DEFAULT_PASSWORD = os.environ.get(
-    "EXCEL_MEMBER_DEFAULT_PASSWORD", "Silverbirch2026!"
-)
 EXCEL_MEMBER_ROLE = "member"
+
+
+def _resolve_member_temp_password() -> str:
+    """Use operator-configured env temp password or generate a random one-time password."""
+    configured = (os.environ.get("EXCEL_MEMBER_DEFAULT_PASSWORD") or "").strip()
+    return configured or generate_temporary_password()
 
 CONTRIBUTION_SPECS = (
     ("EXCEL-OLD160K", "old_160k_balance"),
@@ -274,7 +276,7 @@ class EstateWorkbookImporter:
             if user:
                 user.first_name = first_name
                 user.last_name = last_name
-                user.password_hash = get_password_hash(EXCEL_MEMBER_DEFAULT_PASSWORD)
+                user.password_hash = get_password_hash(_resolve_member_temp_password())
                 user.must_change_password = True
                 user.default_password_prompts = 0
                 user.is_active = member_status == "active"
@@ -301,7 +303,7 @@ class EstateWorkbookImporter:
             user = User(
                 email=email,
                 phone=None,
-                password_hash=get_password_hash(EXCEL_MEMBER_DEFAULT_PASSWORD),
+                password_hash=get_password_hash(_resolve_member_temp_password()),
                 first_name=first_name,
                 last_name=last_name,
                 is_active=member_status == "active",
@@ -314,7 +316,7 @@ class EstateWorkbookImporter:
             await self.db.flush()
             await self._ensure_member_role(user)
         else:
-            user.password_hash = get_password_hash(EXCEL_MEMBER_DEFAULT_PASSWORD)
+            user.password_hash = get_password_hash(_resolve_member_temp_password())
             user.must_change_password = True
             user.default_password_prompts = 0
             user.first_name = first_name
