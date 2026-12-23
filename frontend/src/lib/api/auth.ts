@@ -108,7 +108,7 @@ export const authApi = {
     return apiClient.post(
       '/auth/mfa/setup',
       {},
-      { headers: { Authorization: `Bearer ${mfaToken}` } },
+      { headers: { Authorization: `Bearer ${mfaToken}` } }
     );
   },
 
@@ -120,7 +120,7 @@ export const authApi = {
     return apiClient.post(
       '/auth/mfa/verify',
       { secret, code },
-      { headers: { Authorization: `Bearer ${mfaToken}` } },
+      { headers: { Authorization: `Bearer ${mfaToken}` } }
     );
   },
 

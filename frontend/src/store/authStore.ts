@@ -213,9 +213,7 @@ export const useAuthStore = create<AuthState>()(
               mfaToken: response.mfa_token,
             });
             applyPwdFlags(response, set);
-            throw new Error(
-              'MFA enrollment required. Complete MFA setup to continue.'
-            );
+            throw new Error('MFA enrollment required. Complete MFA setup to continue.');
           }
 
           if (response.mfa_required) {
