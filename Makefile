@@ -39,13 +39,13 @@ verify:
 	docker compose ps --format "table {{.Name}}	{{.Status}}"
 	@echo ""
 	@echo "=== Backend Health ==="
-	docker compose exec backend python -c "import http.client;c=http.client.HTTPConnection('localhost',8000);c.request('GET','/health');r=c.getresponse();print(f'/status:{r.status} {r.read().decode()}')"
+	docker compose exec backend python3 -c "import http.client;c=http.client.HTTPConnection('localhost',8000);c.request('GET','/health');r=c.getresponse();print(f'/status:{r.status} {r.read().decode()}')"
 	@echo ""
 	@echo "=== Redis ==="
 	docker exec estate-redis redis-cli ping
 	@echo ""
 	@echo "=== Celery Worker ==="
-	docker compose exec worker python -c "from app.core.celery_app import celery_app;r=celery_app.control.inspect().ping();print(r)"
+	docker compose exec worker python3 -c "from app.core.celery_app import celery_app;r=celery_app.control.inspect().ping();print(r)"
 
 redis:
 	@echo "Redis PING:"

@@ -95,7 +95,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: celery -A app.core.celery_app worker --loglevel=info
+    command: python3 -m celery -A app.core.celery_app worker --loglevel=info
     restart: always
 
   # Celery Beat
@@ -116,7 +116,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: celery -A app.core.celery_app beat --loglevel=info
+    command: python3 -m celery -A app.core.celery_app beat --loglevel=info
     restart: always
 
   # Frontend
@@ -127,6 +127,7 @@ services:
     container_name: estate-frontend-staging
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - BACKEND_INTERNAL_URL=http://backend:8000
     ports:
       - "127.0.0.1:4028:4028"
     depends_on:

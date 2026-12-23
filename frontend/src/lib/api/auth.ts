@@ -101,20 +101,27 @@ export const authApi = {
   },
 
   /**
-   * Setup MFA
+   * Setup MFA - requires Authorization: Bearer <mfaToken>
+   * POST /auth/mfa/setup
    */
-  async setupMfa(): Promise<any> {
-    return apiClient.post('/auth/mfa/setup');
+  async setupMfa(mfaToken: string): Promise<any> {
+    return apiClient.post(
+      '/auth/mfa/setup',
+      {},
+      { headers: { Authorization: `Bearer ${mfaToken}` } },
+    );
   },
 
   /**
-   * Enable MFA (verify setup)
+   * Enable MFA (verify setup) - requires Authorization: Bearer <mfaToken>
+   * POST /auth/mfa/verify
    */
-  async verifyMfaSetup(secret: string, code: string): Promise<any> {
-    return apiClient.post('/auth/mfa/verify', {
-      secret,
-      code,
-    });
+  async verifyMfaSetup(secret: string, code: string, mfaToken: string): Promise<any> {
+    return apiClient.post(
+      '/auth/mfa/verify',
+      { secret, code },
+      { headers: { Authorization: `Bearer ${mfaToken}` } },
+    );
   },
 
   async webauthnRegisterOptions(token?: string): Promise<any> {

@@ -40,7 +40,6 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { membersApi } from '@/lib/api/members';
-
 import { authApi } from '@/lib/api/auth';
 import { isWebAuthnSupported, registerPasskey } from '@/lib/webauthn';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -670,7 +669,7 @@ export default function ProfilePage() {
 }
 
 function MfaSettingsSection() {
-  const { user } = useAuthStore();
+  const { user, mfaToken } = useAuthStore();
   const [setupData, setSetupData] = useState<{
     secret: string;
     qr_code: string;
@@ -695,9 +694,13 @@ function MfaSettingsSection() {
   };
 
   const handleSetup = async () => {
+    if (!mfaToken) {
+      toast.error('No MFA token available. Please log in again.');
+      return;
+    }
     setLoading(true);
     try {
-      const response = await authApi.setupMfa();
+      const response = await authApi.setupMfa(mfaToken);
       setSetupData(response.data);
     } catch (error: any) {
       toast.error(error.message || 'Failed to initialize MFA setup');
@@ -707,10 +710,10 @@ function MfaSettingsSection() {
   };
 
   const handleVerify = async () => {
-    if (!setupData || code.length !== 6) return;
+    if (!setupData || code.length !== 6 || !mfaToken) return;
     setEnabling(true);
     try {
-      await authApi.verifyMfaSetup(setupData.secret, code);
+      await authApi.verifyMfaSetup(setupData.secret, code, mfaToken);
       toast.success('MFA enabled successfully');
       setSetupData(null);
       // Refresh user state or just show success

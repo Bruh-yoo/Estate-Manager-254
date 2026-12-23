@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { Providers } from './providers';
+import PoweredByFooter from '@/components/layout/PoweredByFooter';
 import '@/styles/index.css';
 import './globals.css';
 
@@ -16,8 +17,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="en" data-csp-nonce={nonce ? 'configured' : undefined}>
-      <body className="font-sans antialiased">
-        <Providers>{children}</Providers>
+      <body className="font-sans antialiased min-h-screen flex flex-col">
+        <div className="flex-1 min-w-0">
+          <Providers>{children}</Providers>
+        </div>
+        <PoweredByFooter root />
       </body>
     </html>
   );

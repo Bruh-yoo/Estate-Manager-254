@@ -10,6 +10,7 @@ import RequireRole from './RequireRole';
 import ForcePasswordResetModal from './auth/ForcePasswordResetModal';
 import { AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import PoweredByFooter from '@/components/layout/PoweredByFooter';
 import { useAuthStore } from '@/store/authStore';
 
 interface AppLayoutProps {
@@ -23,7 +24,7 @@ export default function AppLayout({ children, activeRoute }: AppLayoutProps) {
   const showPasswordModal = useAuthStore(s => s.mustChangePassword && !s.passwordChangeDismissed);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div data-app-shell className="flex h-screen overflow-hidden bg-background">
       {showPasswordModal && <ForcePasswordResetModal />}
       {/* Mobile overlay */}
       {mobileSidebarOpen && (
@@ -65,6 +66,7 @@ export default function AppLayout({ children, activeRoute }: AppLayoutProps) {
             </RequireRole>
           </div>
         </main>
+        <PoweredByFooter />
       </div>
     </div>
   );

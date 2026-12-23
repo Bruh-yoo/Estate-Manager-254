@@ -45,6 +45,7 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   mfaRequired: boolean;
+  mfaEnrollmentRequired: boolean;
   mfaToken: string | null;
   mustChangePassword: boolean;
   passwordChangePrompt: number;
@@ -62,6 +63,8 @@ interface AuthState {
   initFromStorage: () => void;
   restoreSession: () => Promise<void>;
   resetMfaState: () => void;
+  enrollMfa: (secret: string, code: string) => Promise<void>;
+  mfaLogin: (mfaToken: string, code: string) => Promise<void>;
   applyPasswordChangeFlags: (flags: {
     must_change_password?: boolean;
     password_change_prompt?: number;
@@ -186,6 +189,7 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       isLoading: false,
       mfaRequired: false,
+      mfaEnrollmentRequired: false,
       mfaToken: null,
       mustChangePassword: false,
       passwordChangePrompt: 0,
@@ -202,9 +206,15 @@ export const useAuthStore = create<AuthState>()(
           const response: any = await authApi.login({ email, password });
 
           if (response.mfa_enrollment_required) {
-            set({ isLoading: false, mfaRequired: false, mfaToken: null });
+            set({
+              isLoading: false,
+              mfaRequired: false,
+              mfaEnrollmentRequired: true,
+              mfaToken: response.mfa_token,
+            });
+            applyPwdFlags(response, set);
             throw new Error(
-              'This admin account must enroll MFA before login. Ask your operator to enable SKIP_PRIVILEGED_MFA_ENROLLMENT in local dev, or complete MFA setup.'
+              'MFA enrollment required. Complete MFA setup to continue.'
             );
           }
 
@@ -361,8 +371,45 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
+      /** Complete MFA enrollment: verify setup code, then prompt re-login */
+      enrollMfa: async (secret: string, code: string) => {
+        const { mfaToken } = get();
+        if (!mfaToken) {
+          throw new Error('No MFA token available. Log in again.');
+        }
+        await authApi.verifyMfaSetup(secret, code, mfaToken);
+        set({
+          mfaRequired: false,
+          mfaEnrollmentRequired: false,
+          mfaToken: null,
+        });
+      },
+
+      /** Verify MFA code and complete login */
+      mfaLogin: async (mfaToken: string, code: string) => {
+        const response: any = await authApi.verifyMfaLogin(mfaToken, code);
+        const { access_token, refresh_token } = response;
+        const user = buildUserFromJWT(access_token, refresh_token);
+        if (!user) {
+          throw new Error('MFA verification succeeded but session could not be read.');
+        }
+        tokenStorage.setTokens(access_token, refresh_token);
+        set({
+          user,
+          accessToken: access_token,
+          refreshToken: refresh_token,
+          isAuthenticated: true,
+          isLoading: false,
+          mfaRequired: false,
+          mfaEnrollmentRequired: false,
+          mfaToken: null,
+        });
+        applyPwdFlags(response, set);
+        void useEstateStore.getState().loadForSession();
+      },
+
       resetMfaState: () => {
-        set({ mfaRequired: false, mfaToken: null });
+        set({ mfaRequired: false, mfaEnrollmentRequired: false, mfaToken: null });
       },
     }),
     {

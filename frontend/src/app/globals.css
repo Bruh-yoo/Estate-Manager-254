@@ -49,3 +49,6 @@
     --ring: 217.2 91.2% 59.8%;
   }
 }
+/* Hide the root layout footer on routes rendered inside the app shell
+   (AppLayout renders its own footer pinned to the bottom of the shell). */
+body:has([data-app-shell]) > footer[data-root-footer] { display: none; }

@@ -12,6 +12,9 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+# Next.js records rewrites during the build. Use the Compose service DNS name,
+# not localhost (which would point back to this frontend container).
+ENV BACKEND_INTERNAL_URL=http://backend:8000
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/frontend/node_modules ./frontend/node_modules
