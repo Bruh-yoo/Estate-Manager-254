@@ -24,7 +24,10 @@ export default function AppLayout({ children, activeRoute }: AppLayoutProps) {
   const showPasswordModal = useAuthStore(s => s.mustChangePassword && !s.passwordChangeDismissed);
 
   return (
-    <div data-app-shell className="flex h-screen overflow-hidden bg-background">
+    <div
+      data-app-shell
+      className="flex min-h-dvh lg:h-dvh w-full overflow-x-clip lg:overflow-hidden bg-background"
+    >
       {showPasswordModal && <ForcePasswordResetModal />}
       {/* Mobile overlay */}
       {mobileSidebarOpen && (
@@ -42,10 +45,10 @@ export default function AppLayout({ children, activeRoute }: AppLayoutProps) {
         activeRoute={activeRoute}
       />
 
-      {/* Main content — offset matches fixed sidebar width on desktop */}
+      {/* Main content — offset matches fixed sidebar width on desktop; respects safe areas on mobile */}
       <div
         className={cn(
-          'flex flex-col flex-1 min-w-0 overflow-hidden sidebar-transition',
+          'flex flex-col flex-1 min-w-0 lg:overflow-hidden sidebar-transition',
           sidebarCollapsed ? 'lg:pl-[var(--sidebar-collapsed)]' : 'lg:pl-[var(--sidebar-width)]'
         )}
       >
@@ -55,8 +58,8 @@ export default function AppLayout({ children, activeRoute }: AppLayoutProps) {
           onSidebarCollapse={() => setSidebarCollapsed(prev => !prev)}
           onMobileMenuToggle={() => setMobileSidebarOpen(prev => !prev)}
         />
-        <main className="flex-1 overflow-y-auto scrollbar-thin">
-          <div className="max-w-screen-2xl mx-auto px-4 lg:px-6 xl:px-8 2xl:px-10 py-6">
+        <main className="flex-1 min-w-0 lg:overflow-y-auto scrollbar-thin pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
+          <div className="max-w-screen-2xl mx-auto px-3 sm:px-4 lg:px-6 xl:px-8 2xl:px-10 py-4 sm:py-6">
             <RequireRole>
               <AnimatePresence mode="wait">
                 <div key={typeof window !== 'undefined' ? window.location.pathname : 'static'}>

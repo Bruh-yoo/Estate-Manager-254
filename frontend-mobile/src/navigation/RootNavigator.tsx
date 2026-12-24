@@ -7,7 +7,8 @@ import React, { useState, useEffect } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, SafeAreaView, View, useWindowDimensions } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthContext } from '../context/AuthContext';
 import * as AuthService from '../services/AuthService';
@@ -63,12 +64,19 @@ function AuthNavigator() {
  * Used when user is authenticated
  */
 function MemberPortalNavigator() {
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
+
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: true,
         tabBarActiveTintColor: '#2E7D32',
         tabBarInactiveTintColor: '#757575',
+        tabBarLabelPosition: isLandscape ? 'beside-icon' : 'below-icon',
+        tabBarStyle: {
+          minHeight: isLandscape ? 48 : 56,
+        },
       }}
     >
       <Tab.Screen
@@ -198,50 +206,46 @@ export function RootNavigator() {
           console.error('Sign out error:', error);
         }
       },
-      signUp: async (data) => {
-        try {
-          const response = await AuthService.register(data);
-          dispatch({ type: 'SIGN_UP', token: response.token });
-        } catch (error) {
-          throw error;
-        }
-      },
     }),
     []
   );
 
   if (state.isLoading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color="#2E7D32" />
-      </View>
+      <SafeAreaProvider>
+        <SafeAreaView style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color="#2E7D32" />
+        </SafeAreaView>
+      </SafeAreaProvider>
     );
   }
 
   return (
-    <AuthContext.Provider value={authContext}>
-      <NavigationContainer>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          {state.userToken == null ? (
-            <Stack.Screen
-              name="Auth"
-              component={AuthNavigator}
-              options={{
-                animationEnabled: false,
-              }}
-            />
-          ) : (
-            <Stack.Screen
-              name="Root"
-              component={MemberPortalNavigator}
-              options={{
-                animationEnabled: false,
-              }}
-            />
-          )}
-        </Stack.Navigator>
-      </NavigationContainer>
-    </AuthContext.Provider>
+    <SafeAreaProvider>
+      <AuthContext.Provider value={authContext}>
+        <NavigationContainer>
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            {state.userToken == null ? (
+              <Stack.Screen
+                name="Auth"
+                component={AuthNavigator}
+                options={{
+                  animationEnabled: false,
+                }}
+              />
+            ) : (
+              <Stack.Screen
+                name="Root"
+                component={MemberPortalNavigator}
+                options={{
+                  animationEnabled: false,
+                }}
+              />
+            )}
+          </Stack.Navigator>
+        </NavigationContainer>
+      </AuthContext.Provider>
+    </SafeAreaProvider>
   );
 }
 

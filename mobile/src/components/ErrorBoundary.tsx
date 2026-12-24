@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -15,49 +15,66 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     super(props);
     this.state = { hasError: false, error: null };
   }
-  
+
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return { hasError: true, error };
   }
-  
+
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('[ErrorBoundary]', error, errorInfo);
     // Send to error tracking service (Sentry, etc.)
   }
-  
+
   handleReset = () => {
     this.setState({ hasError: false, error: null });
   };
-  
+
   render() {
     if (this.state.hasError) {
       return (
-        <View style={styles.container}>
-          <ScrollView style={styles.scrollView}>
-            <Text style={styles.title}>Something went wrong</Text>
-            <Text style={styles.message}>{this.state.error?.message}</Text>
-            <Text style={styles.stack}>{this.state.error?.stack}</Text>
-          </ScrollView>
-          <TouchableOpacity style={styles.button} onPress={this.handleReset}>
-            <Text style={styles.buttonText}>Try Again</Text>
-          </TouchableOpacity>
-        </View>
+        <SafeAreaView style={styles.safeArea}>
+          <View style={styles.container}>
+            <ScrollView
+              style={styles.scrollView}
+              contentContainerStyle={styles.scrollContent}
+            >
+              <Text style={styles.title}>Something went wrong</Text>
+              <Text style={styles.message}>{this.state.error?.message}</Text>
+              <Text style={styles.stack}>{this.state.error?.stack}</Text>
+            </ScrollView>
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
+              onPress={this.handleReset}
+            >
+              <Text style={styles.buttonText}>Try Again</Text>
+            </Pressable>
+          </View>
+        </SafeAreaView>
       );
     }
-    
+
     return this.props.children;
   }
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
   container: {
     flex: 1,
     backgroundColor: '#fff',
-    justifyContent: 'center',
-    padding: 16,
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
   scrollView: {
     flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 16,
   },
   title: {
     fontSize: 18,
@@ -79,10 +96,16 @@ const styles = StyleSheet.create({
   },
   button: {
     backgroundColor: '#2563eb',
-    padding: 12,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
-    marginTop: 16,
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  buttonPressed: {
+    opacity: 0.85,
   },
   buttonText: {
     color: '#fff',

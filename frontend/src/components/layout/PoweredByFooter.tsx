@@ -20,7 +20,9 @@ export default function PoweredByFooter({ root }: { root?: boolean } = {}) {
       className="text-center text-xs text-muted-foreground dark:text-gray-300"
       style={{
         paddingTop: '0.5rem',
-        paddingBottom: `max(0.5rem, env(safe-area-inset-bottom))`,
+        paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom, 0px))',
+        paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',
+        paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))',
       }}
     >
       Built and Powered by HATech Intelligence

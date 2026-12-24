@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import { Providers } from './providers';
 import PoweredByFooter from '@/components/layout/PoweredByFooter';
@@ -10,6 +10,12 @@ export const metadata: Metadata = {
   description: 'SilverBirch Estate — levies, M-Pesa, security, and governance',
 };
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Read middleware-issued nonce so SSR renders dynamically per request with matching CSP.
   const requestHeaders = await headers();
@@ -17,7 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="en" data-csp-nonce={nonce ? 'configured' : undefined}>
-      <body className="font-sans antialiased min-h-screen flex flex-col">
+      <body className="font-sans antialiased min-h-dvh flex flex-col">
         <div className="flex-1 min-w-0">
           <Providers>{children}</Providers>
         </div>

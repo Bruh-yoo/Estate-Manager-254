@@ -233,8 +233,9 @@ export default function Sidebar({
   );
 
   const sidebarClasses = [
-    'fixed left-0 top-0 z-50 h-full flex flex-col shadow-xl sidebar-transition',
-    'w-[var(--sidebar-width)]',
+    'fixed left-0 top-0 z-50 h-dvh flex flex-col shadow-xl sidebar-transition',
+    'w-[var(--sidebar-width)] max-w-[85vw]',
+    'pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]',
     collapsed ? 'lg:w-[var(--sidebar-collapsed)]' : 'lg:w-[var(--sidebar-width)]',
     mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
   ].join(' ');
@@ -283,7 +284,7 @@ export default function Sidebar({
       )}
 
       {/* Nav items */}
-      <nav className="flex-1 overflow-y-auto scrollbar-thin py-3 px-2">
+      <nav className="flex-1 overflow-y-auto overscroll-contain scrollbar-thin py-3 px-2">
         {!collapsed && <p className="section-label text-white/40 px-2 mb-2 mt-1">Navigation</p>}
         <ul className="space-y-0.5">
           {deduped.map(item => {

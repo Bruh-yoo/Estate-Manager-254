@@ -338,7 +338,7 @@ export default function SignUpLoginPage() {
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
 
   return (
-    <div className="min-h-screen flex bg-background">
+    <div className="min-h-dvh flex bg-background overflow-x-clip">
       {/* Left panel — branding */}
       <motion.div
         initial={{ opacity: 0, x: -40 }}
@@ -433,11 +433,11 @@ export default function SignUpLoginPage() {
         initial={{ opacity: 0, x: 40 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="flex-1 flex items-center justify-center p-6 sm:p-10"
+        className="flex-1 min-w-0 flex items-center justify-center p-4 sm:p-8 lg:p-10 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))]"
       >
-        <div className="w-full max-w-md">
+        <div className="w-full max-w-md my-auto">
           {/* Mobile logo */}
-          <div className="flex items-center gap-3 mb-8 lg:hidden">
+          <div className="flex items-center gap-3 mb-6 sm:mb-8 lg:hidden">
             <div className="w-10 h-10 rounded-xl overflow-hidden border border-border">
               <Image
                 src={SILVERBIRCH_BRANDING.branding.logo_url}

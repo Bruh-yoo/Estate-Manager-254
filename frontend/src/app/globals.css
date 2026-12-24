@@ -49,6 +49,39 @@
     --ring: 217.2 91.2% 59.8%;
   }
 }
+/* Responsive mobile & orientation alignment (iOS Safari / Android Chrome portrait + landscape) */
+html {
+  scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  overflow-wrap: break-word;
+}
+
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+img,
+video {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+@media (pointer: coarse) {
+  :where(header button, nav a, nav button) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --topbar-height: 52px;
+  }
+}
+
 /* Hide the root layout footer on routes rendered inside the app shell
    (AppLayout renders its own footer pinned to the bottom of the shell). */
 body:has([data-app-shell]) > footer[data-root-footer] { display: none; }

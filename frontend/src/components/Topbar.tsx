@@ -49,7 +49,14 @@ export default function Topbar({
   const roleLabel = user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : '';
 
   return (
-    <header className="h-[var(--topbar-height)] bg-card border-b border-border flex items-center gap-3 px-4 lg:px-6 sticky top-0 z-30 flex-shrink-0">
+    <header
+      className="min-h-[var(--topbar-height)] bg-card border-b border-border flex items-center gap-2 sm:gap-3 sticky top-0 z-30 flex-shrink-0"
+      style={{
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
+        paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
+      }}
+    >
       {/* Sidebar toggle — mobile drawer / desktop collapse */}
       <button
         type="button"
@@ -88,7 +95,7 @@ export default function Topbar({
           <input
             type="search"
             placeholder="Search members, plots, payments…"
-            className="h-10 w-full pl-9 pr-16 text-sm bg-muted rounded-lg border-0 focus:outline-none focus:ring-2 placeholder:text-muted-foreground"
+            className="h-10 w-full pl-9 pr-3 md:pr-14 text-sm bg-muted rounded-lg border-0 focus:outline-none focus:ring-2 placeholder:text-muted-foreground"
             style={{ '--tw-ring-color': 'var(--accent)' } as React.CSSProperties}
           />
           <kbd className="hidden md:inline-flex absolute right-3 top-1/2 -translate-y-1/2 items-center gap-0.5 text-xs text-muted-foreground bg-border/60 px-1.5 py-0.5 rounded">
@@ -117,7 +124,7 @@ export default function Topbar({
             />
           </button>
           {notifOpen && (
-            <div className="absolute right-0 top-12 w-80 bg-card border border-border rounded-xl shadow-lg z-50 scale-in">
+            <div className="absolute right-0 top-12 w-[min(20rem,calc(100dvw-1.5rem))] bg-card border border-border rounded-xl shadow-lg z-50 scale-in">
               <div className="px-4 py-3 border-b border-border flex items-center justify-between">
                 <span className="font-semibold text-sm">Notifications</span>
                 <span
@@ -176,7 +183,7 @@ export default function Topbar({
           </button>
 
           {userMenuOpen && (
-            <div className="absolute right-0 top-12 w-48 bg-card border border-border rounded-xl shadow-lg z-50 scale-in overflow-hidden">
+            <div className="absolute right-0 top-12 w-[min(12rem,calc(100dvw-1.5rem))] bg-card border border-border rounded-xl shadow-lg z-50 scale-in overflow-hidden">
               <div className="px-4 py-3 border-b border-border">
                 <p className="text-sm font-semibold text-foreground truncate">{displayName}</p>
                 <p className="text-xs text-muted-foreground truncate">{user?.email}</p>

@@ -3,18 +3,30 @@
     "name": "Estate Manager",
     "slug": "estate-manager",
     "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
     "assetBundlePatterns": [
       "**/*"
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "co.ke.estatemanager"
+      "requireFullScreen": false,
+      "bundleIdentifier": "co.ke.estatemanager",
+      "infoPlist": {
+        "UISupportedInterfaceOrientations": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       },
+      "edgeToEdgeEnabled": true,
+      "softwareKeyboardLayoutMode": "resize",
       "package": "co.ke.estatemanager"
     },
     "web": {
