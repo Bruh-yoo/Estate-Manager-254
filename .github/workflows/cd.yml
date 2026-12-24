@@ -114,6 +114,10 @@ jobs:
     needs: validate
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     outputs:
       version: ${{ steps.version.outputs.version }}
       image_lower: ${{ steps.version.outputs.image_lower }}
@@ -127,8 +131,8 @@ jobs:
         uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: ${{ secrets.GHCR_USERNAME || github.actor }}
+          password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Extract version and lowercase image repo
         id: version
@@ -142,27 +146,43 @@ jobs:
 
       - name: Build and push Backend image
         run: |
+          push_with_retry() {
+            for attempt in 1 2 3; do
+              docker push "$1" && return 0
+              echo "Push attempt $attempt failed for $1; retrying..."
+              sleep 3
+            done
+            return 1
+          }
           docker build \
             -f ./backend/Dockerfile \
             -t ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:latest \
             -t ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ steps.version.outputs.version }} \
             -t ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ github.sha }} \
             .
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:latest
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ steps.version.outputs.version }}
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ github.sha }}
+          push_with_retry ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:latest
+          push_with_retry ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ steps.version.outputs.version }}
+          push_with_retry ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-backend:${{ github.sha }}
 
       - name: Build and push Frontend image
         run: |
+          push_with_retry() {
+            for attempt in 1 2 3; do
+              docker push "$1" && return 0
+              echo "Push attempt $attempt failed for $1; retrying..."
+              sleep 3
+            done
+            return 1
+          }
           docker build \
             -f ./frontend/Dockerfile \
             -t ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:latest \
             -t ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:${{ steps.version.outputs.version }} \
             -t ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:${{ github.sha }} \
             .
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:latest
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:${{ steps.version.outputs.version }}
-          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:${{ github.sha }}
+          push_with_retry ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:latest
+          push_with_retry ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:${{ steps.version.outputs.version }}
+          push_with_retry ${{ env.REGISTRY }}/${{ env.IMAGE_LOWER }}-frontend:${{ github.sha }}
 
       - name: Container scan (trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -346,9 +366,15 @@ jobs:
     steps:
       - name: Notify deploy result
         run: |
-          if [ "${{ needs.deploy.result }}" = "success" ]; then
+          VALIDATE_RESULT="${{ needs.validate.result }}"
+          BUILD_RESULT="${{ needs.build-and-push.result }}"
+          DEPLOY_RESULT="${{ needs.deploy.result }}"
+          if [ "$DEPLOY_RESULT" = "success" ]; then
             echo "✅ Deploy succeeded for ${{ needs.build-and-push.outputs.version }}"
+          elif [ "$DEPLOY_RESULT" = "skipped" ]; then
+            echo "⏭️ Deploy was skipped (validate=${VALIDATE_RESULT}, build-and-push=${BUILD_RESULT})."
+            echo "See the failed upstream job logs for the actual failure."
           else
-            echo "❌ Deploy failed — check the deploy job logs"
+            echo "❌ Deploy failed (${DEPLOY_RESULT}) — check the deploy job logs"
             exit 1
           fi
