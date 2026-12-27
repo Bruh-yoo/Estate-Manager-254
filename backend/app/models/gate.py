@@ -97,13 +97,9 @@ class GateAccessLog(Base):
     )
 
     # Relationships
-    access: Mapped[GateAccess] = relationship(
-        "GateAccess", back_populates="logs"
-    )
+    access: Mapped[GateAccess] = relationship("GateAccess", back_populates="logs")
 
-    __table_args__ = (
-        Index("idx_log_access_date", "access_id", "accessed_at"),
-    )
+    __table_args__ = (Index("idx_log_access_date", "access_id", "accessed_at"),)
 
     def __repr__(self) -> str:
         status = "✓" if self.access_granted else "✗"

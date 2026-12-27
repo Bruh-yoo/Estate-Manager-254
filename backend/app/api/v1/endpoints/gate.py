@@ -88,9 +88,7 @@ async def validate_access(
     an access log record and must not be callable by unauthenticated callers.
     """
     # Verify the access record exists before logging
-    result = await db.execute(
-        select(GateAccess).where(GateAccess.id == data.access_id)
-    )
+    result = await db.execute(select(GateAccess).where(GateAccess.id == data.access_id))
     access = result.scalar_one_or_none()
     if access is None:
         raise HTTPException(

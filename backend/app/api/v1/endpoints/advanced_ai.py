@@ -21,13 +21,12 @@ from app.ai.agents import (
 )
 from app.core.deps import get_current_user, require_roles
 
-router = APIRouter(
-    dependencies=[Depends(require_roles("admin", "finance", "board", "superadmin"))]
-)
+router = APIRouter(dependencies=[Depends(require_roles("admin", "finance", "board", "superadmin"))])
 logger = structlog.get_logger()
 
 
 # ==================== Request Schemas ====================
+
 
 class CollectionsAnalyzeRequest(BaseModel):
     overdue_payments: list[dict] = Field(default_factory=list)
@@ -52,6 +51,7 @@ class ForecastRequest(BaseModel):
 
 
 # ==================== COLLECTIONS AI ENDPOINTS ====================
+
 
 @router.post("/collections/analyze")
 async def analyze_arrears(
@@ -125,6 +125,7 @@ async def predict_collection_success(
 
 # ==================== COMPLIANCE AI ENDPOINTS ====================
 
+
 @router.post("/compliance/check")
 async def check_compliance(
     request: ComplianceCheckRequest,
@@ -135,11 +136,15 @@ async def check_compliance(
         if request.compliance_type == "data_protection":
             result = await compliance_agent.check_data_protection_compliance(request.data)
         elif request.compliance_type == "financial":
-            result = await compliance_agent.check_financial_compliance(request.data.get("financial_records", []))
+            result = await compliance_agent.check_financial_compliance(
+                request.data.get("financial_records", [])
+            )
         elif request.compliance_type == "meeting":
             result = await compliance_agent.check_meeting_compliance(request.data)
         else:
-            raise HTTPException(status_code=400, detail=f"Unknown compliance type: {request.compliance_type}")
+            raise HTTPException(
+                status_code=400, detail=f"Unknown compliance type: {request.compliance_type}"
+            )
         return {
             "compliance_type": request.compliance_type,
             "result": result,
@@ -173,6 +178,7 @@ async def generate_compliance_report(
 
 # ==================== RISK AI ENDPOINTS ====================
 
+
 @router.post("/risk/assess")
 async def assess_risk(
     request: RiskAssessRequest,
@@ -202,6 +208,7 @@ async def assess_risk(
 
 # ==================== FORECAST AI ENDPOINTS ====================
 
+
 @router.post("/forecast/generate")
 async def generate_forecast(
     request: ForecastRequest,
@@ -210,14 +217,20 @@ async def generate_forecast(
     """Generate forecast based on type and historical data."""
     try:
         if request.forecast_type == "cash_flow":
-            result = await forecast_agent.forecast_cash_flow(request.historical_data, request.months_ahead)
+            result = await forecast_agent.forecast_cash_flow(
+                request.historical_data, request.months_ahead
+            )
         elif request.forecast_type == "collections":
             result = await forecast_agent.forecast_collections(request.member_data)
         elif request.forecast_type == "member_growth":
-            current = request.data.get("current_members", 0) if hasattr(request, 'data') else 0
-            result = await forecast_agent.forecast_member_growth(current, request.historical_data, request.months_ahead)
+            current = request.data.get("current_members", 0) if hasattr(request, "data") else 0
+            result = await forecast_agent.forecast_member_growth(
+                current, request.historical_data, request.months_ahead
+            )
         else:
-            raise HTTPException(status_code=400, detail=f"Unknown forecast type: {request.forecast_type}")
+            raise HTTPException(
+                status_code=400, detail=f"Unknown forecast type: {request.forecast_type}"
+            )
         return {
             "forecast_type": request.forecast_type,
             "forecast": result,
@@ -280,13 +293,18 @@ async def analyze_variance(
         return {
             "revenue_variance": {
                 "amount": revenue_variance,
-                "percentage": (revenue_variance / forecast_revenue * 100) if forecast_revenue else 0,
+                "percentage": (
+                    (revenue_variance / forecast_revenue * 100) if forecast_revenue else 0
+                ),
             },
             "expense_variance": {
                 "amount": expense_variance,
-                "percentage": (expense_variance / forecast_expenses * 100) if forecast_expenses else 0,
+                "percentage": (
+                    (expense_variance / forecast_expenses * 100) if forecast_expenses else 0
+                ),
             },
-            "net_variance": (actual_revenue - actual_expenses) - (forecast_revenue - forecast_expenses),
+            "net_variance": (actual_revenue - actual_expenses)
+            - (forecast_revenue - forecast_expenses),
             "analysis_date": datetime.utcnow().isoformat(),
         }
     except Exception as e:

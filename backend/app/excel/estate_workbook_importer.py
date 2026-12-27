@@ -48,6 +48,7 @@ def _resolve_member_temp_password() -> str:
     configured = (os.environ.get("EXCEL_MEMBER_DEFAULT_PASSWORD") or "").strip()
     return configured or generate_temporary_password()
 
+
 CONTRIBUTION_SPECS = (
     ("EXCEL-OLD160K", "old_160k_balance"),
     ("EXCEL-SVC", "service_charge_balance"),
@@ -120,9 +121,7 @@ class EstateWorkbookImporter:
                     await self._import_row(row, stats)
                 stats["rows_processed"] += 1
             except Exception as exc:
-                stats["errors"].append(
-                    f"Plot {row.plot_number} (row {row.source_row}): {exc}"
-                )
+                stats["errors"].append(f"Plot {row.plot_number} (row {row.source_row}): {exc}")
 
         return {
             "filename": parsed.filename,
@@ -205,9 +204,7 @@ class EstateWorkbookImporter:
             commit=False,
         )
 
-    async def _upsert_plot(
-        self, row: ConsolidatedPlotRow, occupancy: str
-    ) -> tuple[Any, bool]:
+    async def _upsert_plot(self, row: ConsolidatedPlotRow, occupancy: str) -> tuple[Any, bool]:
         plot_number = row.plot_number
         block = f"Zone-{row.zone}" if row.zone else "General"
         status = plot_status_for_occupancy(occupancy)  # type: ignore[arg-type]
@@ -251,9 +248,7 @@ class EstateWorkbookImporter:
         plot = await self.property_service.create_plot(plot_data, commit=False)
         return plot, True
 
-    async def _upsert_member(
-        self, row: ConsolidatedPlotRow, occupancy: str
-    ) -> tuple[Member, bool]:
+    async def _upsert_member(self, row: ConsolidatedPlotRow, occupancy: str) -> tuple[Member, bool]:
         member_number = member_number_for_plot(row.plot_number)
         email = synthetic_member_email(row.plot_number, estate_code=self.estate_code)
         first_name, last_name = owner_name_parts(row.owner_name)

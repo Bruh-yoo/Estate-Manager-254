@@ -218,9 +218,7 @@ async def test_notification_observers():
 
     # Create test event
     event = Event(
-        event_type="test_event",
-        data={"message": "Test notification"},
-        recipient="test@example.com"
+        event_type="test_event", data={"message": "Test notification"}, recipient="test@example.com"
     )
 
     # Test Email notification (mock SMTP-backed send so no server is required)
@@ -263,9 +261,7 @@ async def test_notification_dispatcher():
 
     # Create test event
     event = Event(
-        event_type="test_event",
-        data={"message": "Test notification"},
-        recipient="test@example.com"
+        event_type="test_event", data={"message": "Test notification"}, recipient="test@example.com"
     )
 
     # Add observers to dispatcher
@@ -296,11 +292,7 @@ async def test_notification_observer_no_recipient():
     )
 
     # Create event without recipient
-    event = Event(
-        event_type="test_event",
-        data={"message": "Test notification"},
-        recipient=None
-    )
+    event = Event(event_type="test_event", data={"message": "Test notification"}, recipient=None)
 
     # All observers should return False when no recipient
     email_observer = EmailNotification()

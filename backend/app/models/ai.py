@@ -72,9 +72,7 @@ class AIMessage(Base):
     )
 
     # Relationships
-    conversation: Mapped[AIConversation] = relationship(
-        "AIConversation", back_populates="messages"
-    )
+    conversation: Mapped[AIConversation] = relationship("AIConversation", back_populates="messages")
 
     def __repr__(self) -> str:
         preview = self.content[:50].replace("\n", " ")

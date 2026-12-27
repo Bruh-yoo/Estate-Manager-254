@@ -24,12 +24,12 @@ class ChromaVectorStore(VectorStore):
         try:
             import chromadb
         except ImportError as exc:
-            raise RuntimeError(
-                "chromadb package required for ChromaVectorStore"
-            ) from exc
+            raise RuntimeError("chromadb package required for ChromaVectorStore") from exc
 
         # Use persistent client
-        self._client = chromadb.PersistentClient(path=self.config.extra_config.get("persist_path", "./chroma_data"))
+        self._client = chromadb.PersistentClient(
+            path=self.config.extra_config.get("persist_path", "./chroma_data")
+        )
 
         self._initialized = True
         logger.info("ChromaDB client initialized (persistent mode)")
@@ -228,11 +228,13 @@ class ChromaVectorStore(VectorStore):
                     metadata = results["metadatas"][0][i] if results["metadatas"] else {}
                     distance = results["distances"][0][i] if results["distances"] else 0
 
-                    search_results.append({
-                        "id": vector_id,
-                        "score": 1 - (distance / 2),  # Convert distance to similarity
-                        "metadata": metadata,
-                    })
+                    search_results.append(
+                        {
+                            "id": vector_id,
+                            "score": 1 - (distance / 2),  # Convert distance to similarity
+                            "metadata": metadata,
+                        }
+                    )
 
             return search_results
 

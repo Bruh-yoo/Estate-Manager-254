@@ -18,9 +18,7 @@ from app.core.deps import get_caller_estate_id, get_current_user, require_roles
 from app.models.user import User
 from app.quickbooks import qb_oauth
 
-router = APIRouter(
-    dependencies=[Depends(require_roles("admin", "finance", "superadmin"))]
-)
+router = APIRouter(dependencies=[Depends(require_roles("admin", "finance", "superadmin"))])
 
 
 # Request/Response schemas

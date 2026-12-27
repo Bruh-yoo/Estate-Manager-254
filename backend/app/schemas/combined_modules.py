@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # ==================== MAINTENANCE SCHEMAS ====================
 
+
 class MaintenanceRequestBase(BaseModel):
     issue_type: str
     description: str
@@ -73,6 +74,7 @@ class MaintenanceAssetResponse(MaintenanceAssetCreate):
 
 # ==================== VISITOR SCHEMAS ====================
 
+
 class VisitorRegistrationCreate(BaseModel):
     visitor_name: str
     visitor_phone: str | None = None
@@ -114,6 +116,7 @@ class VisitorLogResponse(BaseModel):
 
 
 # ==================== COMMUNICATIONS SCHEMAS ====================
+
 
 class CommunicationsMessageCreate(BaseModel):
     recipient_id: UUID
@@ -163,6 +166,7 @@ class CommunicationsBulkSend(BaseModel):
 
 
 # ==================== GATE CONTROL SCHEMAS ====================
+
 
 class GateAccessCreate(BaseModel):
     access_type: str

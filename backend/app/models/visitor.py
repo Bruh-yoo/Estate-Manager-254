@@ -75,9 +75,7 @@ class VisitorRegistration(Base):
         "VisitorLog", back_populates="registration", cascade="all, delete-orphan"
     )
 
-    __table_args__ = (
-        Index("idx_visitor_status_date", "status", "expected_check_in"),
-    )
+    __table_args__ = (Index("idx_visitor_status_date", "status", "expected_check_in"),)
 
     def __repr__(self) -> str:
         return f"<VisitorRegistration {self.visitor_name} ({self.status})>"

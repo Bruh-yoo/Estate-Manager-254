@@ -25,7 +25,12 @@ logger = structlog.get_logger()
 _PII_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[EMAIL_REDACTED]"),
     (re.compile(r"(?:\+?254|0)[\s-]?(?:7|1)\d{2}[\s-]?\d{3}[\s-]?\d{3}"), "[PHONE_REDACTED]"),
-    (re.compile(r"(?i)\b(?:id|national\s*id|passport|kra\s*pin|pin)\s*[:#-]?\s*[A-Z0-9-]{6,14}\b"), "[ID_REDACTED]"),
+    (
+        re.compile(
+            r"(?i)\b(?:id|national\s*id|passport|kra\s*pin|pin)\s*[:#-]?\s*[A-Z0-9-]{6,14}\b"
+        ),
+        "[ID_REDACTED]",
+    ),
     (re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"), "[TOKEN_REDACTED]"),
     (re.compile(r"\bsk-[A-Za-z0-9]{16,}\b"), "[API_KEY_REDACTED]"),
 )
@@ -39,6 +44,7 @@ def scrub_pii(text: str) -> str:
     for pattern, replacement in _PII_PATTERNS:
         cleaned = pattern.sub(replacement, cleaned)
     return cleaned
+
 
 DEFAULT_KNOWLEDGE = [
     {
@@ -86,13 +92,17 @@ class RAGImplementation:
     """
 
     def __init__(
-        self, vector_store_config: VectorStoreConfig | None = None, collection_name: str = DEFAULT_COLLECTION
+        self,
+        vector_store_config: VectorStoreConfig | None = None,
+        collection_name: str = DEFAULT_COLLECTION,
     ) -> None:
         self.model = settings.OPENAI_MODEL
         self.embedding_model = settings.EMBEDDING_MODEL
         self._llm: AsyncOpenAI | None = None
         self._vector_store: Any | None = None
-        self._vector_store_config = vector_store_config or VectorStoreConfig(provider=ai_settings.VECTOR_STORE_PROVIDER)
+        self._vector_store_config = vector_store_config or VectorStoreConfig(
+            provider=ai_settings.VECTOR_STORE_PROVIDER
+        )
         self._collection_name = collection_name
         self._seeded = False
 
@@ -176,8 +186,12 @@ class RAGImplementation:
         self._seeded = True
 
     async def ingest_document(
-        self, title: str, content: str, category: str = "general",
-        source: str = "upload", organization_id: str = "",
+        self,
+        title: str,
+        content: str,
+        category: str = "general",
+        source: str = "upload",
+        organization_id: str = "",
     ) -> dict[str, Any]:
         if not title or not content:
             raise ValueError("Title and content are required")
@@ -188,8 +202,11 @@ class RAGImplementation:
         doc_id = str(uuid.uuid4())
         embedding = await self._embed(content)
         metadata = {
-            "title": title, "content": content, "category": category,
-            "source": source, "organizationId": organization_id,
+            "title": title,
+            "content": content,
+            "category": category,
+            "source": source,
+            "organizationId": organization_id,
         }
         await self.vector_store.upsert(
             self._collection_name,
@@ -199,8 +216,12 @@ class RAGImplementation:
         return {"id": doc_id, "title": title, "chunks": 1}
 
     async def index_document(
-        self, text: str, document_id: str, organization_id: str,
-        title: str = "", source_type: str = "",
+        self,
+        text: str,
+        document_id: str,
+        organization_id: str,
+        title: str = "",
+        source_type: str = "",
     ) -> dict[str, Any]:
         """Chunk, embed, and index a document with tenant metadata.
 
@@ -219,17 +240,19 @@ class RAGImplementation:
         vectors = []
         for i, chunk in enumerate(chunks):
             embedding = await self._embed(chunk)
-            vectors.append({
-                "id": f"{document_id}_{i}",
-                "vector": embedding,
-                "metadata": {
-                    "title": title or document_id,
-                    "content": chunk,
-                    "category": "",
-                    "source": source_type,
-                    "organizationId": organization_id,
-                },
-            })
+            vectors.append(
+                {
+                    "id": f"{document_id}_{i}",
+                    "vector": embedding,
+                    "metadata": {
+                        "title": title or document_id,
+                        "content": chunk,
+                        "category": "",
+                        "source": source_type,
+                        "organizationId": organization_id,
+                    },
+                }
+            )
 
         inserted = await self.vector_store.upsert(self._collection_name, vectors)
         logger.info("Indexed document %s with %d chunks", document_id, len(inserted))
@@ -255,7 +278,10 @@ class RAGImplementation:
         return documents, results
 
     async def query(
-        self, question: str, context: str | None = None, k: int = 5,
+        self,
+        question: str,
+        context: str | None = None,
+        k: int = 5,
         organization_id: str = "",
     ) -> dict[str, Any]:
         """Query knowledge base with retrieval-augmented generation."""
@@ -264,7 +290,9 @@ class RAGImplementation:
         try:
             safe_question = scrub_pii(question)
             safe_context = scrub_pii(context) if context else None
-            documents, sources = await self.retrieve(safe_question, k=k, organization_id=organization_id)
+            documents, sources = await self.retrieve(
+                safe_question, k=k, organization_id=organization_id
+            )
             retrieved_context = "\n\n".join(scrub_pii(doc) for doc in documents)
             system_prompt = (
                 "You are EstateGPT, a helpful AI assistant for Estate Manager — "
@@ -288,7 +316,8 @@ class RAGImplementation:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_message},
                 ],
-                temperature=0.7, max_tokens=800,
+                temperature=0.7,
+                max_tokens=800,
             )
             answer = response.choices[0].message.content or ""
             confidence = 0.95 if documents else 0.75
@@ -305,10 +334,14 @@ class RAGImplementation:
             response = await self.client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": f"Summarize the following text in {max_length} characters or less."},
+                    {
+                        "role": "system",
+                        "content": f"Summarize the following text in {max_length} characters or less.",
+                    },
                     {"role": "user", "content": safe_text},
                 ],
-                temperature=0.5, max_tokens=max(100, int(max_length / 4)),
+                temperature=0.5,
+                max_tokens=max(100, int(max_length / 4)),
             )
             summary = response.choices[0].message.content or text[:max_length]
             logger.info("summarization_success")
@@ -326,8 +359,17 @@ class RAGImplementation:
         # Use a zero vector to fetch all documents (limited)
         zero_vector = [0.0] * 1536
         filters = {"organizationId": organization_id} if organization_id else None
-        results = await vs.search(self._collection_name, zero_vector, k=min(count, 100), filters=filters)
-        return [{"id": r.get("id"), "title": r.get("title", ""), "category": r.get("metadata", {}).get("category", "")} for r in results]
+        results = await vs.search(
+            self._collection_name, zero_vector, k=min(count, 100), filters=filters
+        )
+        return [
+            {
+                "id": r.get("id"),
+                "title": r.get("title", ""),
+                "category": r.get("metadata", {}).get("category", ""),
+            }
+            for r in results
+        ]
 
     async def delete_document(self, doc_id: str) -> bool:
         """Delete a document from the knowledge base."""

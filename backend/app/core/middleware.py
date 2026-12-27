@@ -30,6 +30,7 @@ _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 class _PayloadTooLargeError(Exception):
     """Internal signal raised when a streamed request body exceeds MAX_REQUEST_SIZE."""
 
+
 # =========================================================================
 # Request Size Limits
 # =========================================================================
@@ -87,7 +88,11 @@ class EstateCoreMiddleware:
         # Reject oversized requests via Content-Length and streamed byte counting.
         if method in ("POST", "PUT", "PATCH"):
             content_length = headers.get("content-length")
-            if content_length and content_length.isdigit() and int(content_length) > MAX_REQUEST_SIZE:
+            if (
+                content_length
+                and content_length.isdigit()
+                and int(content_length) > MAX_REQUEST_SIZE
+            ):
                 response = JSONResponse(
                     status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                     content={"success": False, "message": "Request body too large"},
@@ -218,8 +223,8 @@ def setup_middleware(app):
                 "success": False,
                 "data": None,
                 "message": f"Rate limit exceeded: {exc.detail}",
-                "errors": [{"code": "RATE_LIMIT_EXCEEDED"}]
-            }
+                "errors": [{"code": "RATE_LIMIT_EXCEEDED"}],
+            },
         )
 
     # =========================================================================

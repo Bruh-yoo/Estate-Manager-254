@@ -29,17 +29,20 @@ router = APIRouter()
 
 class PasswordResetRequest(BaseModel):
     """Request password reset by email."""
+
     email: EmailStr
 
 
 class PasswordReset(BaseModel):
     """Reset password with token."""
+
     token: str
     new_password: str = Field(..., min_length=8, max_length=128)
 
 
 class PasswordChange(BaseModel):
     """Change password for authenticated user."""
+
     current_password: str
     new_password: str = Field(..., min_length=8, max_length=128)
 

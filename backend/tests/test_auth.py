@@ -97,9 +97,7 @@ async def test_login_failure_does_not_raise_nameerror(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_login_wrong_password_does_not_raise_nameerror(
-    client: AsyncClient, test_user: dict
-):
+async def test_login_wrong_password_does_not_raise_nameerror(client: AsyncClient, test_user: dict):
     """F-02 regression: wrong-password branch must not raise NameError."""
     response = await client.post(
         "/api/v1/auth/login",
@@ -112,9 +110,7 @@ async def test_login_wrong_password_does_not_raise_nameerror(
 
 
 @pytest.mark.asyncio
-async def test_mfa_recovery_failure_does_not_raise_nameerror(
-    client: AsyncClient, db
-):
+async def test_mfa_recovery_failure_does_not_raise_nameerror(client: AsyncClient, db):
     """F-02 regression: MFA recovery failure branch must not raise NameError.
 
     Previously auth.py called logger.warning(...) in the mfa_recover failure

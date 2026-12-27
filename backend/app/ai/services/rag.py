@@ -14,6 +14,7 @@ from typing import Any
 
 try:
     from .rag_impl import RAGImplementation, rag_service
+
     RAGService = RAGImplementation  # type: ignore[misc,assignment]
 except ImportError:
     # Fallback stub for development when vector store dependencies are missing
@@ -45,7 +46,9 @@ except ImportError:
         async def ingest_document(self, title: str, content: str, **kwargs: Any) -> dict[str, Any]:
             return {"id": "stub", "title": title, "chunks": 1}
 
-        async def retrieve(self, question: str, k: int = 5, **kwargs: Any) -> tuple[list[str], list[dict[str, Any]]]:
+        async def retrieve(
+            self, question: str, k: int = 5, **kwargs: Any
+        ) -> tuple[list[str], list[dict[str, Any]]]:
             return [], []
 
         async def list_documents(self, **kwargs: Any) -> list[dict[str, Any]]:

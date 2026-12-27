@@ -69,9 +69,7 @@ async def get_plots(
     plot_ids = [row[0] for row in owned.all()]
     if not plot_ids:
         return []
-    result = await db.execute(
-        select(Plot).where(Plot.id.in_(plot_ids)).offset(skip).limit(limit)
-    )
+    result = await db.execute(select(Plot).where(Plot.id.in_(plot_ids)).offset(skip).limit(limit))
     return [plot_response(p) for p in result.scalars().all()]
 
 
@@ -98,6 +96,7 @@ async def get_plot(
 
     # Authorization: Owner or 'properties:read' permission
     from app.services.user import UserService
+
     user_service = UserService(db)
     permissions = await user_service.get_user_permissions(current_user.id)
 
@@ -139,7 +138,9 @@ async def create_plot(
 
     try:
         plot = await service.create_plot(plot_data, commit=False)
-        plot.estate_id = resolve_write_estate_id(current_user, getattr(plot_data, "estate_id", None))
+        plot.estate_id = resolve_write_estate_id(
+            current_user, getattr(plot_data, "estate_id", None)
+        )
         await db.flush()
         await AuditService.log_safe(
             db,

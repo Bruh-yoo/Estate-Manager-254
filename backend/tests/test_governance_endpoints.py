@@ -32,7 +32,9 @@ async def _make_member(db: AsyncSession) -> Member:
     db.add(user)
     await db.commit()
     await db.refresh(user)
-    member = Member(id=user.id, member_number=f"MB-{__import__('uuid').uuid4().hex[:6]}", status="active")
+    member = Member(
+        id=user.id, member_number=f"MB-{__import__('uuid').uuid4().hex[:6]}", status="active"
+    )
     db.add(member)
     await db.commit()
     await db.refresh(member)
@@ -138,7 +140,9 @@ async def test_vote_on_resolution(client: AsyncClient, admin_token: str, db: Asy
     db.add(meeting)
     await db.commit()
     await db.refresh(meeting)
-    resolution = Resolution(meeting_id=meeting.id, title="Test Resolution", description="Testing voting")
+    resolution = Resolution(
+        meeting_id=meeting.id, title="Test Resolution", description="Testing voting"
+    )
     db.add(resolution)
     await db.commit()
     await db.refresh(resolution)

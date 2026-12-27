@@ -135,6 +135,7 @@ async def get_member(
 
     # Authorization: Owner or 'members:read' permission + same estate
     from app.services.user import UserService
+
     user_service = UserService(db)
     permissions = await user_service.get_user_permissions(current_user.id)
 

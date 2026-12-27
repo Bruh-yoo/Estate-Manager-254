@@ -30,20 +30,23 @@ class ContributionService:
         """Get contribution by ID."""
         return await self.repository.get(contribution_id)
 
-    async def get_by_member(self, member_id: UUID, skip: int = 0,
-                            limit: int = 100) -> list[Contribution]:
+    async def get_by_member(
+        self, member_id: UUID, skip: int = 0, limit: int = 100
+    ) -> list[Contribution]:
         """Get all contributions for a member."""
         contributions = await self.repository.get_by_member(member_id, skip, limit)
         return list(contributions)
 
-    async def get_by_plot(self, plot_id: int, skip: int = 0,
-                          limit: int = 100) -> list[Contribution]:
+    async def get_by_plot(
+        self, plot_id: int, skip: int = 0, limit: int = 100
+    ) -> list[Contribution]:
         """Get all contributions for a plot."""
         contributions = await self.repository.get_by_plot(plot_id, skip, limit)
         return list(contributions)
 
-    async def get_by_status(self, status: str, skip: int = 0,
-                            limit: int = 100) -> list[Contribution]:
+    async def get_by_status(
+        self, status: str, skip: int = 0, limit: int = 100
+    ) -> list[Contribution]:
         """Get contributions by status."""
         contributions = await self.repository.get_by_status(status, skip, limit)
         return list(contributions)
@@ -73,11 +76,8 @@ class ContributionService:
         return await self.repository.create(contribution_data, commit=commit)
 
     async def update(
-            self,
-            contribution_id: int,
-            contribution_data: ContributionUpdate,
-            *,
-            commit: bool = True) -> Contribution | None:
+        self, contribution_id: int, contribution_data: ContributionUpdate, *, commit: bool = True
+    ) -> Contribution | None:
         """Update contribution data."""
         return await self.repository.update(contribution_id, contribution_data, commit=commit)
 

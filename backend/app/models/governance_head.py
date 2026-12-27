@@ -20,12 +20,8 @@ class Meeting(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
-    meeting_type: Mapped[str] = mapped_column(
-        String(50), nullable=False
-    )  # agm, board, committee
-    scheduled_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    meeting_type: Mapped[str] = mapped_column(String(50), nullable=False)  # agm, board, committee
+    scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     location: Mapped[str | None] = mapped_column(String(255))
@@ -34,12 +30,8 @@ class Meeting(Base):
     status: Mapped[str] = mapped_column(
         String(20), default="scheduled"
     )  # scheduled, in_progress, completed, cancelled
-    created_by: Mapped[UUID | None] = mapped_column(
-        ForeignKey("users.id")
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -62,24 +54,14 @@ class MeetingAttendee(Base):
     __tablename__ = "meeting_attendees"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    meeting_id: Mapped[int] = mapped_column(
-        ForeignKey("meetings.id", ondelete="CASCADE")
-    )
-    member_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("members.id")
-    )
-    status: Mapped[str] = mapped_column(
-        String(20), default="invited"
-    )  # invited, attended, absent
+    meeting_id: Mapped[int] = mapped_column(ForeignKey("meetings.id", ondelete="CASCADE"))
+    member_id: Mapped[UUID | None] = mapped_column(ForeignKey("members.id"))
+    status: Mapped[str] = mapped_column(String(20), default="invited")  # invited, attended, absent
     attended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
-    meeting: Mapped["Meeting"] = relationship(
-        back_populates="attendees", lazy="selectin"
-    )
+    meeting: Mapped["Meeting"] = relationship(back_populates="attendees", lazy="selectin")
     member: Mapped[Optional["Member"]] = relationship(
         back_populates="meeting_attendees", lazy="selectin"
     )
@@ -94,9 +76,7 @@ class Resolution(Base):
     __tablename__ = "resolutions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    meeting_id: Mapped[int | None] = mapped_column(
-        ForeignKey("meetings.id")
-    )
+    meeting_id: Mapped[int | None] = mapped_column(ForeignKey("meetings.id"))
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(String(1000))
     resolution_type: Mapped[str | None] = mapped_column(
@@ -111,9 +91,7 @@ class Resolution(Base):
     required_majority: Mapped[str] = mapped_column(
         String(20), default="simple"
     )  # simple, two_thirds, unanimous
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -136,26 +114,14 @@ class ResolutionVote(Base):
     __tablename__ = "resolution_votes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    resolution_id: Mapped[int] = mapped_column(
-        ForeignKey("resolutions.id", ondelete="CASCADE")
-    )
-    member_id: Mapped[UUID] = mapped_column(
-        ForeignKey("members.id")
-    )
-    vote: Mapped[str] = mapped_column(
-        String(20), nullable=False
-    )  # for, against, abstain
-    voted_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    resolution_id: Mapped[int] = mapped_column(ForeignKey("resolutions.id", ondelete="CASCADE"))
+    member_id: Mapped[UUID] = mapped_column(ForeignKey("members.id"))
+    vote: Mapped[str] = mapped_column(String(20), nullable=False)  # for, against, abstain
+    voted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
-    resolution: Mapped["Resolution"] = relationship(
-        back_populates="votes", lazy="selectin"
-    )
-    member: Mapped["Member"] = relationship(
-        back_populates="resolution_votes", lazy="selectin"
-    )
+    resolution: Mapped["Resolution"] = relationship(back_populates="votes", lazy="selectin")
+    member: Mapped["Member"] = relationship(back_populates="resolution_votes", lazy="selectin")
 
     def __repr__(self) -> str:
         return f"<ResolutionVote {self.resolution_id}:{self.member_id}>"
@@ -167,9 +133,7 @@ class BoardRole(Base):
     __tablename__ = "board_roles"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    member_id: Mapped[UUID] = mapped_column(
-        ForeignKey("members.id", ondelete="CASCADE")
-    )
+    member_id: Mapped[UUID] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"))
     role_name: Mapped[str] = mapped_column(
         String(50), nullable=False
     )  # chairperson, treasurer, secretary, etc.
@@ -177,14 +141,10 @@ class BoardRole(Base):
     end_date: Mapped[date | None] = mapped_column(Date)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     permissions: Mapped[dict | None] = mapped_column(JSON)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
-    member: Mapped["Member"] = relationship(
-        back_populates="board_roles", lazy="selectin"
-    )
+    member: Mapped["Member"] = relationship(back_populates="board_roles", lazy="selectin")
 
     def __repr__(self) -> str:
         return f"<BoardRole {self.role_name}:{self.member_id}>"

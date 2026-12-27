@@ -31,9 +31,7 @@ class MemberRepository(SQLAlchemyRepository[Member, MemberCreate, MemberUpdate])
 
     async def get_by_member_number(self, member_number: str) -> Member | None:
         """Get member by member number."""
-        result = await self.db.execute(
-            select(Member).where(Member.member_number == member_number)
-        )
+        result = await self.db.execute(select(Member).where(Member.member_number == member_number))
         return result.scalar_one_or_none()
 
     async def calculate_balance(self, member_id: UUID) -> float:

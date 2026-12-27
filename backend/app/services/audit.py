@@ -113,9 +113,7 @@ class AuditService:
         resolved_estate_id = estate_id if estate_id is not None else get_rls_estate_id()
         if resolved_estate_id is None and user_id is not None:
             try:
-                est_res = await db.execute(
-                    select(User.estate_id).where(User.id == user_id)
-                )
+                est_res = await db.execute(select(User.estate_id).where(User.id == user_id))
                 resolved_estate_id = est_res.scalar_one_or_none()
             except Exception:
                 resolved_estate_id = None

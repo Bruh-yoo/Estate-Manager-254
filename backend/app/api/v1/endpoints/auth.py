@@ -115,6 +115,7 @@ def _clear_auth_cookies(response: Response) -> None:
     response.delete_cookie(key="refresh_token", path="/")
     response.delete_cookie(key="csrf_token", path="/")
 
+
 logger = structlog.get_logger()
 
 TOKEN_TYPE_BEARER = "bearer"  # nosec: false positive, this is token metadata
@@ -500,9 +501,7 @@ async def refresh_token(
     # issued at or before the revocation marker must fail. A fresh login
     # after the marker carries a newer iat and may refresh normally.
     issued_at = payload.get("iat")
-    if user_id and await blacklist_service.is_user_revoked(
-        user_id, issued_at=issued_at
-    ):
+    if user_id and await blacklist_service.is_user_revoked(user_id, issued_at=issued_at):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User sessions have been revoked",
@@ -530,9 +529,7 @@ async def refresh_token(
 
     from app.services.session_tokens import create_access_token_for_user
 
-    new_access_token = await create_access_token_for_user(
-        db, user, mfa_authenticated=mfa_auth
-    )
+    new_access_token = await create_access_token_for_user(db, user, mfa_authenticated=mfa_auth)
     new_refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=mfa_auth)
 
     _set_auth_cookies(response, new_access_token, new_refresh_token)

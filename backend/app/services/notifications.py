@@ -111,7 +111,9 @@ class SMSNotification(NotificationObserver):
                 from_=self.from_number,
                 to=event.recipient,
             )
-            logger.info("sms_notification_sent", event_type=event.event_type, recipient=event.recipient)
+            logger.info(
+                "sms_notification_sent", event_type=event.event_type, recipient=event.recipient
+            )
             return True
         except Exception as exc:
             logger.error("sms_notification_failed", error=str(exc), recipient=event.recipient)

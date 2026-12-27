@@ -26,9 +26,7 @@ class WeaviateVectorStore(VectorStore):
             import weaviate
             from weaviate.classes.init import Auth
         except ImportError as exc:
-            raise RuntimeError(
-                "weaviate-client package required for WeaviateVectorStore"
-            ) from exc
+            raise RuntimeError("weaviate-client package required for WeaviateVectorStore") from exc
         host = self.config.url.replace("http://", "").replace("https://", "").split(":")[0]
         port = int(self.config.url.split(":")[-1]) if ":" in self.config.url else 8080
         connect_kwargs: dict[str, Any] = {}
@@ -37,6 +35,7 @@ class WeaviateVectorStore(VectorStore):
         self._client = weaviate.connect_to_local(host=host, port=port, **connect_kwargs)
         if not self._client.collections.exists(DEFAULT_COLLECTION):
             from weaviate.classes.config import Configure, DataType, Property, Tokenization
+
             self._client.collections.create(
                 name=DEFAULT_COLLECTION,
                 description="Estate Manager RAG knowledge base documents",
@@ -82,6 +81,7 @@ class WeaviateVectorStore(VectorStore):
             logger.info("Collection already exists: %s", name)
             return
         from weaviate.classes.config import Configure, DataType, Property, Tokenization
+
         properties = [
             Property(
                 name=p.get("name", ""),
@@ -149,7 +149,9 @@ class WeaviateVectorStore(VectorStore):
             col.data.delete_by_id(vector_id)
         logger.info("Deleted %d vectors from '%s'", len(ids), collection)
 
-    async def update_metadata(self, collection: str, vector_id: str, metadata: dict[str, Any]) -> None:
+    async def update_metadata(
+        self, collection: str, vector_id: str, metadata: dict[str, Any]
+    ) -> None:
         """Update metadata for a vector without re-indexing."""
         if not self._initialized:
             await self.initialize()
@@ -167,13 +169,18 @@ class WeaviateVectorStore(VectorStore):
         )
 
     async def search(
-        self, collection: str, query_vector: list[float], k: int = 5,
-        filters: dict[str, Any] | None = None, score_threshold: float | None = None,
+        self,
+        collection: str,
+        query_vector: list[float],
+        k: int = 5,
+        filters: dict[str, Any] | None = None,
+        score_threshold: float | None = None,
     ) -> list[dict[str, Any]]:
         """Similarity search in collection with tenant isolation."""
         if not self._initialized:
             await self.initialize()
         from weaviate.classes.query import Filter, MetadataQuery
+
         col = self._client.collections.get(collection)
         where_filter = None
         if filters:
@@ -210,16 +217,18 @@ class WeaviateVectorStore(VectorStore):
             if score_threshold is not None and score is not None and score < score_threshold:
                 continue
             props = obj.properties or {}
-            results.append({
-                "id": str(obj.uuid),
-                "title": props.get("title", ""),
-                "content": props.get("content", ""),
-                "category": props.get("category", ""),
-                "source": props.get("source", ""),
-                "organizationId": props.get("organizationId", ""),
-                "metadata": json.loads(props.get("metadata_json", "{}")),
-                "score": score,
-            })
+            results.append(
+                {
+                    "id": str(obj.uuid),
+                    "title": props.get("title", ""),
+                    "content": props.get("content", ""),
+                    "category": props.get("category", ""),
+                    "source": props.get("source", ""),
+                    "organizationId": props.get("organizationId", ""),
+                    "metadata": json.loads(props.get("metadata_json", "{}")),
+                    "score": score,
+                }
+            )
         return results
 
     async def count(self, collection: str) -> int:
@@ -238,7 +247,14 @@ class WeaviateVectorStore(VectorStore):
         try:
             response = col.query.fetch_object_by_id(
                 uuid=vector_id,
-                return_properties=["title", "content", "category", "source", "organizationId", "metadata_json"],
+                return_properties=[
+                    "title",
+                    "content",
+                    "category",
+                    "source",
+                    "organizationId",
+                    "metadata_json",
+                ],
             )
             if response is None:
                 return None

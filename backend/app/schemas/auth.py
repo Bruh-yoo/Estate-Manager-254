@@ -12,7 +12,6 @@ All schemas follow the standardized response envelope format:
 }
 """
 
-
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
@@ -56,6 +55,7 @@ class LoginResponse(BaseModel):
 
 class MFASetupResponse(BaseModel):
     """Schema for MFA setup response."""
+
     success: bool
     data: dict  # contains secret, qr_code_base64, backup_codes
     message: str
@@ -63,30 +63,35 @@ class MFASetupResponse(BaseModel):
 
 class MFAVerifyRequest(BaseModel):
     """Schema for verifying MFA setup."""
+
     code: str = Field(..., min_length=6, max_length=6)
     secret: str  # The temporary secret from setup
 
 
 class MFALoginRequest(BaseModel):
     """Schema for second-factor login."""
+
     mfa_token: str
     code: str = Field(..., min_length=6, max_length=12)  # Allow for backup codes (8 chars)
 
 
 class MFARecoveryRequest(BaseModel):
     """Schema for account recovery using backup code."""
+
     mfa_token: str
     backup_code: str = Field(..., min_length=8, max_length=12)
 
 
 class WebAuthnRegisterVerifyRequest(BaseModel):
     """Schema for WebAuthn registration verification."""
+
     response: dict
     challenge: str
 
 
 class WebAuthnLoginVerifyRequest(BaseModel):
     """Schema for WebAuthn login verification."""
+
     mfa_token: str
     response: dict
     challenge: str

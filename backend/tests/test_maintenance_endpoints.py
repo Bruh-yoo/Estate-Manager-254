@@ -22,7 +22,11 @@ async def _ensure_plot(db: AsyncSession) -> int:
     db.add(estate)
     await db.commit()
     await db.refresh(estate)
-    plot = Plot(plot_number=f"P-{__import__('uuid').uuid4().hex[:8]}", category="residential", status="occupied")
+    plot = Plot(
+        plot_number=f"P-{__import__('uuid').uuid4().hex[:8]}",
+        category="residential",
+        status="occupied",
+    )
     db.add(plot)
     await db.commit()
     await db.refresh(plot)

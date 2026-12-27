@@ -52,6 +52,7 @@ router = APIRouter()
 # Meeting Endpoints
 # ============================================================================
 
+
 @router.get("/meetings", response_model=list[MeetingResponse])
 async def list_meetings(
     db: AsyncSession = Depends(get_db),
@@ -62,9 +63,7 @@ async def list_meetings(
 ) -> Any:
     """List all meetings scoped to caller estate."""
     query = apply_optional_estate_scope(select(Meeting), Meeting, current_user)
-    result = await db.execute(
-        query.order_by(Meeting.scheduled_at.desc()).offset(skip).limit(limit)
-    )
+    result = await db.execute(query.order_by(Meeting.scheduled_at.desc()).offset(skip).limit(limit))
     meetings = result.scalars().all()
     return meetings
 
@@ -157,6 +156,7 @@ async def update_meeting(
 # Meeting Attendee Endpoints
 # ============================================================================
 
+
 @router.post("/meetings/{meeting_id}/attendees", response_model=MeetingAttendeeResponse)
 async def add_attendee(
     meeting_id: int,
@@ -211,6 +211,7 @@ async def list_attendees(
 # Resolution Endpoints
 # ============================================================================
 
+
 @router.get("/resolutions", response_model=list[ResolutionResponse])
 async def list_resolutions(
     db: AsyncSession = Depends(get_db),
@@ -237,6 +238,7 @@ async def create_resolution(
 ) -> Any:
     """Create a new resolution."""
     from datetime import datetime
+
     data = resolution_data.model_dump()
     if not data.get("resolution_number"):
         # Generate a temporary resolution number for compatibility
@@ -339,6 +341,7 @@ async def vote_on_resolution(
 # Board Role Endpoints
 # ============================================================================
 
+
 @router.get("/board-roles", response_model=list[BoardRoleResponse])
 async def list_board_roles(
     db: AsyncSession = Depends(get_db),
@@ -348,7 +351,9 @@ async def list_board_roles(
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
     """List board roles scoped to caller estate."""
-    query = apply_optional_estate_scope(select(BoardRole).where(BoardRole.is_active), BoardRole, current_user)
+    query = apply_optional_estate_scope(
+        select(BoardRole).where(BoardRole.is_active), BoardRole, current_user
+    )
     result = await db.execute(query.offset(skip).limit(limit))
     roles = result.scalars().all()
     return roles
@@ -363,6 +368,7 @@ async def create_board_role(
 ) -> Any:
     """Create a new board role."""
     from uuid import UUID
+
     data = role_data.model_dump()
     if isinstance(data.get("member_id"), str):
         data["member_id"] = UUID(data["member_id"])

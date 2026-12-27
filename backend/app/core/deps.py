@@ -58,6 +58,7 @@ async def get_current_user(
     """
     # ✅ NEW: Check if token is blacklisted
     from app.services.token_blacklist import blacklist_service
+
     if await blacklist_service.is_blacklisted(token):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -82,9 +83,7 @@ async def get_current_user(
     # marker carries a newer iat and is accepted; tokens with no iat claim
     # fail closed while a revocation is active.
     issued_at = payload.get("iat")
-    if user_id and await blacklist_service.is_user_revoked(
-        user_id, issued_at=issued_at
-    ):
+    if user_id and await blacklist_service.is_user_revoked(user_id, issued_at=issued_at):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User sessions have been revoked",
@@ -254,6 +253,7 @@ def require_permissions(*required_permissions: str):
     Returns:
         A FastAPI dependency that validates DB-backed permissions
     """
+
     async def permission_checker(
         current_user: User = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
@@ -281,8 +281,7 @@ def require_permissions(*required_permissions: str):
             return user_permissions
 
         missing_permissions = [
-            perm for perm in required_permissions
-            if perm not in user_permissions
+            perm for perm in required_permissions if perm not in user_permissions
         ]
 
         if missing_permissions:
@@ -309,13 +308,12 @@ def require_roles(*required_roles: str):
         async def finance_route(_ = Depends(require_roles("finance", "admin"))):
             ...
     """
+
     async def role_checker(
         current_user: User = Depends(get_current_user),
     ) -> list[str]:
         # Collect role names from the user's loaded relationships (Zero Trust)
-        user_role_names: list[str] = [
-            ur.role.name for ur in (current_user.roles or []) if ur.role
-        ]
+        user_role_names: list[str] = [ur.role.name for ur in (current_user.roles or []) if ur.role]
 
         # MFA enforcement is already handled in get_current_user for privileged roles.
 
@@ -487,9 +485,7 @@ def get_caller_estate_id(current_user: User) -> int | None:
 def is_superadmin(user: User) -> bool:
     """Return True when the user holds the superadmin role."""
     role_names = {
-        ur.role.name
-        for ur in (getattr(user, "roles", None) or [])
-        if getattr(ur, "role", None)
+        ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)
     }
     return "superadmin" in role_names
 
@@ -529,13 +525,17 @@ def get_request_estate_id(request: Any, current_user: User) -> int | None:
 
 def is_privileged(user: User) -> bool:
     """Return True when the user holds an estate-wide privileged role."""
-    role_names = {ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)}
+    role_names = {
+        ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)
+    }
     return bool(role_names & {"superadmin", "admin", "finance"})
 
 
 def is_staff(user: User) -> bool:
     """Return True when the user holds any operational/board/security staff role."""
-    role_names = {ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)}
+    role_names = {
+        ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)
+    }
     return bool(role_names & {"superadmin", "admin", "finance", "board", "security"})
 
 

@@ -253,7 +253,9 @@ async def list_work_orders(
     status: str | None = None,
 ) -> Any:
     """List work orders scoped to caller estate."""
-    query = apply_optional_estate_scope(select(MaintenanceWorkOrder), MaintenanceWorkOrder, current_user)
+    query = apply_optional_estate_scope(
+        select(MaintenanceWorkOrder), MaintenanceWorkOrder, current_user
+    )
 
     if status:
         query = query.where(MaintenanceWorkOrder.status == status)
@@ -353,7 +355,9 @@ async def list_vendors(
     limit: int = Query(100, ge=1, le=1000),
 ) -> Any:
     """List vendors scoped to caller estate."""
-    query = apply_optional_estate_scope(select(Vendor).where(Vendor.is_active), Vendor, current_user)
+    query = apply_optional_estate_scope(
+        select(Vendor).where(Vendor.is_active), Vendor, current_user
+    )
     result = await db.execute(query.offset(skip).limit(limit))
     vendors = result.scalars().all()
     return vendors

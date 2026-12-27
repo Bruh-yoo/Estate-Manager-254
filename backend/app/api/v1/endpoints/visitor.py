@@ -33,7 +33,9 @@ from app.services.combined_services import DomainServicesHub
 router = APIRouter()
 
 
-@router.post("/register", response_model=VisitorRegistrationResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register", response_model=VisitorRegistrationResponse, status_code=status.HTTP_201_CREATED
+)
 async def register_visitor(
     data: VisitorRegistrationCreate,
     db: AsyncSession = Depends(get_db),

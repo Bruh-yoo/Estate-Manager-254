@@ -19,9 +19,11 @@ from app.main import app
 # We use a unique path to avoid collisions with real routes.
 _test_router = APIRouter()
 
+
 @_test_router.get("/_test/trigger-500")
 async def trigger_500():
     raise RuntimeError("SENTINEL_SECRET_INTERNAL_ERROR_DO_NOT_EXPOSE")
+
 
 app.include_router(_test_router)
 
@@ -37,9 +39,9 @@ async def test_500_handler_does_not_leak_exception_text(client: AsyncClient):
     response = await client.get("/_test/trigger-500")
     assert response.status_code == 500
     body = response.text
-    assert "SENTINEL_SECRET_INTERNAL_ERROR_DO_NOT_EXPOSE" not in body, (
-        "FAIL: raw exception text was returned to the client"
-    )
+    assert (
+        "SENTINEL_SECRET_INTERNAL_ERROR_DO_NOT_EXPOSE" not in body
+    ), "FAIL: raw exception text was returned to the client"
 
 
 @pytest.mark.asyncio
@@ -48,9 +50,7 @@ async def test_500_handler_returns_correlation_id(client: AsyncClient):
     response = await client.get("/_test/trigger-500")
     assert response.status_code == 500
     body = response.text
-    assert UUID_PATTERN.search(body), (
-        "FAIL: no UUID correlation ID found in 500 response body"
-    )
+    assert UUID_PATTERN.search(body), "FAIL: no UUID correlation ID found in 500 response body"
 
 
 @pytest.mark.asyncio
@@ -60,9 +60,9 @@ async def test_500_handler_returns_generic_message(client: AsyncClient):
     assert response.status_code == 500
     data = response.json()
     assert data["success"] is False
-    assert "RuntimeError" not in data.get("message", ""), (
-        "FAIL: exception class name leaked into response message"
-    )
-    assert "Traceback" not in data.get("message", ""), (
-        "FAIL: traceback leaked into response message"
-    )
+    assert "RuntimeError" not in data.get(
+        "message", ""
+    ), "FAIL: exception class name leaked into response message"
+    assert "Traceback" not in data.get(
+        "message", ""
+    ), "FAIL: traceback leaked into response message"

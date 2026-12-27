@@ -42,10 +42,14 @@ def _ensure_test_rsa_keypair() -> None:
         format=serialization.PrivateFormat.PKCS8,
         encryption_algorithm=serialization.NoEncryption(),
     ).decode("utf-8")
-    settings.JWT_PUBLIC_KEY = private_key.public_key().public_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo,
-    ).decode("utf-8")
+    settings.JWT_PUBLIC_KEY = (
+        private_key.public_key()
+        .public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        .decode("utf-8")
+    )
 
 
 _ensure_test_rsa_keypair()
@@ -180,6 +184,7 @@ AsyncSessionTest = None
 # Database Override
 # =========================================================================
 
+
 # Override the get_db dependency to use the test database.
 # The session factory is provided by the active per-test setup fixture so that
 # the asyncpg pool stays attached to the loop that created the request.
@@ -214,6 +219,7 @@ app.dependency_overrides[get_db] = override_get_db
 # Event Loop Fixture
 # =========================================================================
 
+
 @pytest.fixture(scope="session")
 def event_loop():
     """
@@ -230,6 +236,7 @@ def event_loop():
 # =========================================================================
 # Database Setup/Teardown
 # =========================================================================
+
 
 @pytest_asyncio.fixture(scope="function", autouse=True)
 async def setup_database():
@@ -252,10 +259,7 @@ async def setup_database():
         engine_args["poolclass"] = StaticPool
         engine_args["connect_args"] = {"check_same_thread": False}
 
-    test_engine = create_async_engine(
-        test_url,
-        **engine_args
-    )
+    test_engine = create_async_engine(test_url, **engine_args)
     AsyncSessionTest = async_sessionmaker(
         bind=test_engine,
         expire_on_commit=False,
@@ -279,6 +283,7 @@ async def setup_database():
 # Database Session Fixture
 # =========================================================================
 
+
 @pytest_asyncio.fixture
 async def db() -> AsyncGenerator[AsyncSession, None]:
     """
@@ -297,6 +302,7 @@ async def db() -> AsyncGenerator[AsyncSession, None]:
 # =========================================================================
 # Test Client Fixture
 # =========================================================================
+
 
 @pytest_asyncio.fixture
 async def client() -> AsyncGenerator[AsyncClient, None]:
@@ -319,6 +325,7 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
 # =========================================================================
 # Test User Fixture
 # =========================================================================
+
 
 @pytest_asyncio.fixture
 async def test_user(db: AsyncSession) -> dict:
@@ -371,6 +378,7 @@ async def test_user(db: AsyncSession) -> dict:
 # =========================================================================
 # Token Fixtures
 # =========================================================================
+
 
 async def register_mfa_state_for(token: str) -> None:
     """Register server-side MFA verification state for a privileged token.
@@ -474,9 +482,7 @@ async def admin_token(test_user: dict, db: AsyncSession) -> str:
         await db.flush()
 
     existing = await db.execute(
-        select(UserRole).where(
-            UserRole.user_id == test_user["id"], UserRole.role_id == role.id
-        )
+        select(UserRole).where(UserRole.user_id == test_user["id"], UserRole.role_id == role.id)
     )
     if existing.scalar_one_or_none() is None:
         db.add(UserRole(user_id=test_user["id"], role_id=role.id))
@@ -602,8 +608,7 @@ async def test_token_with_permissions(db: AsyncSession) -> str:
     # correctly answers 403 for every request.
     token = create_access_token(
         subject=str(user.id),
-        permissions=["members:read", "properties:read",
-                     "contributions:read", "payments:read"],
+        permissions=["members:read", "properties:read", "contributions:read", "payments:read"],
         mfa_authenticated=True,
     )
     await register_mfa_state_for(token)

@@ -99,7 +99,9 @@ async def test_properties_endpoint_requires_permission(client: AsyncClient, test
 
 
 @pytest.mark.asyncio
-async def test_properties_endpoint_with_permission(client: AsyncClient, test_token_with_permissions: str):
+async def test_properties_endpoint_with_permission(
+    client: AsyncClient, test_token_with_permissions: str
+):
     """Test that properties endpoint works with correct permission."""
     response = await client.get(
         "/api/v1/properties",
@@ -126,7 +128,9 @@ async def test_contributions_endpoint_requires_permission(client: AsyncClient, t
 
 
 @pytest.mark.asyncio
-async def test_contributions_endpoint_with_permission(client: AsyncClient, test_token_with_permissions: str):
+async def test_contributions_endpoint_with_permission(
+    client: AsyncClient, test_token_with_permissions: str
+):
     """Test that contributions endpoint works with correct permission."""
     response = await client.get(
         "/api/v1/contributions",
@@ -153,7 +157,9 @@ async def test_payments_endpoint_requires_permission(client: AsyncClient, test_t
 
 
 @pytest.mark.asyncio
-async def test_payments_endpoint_with_permission(client: AsyncClient, test_token_with_permissions: str):
+async def test_payments_endpoint_with_permission(
+    client: AsyncClient, test_token_with_permissions: str
+):
     """Test that payments endpoint works with correct permission."""
     response = await client.get(
         "/api/v1/payments",

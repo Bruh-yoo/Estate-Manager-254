@@ -210,9 +210,7 @@ class UserService:
         if not user:
             return None
 
-        old_values = {
-            field: getattr(user, field) for field in user_data if hasattr(user, field)
-        }
+        old_values = {field: getattr(user, field) for field in user_data if hasattr(user, field)}
 
         for field, value in user_data.items():
             if hasattr(user, field) and field != "id":

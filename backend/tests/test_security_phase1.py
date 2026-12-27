@@ -11,6 +11,7 @@ async def test_mfa_totp_flow(client: AsyncClient, db: AsyncSession, test_user: d
     """Test full TOTP MFA flow: setup -> verify -> login."""
     # 1. Assign admin role to user to trigger MFA enforcement
     from app.models.user import Role, UserRole
+
     result = await db.execute(select(Role).where(Role.name == "admin"))
     role = result.scalar_one_or_none()
     if not role:
@@ -39,6 +40,7 @@ async def test_mfa_totp_flow(client: AsyncClient, db: AsyncSession, test_user: d
     # The app requires mfa_authenticated=True in the token for privileged
     # (admin) roles, so we include it here to match the app's actual contract.
     from app.core.security import create_access_token
+
     access_token = create_access_token(
         subject=str(test_user["id"]), permissions=["admin"], mfa_authenticated=True
     )
@@ -54,13 +56,12 @@ async def test_mfa_totp_flow(client: AsyncClient, db: AsyncSession, test_user: d
 
     # 3. Verify MFA — regenerate the TOTP since time may have advanced
     import pyotp
+
     totp = pyotp.TOTP(secret)
     code = totp.now()
 
     response = await client.post(
-        "/api/v1/auth/mfa/verify",
-        headers=headers,
-        json={"secret": secret, "code": code}
+        "/api/v1/auth/mfa/verify", headers=headers, json={"secret": secret, "code": code}
     )
     assert response.status_code == 200
     assert "backup_codes" in response.json()["data"]
@@ -78,8 +79,7 @@ async def test_mfa_totp_flow(client: AsyncClient, db: AsyncSession, test_user: d
     # 5. Verify MFA Login
     code = totp.now()
     response = await client.post(
-        "/api/v1/auth/mfa/login",
-        json={"mfa_token": login_mfa_token, "code": code}
+        "/api/v1/auth/mfa/login", json={"mfa_token": login_mfa_token, "code": code}
     )
     assert response.status_code == 200
     assert "access_token" in response.json()["data"]
@@ -94,16 +94,18 @@ async def test_mfa_totp_flow(client: AsyncClient, db: AsyncSession, test_user: d
 
     response = await client.post(
         "/api/v1/auth/mfa/recover",
-        json={"mfa_token": rec_mfa_token, "backup_code": backup_codes[0]}
+        json={"mfa_token": rec_mfa_token, "backup_code": backup_codes[0]},
     )
     assert response.status_code == 200
     assert "access_token" in response.json()["data"]
+
 
 @pytest.mark.asyncio
 async def test_mfa_enforcement_fail_closed(client: AsyncClient, db: AsyncSession, test_user: dict):
     """Verify that privileged accounts cannot access routes without MFA."""
     # Assign admin role
     from app.models.user import Role, UserRole
+
     result = await db.execute(select(Role).where(Role.name == "admin"))
     role = result.scalar_one_or_none()
     if not role:

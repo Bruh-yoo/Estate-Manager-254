@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 # Maintenance Request Schemas
 # =========================================================================
 
+
 class MaintenanceRequestBase(BaseModel):
     """
     Base maintenance request schema.
@@ -84,6 +85,7 @@ class MaintenanceRequestResponse(MaintenanceRequestBase):
 # Work Order Schemas
 # =========================================================================
 
+
 class WorkOrderBase(BaseModel):
     """
     Base work order schema.
@@ -145,6 +147,7 @@ class WorkOrderResponse(WorkOrderBase):
 # Vendor Schemas
 # =========================================================================
 
+
 class VendorBase(BaseModel):
     """
     Base vendor schema.
@@ -196,6 +199,7 @@ class VendorResponse(VendorBase):
 # =========================================================================
 # Asset Schemas
 # =========================================================================
+
 
 class AssetBase(BaseModel):
     """

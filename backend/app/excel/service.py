@@ -143,7 +143,9 @@ class TabularImportService:
             parsed_mappings = json.loads(sheet_mappings or "[]")
         except json.JSONDecodeError as exc:
             os.unlink(temp_path)
-            raise HTTPException(status_code=400, detail=f"Invalid sheet_mappings JSON: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Invalid sheet_mappings JSON: {exc}"
+            ) from exc
 
         try:
             document = tabular_reader.read(temp_path, filename)
@@ -248,8 +250,10 @@ class TabularImportService:
                 )
 
         if import_record:
-            final_status = "completed" if imported_rows and not errors else (
-                "partial" if imported_rows else "failed"
+            final_status = (
+                "completed"
+                if imported_rows and not errors
+                else ("partial" if imported_rows else "failed")
             )
             await complete_excel_import(
                 db,
@@ -405,9 +409,7 @@ class TabularImportService:
             }
         except Exception as exc:
             await db.rollback()
-            await complete_excel_import(
-                db, import_record, status="failed", error_message=str(exc)
-            )
+            await complete_excel_import(db, import_record, status="failed", error_message=str(exc))
             try:
                 async with db.begin_nested():
                     await log_excel_import_audit(

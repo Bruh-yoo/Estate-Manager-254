@@ -66,9 +66,7 @@ class Camera(Base):
     )  # active, inactive, maintenance
     is_ptz: Mapped[bool] = mapped_column(Boolean, default=False)
     capabilities: Mapped[dict | None] = mapped_column(JSON)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -91,21 +89,13 @@ class GateEntry(Base):
     estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    member_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("members.id")
-    )
+    member_id: Mapped[UUID | None] = mapped_column(ForeignKey("members.id"))
     vehicle_number: Mapped[str | None] = mapped_column(String(50))
-    entry_time: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    entry_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     exit_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_inbound: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    method: Mapped[str | None] = mapped_column(
-        String(50)
-    )  # rfid, qr, manual, anpr
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    method: Mapped[str | None] = mapped_column(String(50))  # rfid, qr, manual, anpr
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
     member: Mapped[Optional["Member"]] = relationship(
@@ -144,9 +134,7 @@ class PatrolLog(Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Legacy Phase-1 fields (kept optional for backward compatibility)
-    guard_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("users.id")
-    )
+    guard_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     route_name: Mapped[str | None] = mapped_column(String(100))
     start_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     end_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -155,9 +143,7 @@ class PatrolLog(Base):
         String(20), default="in_progress"
     )  # in_progress, completed, missed
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     def __repr__(self) -> str:
         return f"<PatrolLog {self.id}:{self.area or self.route_name}>"
@@ -221,9 +207,7 @@ class SecurityIncident(Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
-    resolved_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     resolution_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
@@ -280,9 +264,7 @@ class SecurityAlert(Base):
     acknowledged_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    acknowledged_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     is_escalated: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     escalated_to: Mapped[UUID | None] = mapped_column(
@@ -302,9 +284,7 @@ class SecurityAlert(Base):
         "SecurityIncident", back_populates="alerts"
     )
 
-    __table_args__ = (
-        Index("idx_alert_priority_acknowledged", "priority", "is_acknowledged"),
-    )
+    __table_args__ = (Index("idx_alert_priority_acknowledged", "priority", "is_acknowledged"),)
 
     def __repr__(self) -> str:
         return f"<SecurityAlert {self.id}: {self.alert_type} ({self.priority})>"
@@ -377,9 +357,7 @@ class SecurityLog(Base):
         DateTime(timezone=True), default=func.now(), nullable=False, index=True
     )
 
-    __table_args__ = (
-        Index("idx_log_event_date", "event_type", "created_at"),
-    )
+    __table_args__ = (Index("idx_log_event_date", "event_type", "created_at"),)
 
     def __repr__(self) -> str:
         return f"<SecurityLog {self.event_type}: {self.entity_type}/{self.entity_id}>"

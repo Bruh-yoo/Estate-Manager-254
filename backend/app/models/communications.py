@@ -93,9 +93,7 @@ class CommunicationsTemplate(Base):
         String(50), nullable=False, index=True
     )  # payment_reminder, maintenance_alert, etc.
 
-    channel: Mapped[str] = mapped_column(
-        String(50), nullable=False
-    )  # email, sms, whatsapp
+    channel: Mapped[str] = mapped_column(String(50), nullable=False)  # email, sms, whatsapp
 
     subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)  # With {{placeholders}}

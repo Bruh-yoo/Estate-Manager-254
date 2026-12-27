@@ -102,9 +102,7 @@ class FinanceService:
         accounts = list(result.scalars().all())
         return accounts, total
 
-    async def update_gl_account(
-        self, account_id: int, data: GLAccountUpdate
-    ) -> GLAccount | None:
+    async def update_gl_account(self, account_id: int, data: GLAccountUpdate) -> GLAccount | None:
         """Update GL account."""
         account = await self.get_gl_account(account_id)
         if not account:
@@ -327,9 +325,7 @@ class FinanceService:
 
     # ==================== TRIAL BALANCE ====================
 
-    async def generate_trial_balance(
-        self, as_of_date: date, user_id: UUID
-    ) -> TrialBalance:
+    async def generate_trial_balance(self, as_of_date: date, user_id: UUID) -> TrialBalance:
         """Generate trial balance for a specific date."""
         # Get all GL accounts
         stmt = select(GLAccount).where(GLAccount.is_active)

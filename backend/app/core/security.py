@@ -52,6 +52,7 @@ except Exception:
 # OAuth2 Configuration
 # =========================================================================
 
+
 class OAuth2PasswordBearerOrCookie:
     """Accept JWT from Authorization header or HttpOnly ``access_token`` cookie."""
 
@@ -77,9 +78,7 @@ class OAuth2PasswordBearerOrCookie:
         )
 
 
-oauth2_scheme = OAuth2PasswordBearerOrCookie(
-    token_url=f"{settings.API_V1_STR}/auth/login"
-)
+oauth2_scheme = OAuth2PasswordBearerOrCookie(token_url=f"{settings.API_V1_STR}/auth/login")
 
 
 # =========================================================================
@@ -212,9 +211,7 @@ def create_access_token(
     if expires_delta:
         expire = datetime.now(UTC) + expires_delta
     else:
-        expire = datetime.now(UTC) + timedelta(
-            minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
-        )
+        expire = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
 
     to_encode: dict[str, object] = {
         "exp": expire,
@@ -286,9 +283,7 @@ def create_mfa_token(subject: str) -> str:
     return _encode_jwt(to_encode)
 
 
-def create_password_reset_token(
-    subject: str, expires_delta: timedelta | None = None
-) -> str:
+def create_password_reset_token(subject: str, expires_delta: timedelta | None = None) -> str:
     """Create a short-lived, single-use password-reset token."""
     if expires_delta:
         expire = datetime.now(UTC) + expires_delta

@@ -117,6 +117,7 @@ def _apply_rls_on_begin(session, transaction, connection):
 # Connection Pool Monitoring
 # =========================================================================
 
+
 @event.listens_for(Pool, "connect")
 def receive_connect(dbapi_conn, connection_record):
     """Log when a new connection is established."""
@@ -183,6 +184,7 @@ def _build_engine():
 # - autocommit=False: Explicit transaction control
 # - autoflush=False: Manual flush control
 
+
 def _get_session_factory():
     """Return a sessionmaker bound to the lazily-created engine."""
     global AsyncSessionLocal, _session_factory
@@ -202,6 +204,7 @@ def _get_session_factory():
 # =========================================================================
 # Base Model Class
 # =========================================================================
+
 
 class Base(AsyncAttrs, DeclarativeBase):
     """
@@ -236,6 +239,7 @@ class Base(AsyncAttrs, DeclarativeBase):
 # =========================================================================
 # Database Dependency
 # =========================================================================
+
 
 async def get_db():
     """

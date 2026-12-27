@@ -15,7 +15,6 @@ Routes:
   GET    /api/v1/ai/usage             - Get usage statistics
 """
 
-
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,9 +39,7 @@ from app.schemas.ai import (
 from app.services.audit import AuditService
 from app.services.estate_gpt import EstateGPT
 
-router = APIRouter(
-    dependencies=[Depends(require_roles("admin", "finance", "board", "superadmin"))]
-)
+router = APIRouter(dependencies=[Depends(require_roles("admin", "finance", "board", "superadmin"))])
 
 
 # ==================== CHAT ENDPOINTS ====================
@@ -432,7 +429,7 @@ async def get_findings_summary(
         total_result = await db.execute(stmt)
         total = total_result.scalar() or 0
 
-                # By risk level
+        # By risk level
         counts = {}
         for level in ["critical", "high", "medium", "low"]:
             stmt = select(func.count(AIFinding.id)).where(AIFinding.risk_level == level)
@@ -515,14 +512,10 @@ async def get_usage_summary(
         usage = await db.execute(select(func.sum(AIUsageLog.total_tokens)))
         total_tokens = usage.scalar() or 0
 
-        active_users = await db.execute(
-            select(func.count(func.distinct(AIUsageLog.user_id)))
-        )
+        active_users = await db.execute(select(func.count(func.distinct(AIUsageLog.user_id))))
         total_active_users = active_users.scalar() or 0
 
-        cost_rows = await db.execute(
-            select(func.sum(AIUsageLog.estimated_cost))
-        )
+        cost_rows = await db.execute(select(func.sum(AIUsageLog.estimated_cost)))
         cost_val = cost_rows.scalar()
         total_cost = float(cost_val) if cost_val is not None else 0.0
 

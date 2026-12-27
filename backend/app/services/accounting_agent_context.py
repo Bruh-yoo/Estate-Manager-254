@@ -110,4 +110,5 @@ async def build_accounting_snapshot(
         ],
     }
 
+
 __all__ = ["build_accounting_snapshot"]

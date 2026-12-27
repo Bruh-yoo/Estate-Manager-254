@@ -11,9 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @pytest.mark.asyncio
-async def test_privileged_user_without_mfa_flag_is_blocked(
-    client: AsyncClient, db: AsyncSession
-):
+async def test_privileged_user_without_mfa_flag_is_blocked(client: AsyncClient, db: AsyncSession):
     """F-05: A privileged user whose token lacks mfa_auth=True must get 403.
 
     This covers the gap where mfa_enabled=False was previously a pass-through.
@@ -25,6 +23,7 @@ async def test_privileged_user_without_mfa_flag_is_blocked(
 
     from app.core.security import create_access_token, get_password_hash
     from app.models.user import Role, User, UserRole
+
     result = await db.execute(select(Role).where(Role.name == "admin"))
     role = result.scalar_one_or_none()
     if not role:
@@ -60,18 +59,16 @@ async def test_privileged_user_without_mfa_flag_is_blocked(
         "/api/v1/members",
         headers={"Authorization": f"Bearer {token_without_mfa}"},
     )
-    assert response.status_code == 403, (
-        f"Expected 403 for privileged user without mfa_auth, got {response.status_code}"
-    )
-    assert "MFA" in response.text or "mfa" in response.text.lower(), (
-        "Expected MFA-related error message"
-    )
+    assert (
+        response.status_code == 403
+    ), f"Expected 403 for privileged user without mfa_auth, got {response.status_code}"
+    assert (
+        "MFA" in response.text or "mfa" in response.text.lower()
+    ), "Expected MFA-related error message"
 
 
 @pytest.mark.asyncio
-async def test_privileged_user_with_mfa_flag_is_allowed(
-    client: AsyncClient, db: AsyncSession
-):
+async def test_privileged_user_with_mfa_flag_is_allowed(client: AsyncClient, db: AsyncSession):
     """F-05 happy path: A privileged user with mfa_auth=True must pass through normally."""
     import uuid
 
@@ -79,6 +76,7 @@ async def test_privileged_user_with_mfa_flag_is_allowed(
 
     from app.core.security import create_access_token, get_password_hash
     from app.models.user import Role, User, UserRole
+
     result = await db.execute(select(Role).where(Role.name == "admin"))
     role = result.scalar_one_or_none()
     if not role:
@@ -122,9 +120,9 @@ async def test_privileged_user_with_mfa_flag_is_allowed(
     # Either is acceptable — we just must NOT get a 403 with "MFA" in the message
     assert response.status_code != 401, "Should not be 401 (token is valid)"
     if response.status_code == 403:
-        assert "MFA" not in response.text, (
-            "FAIL: privileged user with mfa_auth=True was blocked by MFA check"
-        )
+        assert (
+            "MFA" not in response.text
+        ), "FAIL: privileged user with mfa_auth=True was blocked by MFA check"
 
 
 @pytest.mark.asyncio
@@ -138,6 +136,7 @@ async def test_non_privileged_user_without_mfa_flag_is_allowed(
 
     from app.core.security import create_access_token, get_password_hash
     from app.models.user import Role, User, UserRole
+
     result = await db.execute(select(Role).where(Role.name == "member"))
     role = result.scalar_one_or_none()
     if not role:
@@ -170,6 +169,6 @@ async def test_non_privileged_user_without_mfa_flag_is_allowed(
     # Should not be blocked by MFA (may be 403 for missing permission, not MFA)
     assert response.status_code != 401
     if response.status_code == 403:
-        assert "MFA" not in response.text, (
-            "FAIL: non-privileged member was blocked by MFA enforcement"
-        )
+        assert (
+            "MFA" not in response.text
+        ), "FAIL: non-privileged member was blocked by MFA enforcement"
