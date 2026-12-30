@@ -23,6 +23,34 @@ from app.db.session import apply_rls_bypass, apply_rls_estate_context, get_db
 from app.models.user import User, UserRole
 
 
+async def bind_user_rls_context(db: AsyncSession, user: User) -> None:
+    """Apply the resolved user's tenant scope to the current transaction."""
+    role_names = {r.role.name for r in (user.roles or []) if r.role}
+    if "superadmin" in role_names:
+        await apply_rls_bypass(db, True)
+    else:
+        await apply_rls_estate_context(db, get_caller_estate_id(user))
+
+
+async def bind_token_rls_context(db: AsyncSession, payload: dict) -> None:
+    """Apply an authenticated token's estate claim before tenant user lookup."""
+    estate_id = payload.get("estate_id")
+    if estate_id is None:
+        from app.db.session import set_rls_estate_id
+
+        set_rls_estate_id(None)
+        await apply_rls_bypass(db, False)
+        return
+    try:
+        resolved_estate_id = int(estate_id)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token estate scope",
+        ) from exc
+    await apply_rls_estate_context(db, resolved_estate_id)
+
+
 async def get_current_user(
     request: Request,
     token: str = Depends(oauth2_scheme),
@@ -58,6 +86,7 @@ async def get_current_user(
     """
     # ✅ NEW: Check if token is blacklisted
     from app.services.token_blacklist import blacklist_service
+
     if await blacklist_service.is_blacklisted(token):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -82,9 +111,7 @@ async def get_current_user(
     # marker carries a newer iat and is accepted; tokens with no iat claim
     # fail closed while a revocation is active.
     issued_at = payload.get("iat")
-    if user_id and await blacklist_service.is_user_revoked(
-        user_id, issued_at=issued_at
-    ):
+    if user_id and await blacklist_service.is_user_revoked(user_id, issued_at=issued_at):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User sessions have been revoked",
@@ -99,6 +126,9 @@ async def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token: no subject",
         )
+
+    # Apply a signed tenant claim before loading a tenant-protected user row.
+    await bind_token_rls_context(db, payload)
 
     # Load user from database with roles
     result = await db.execute(
@@ -164,14 +194,7 @@ async def get_current_user(
             )
 
     # Bind PostgreSQL RLS session GUC for tenant-scoped users
-    if "superadmin" in user_roles:
-        await apply_rls_bypass(db, True)
-    else:
-        caller_estate = get_caller_estate_id(user)
-        if caller_estate is not None:
-            await apply_rls_estate_context(db, caller_estate)
-        else:
-            await apply_rls_bypass(db, False)
+    await bind_user_rls_context(db, user)
 
     return user
 
@@ -226,6 +249,9 @@ async def get_mfa_enrollment_user(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="User not found or disabled",
             )
+
+        # Bind tenant context before subsequent MFA enrollment DB writes.
+        await bind_user_rls_context(db, user)
         return user
 
     return await get_current_user(request=request, token=token, db=db)
@@ -254,6 +280,7 @@ def require_permissions(*required_permissions: str):
     Returns:
         A FastAPI dependency that validates DB-backed permissions
     """
+
     async def permission_checker(
         current_user: User = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
@@ -281,8 +308,7 @@ def require_permissions(*required_permissions: str):
             return user_permissions
 
         missing_permissions = [
-            perm for perm in required_permissions
-            if perm not in user_permissions
+            perm for perm in required_permissions if perm not in user_permissions
         ]
 
         if missing_permissions:
@@ -309,13 +335,12 @@ def require_roles(*required_roles: str):
         async def finance_route(_ = Depends(require_roles("finance", "admin"))):
             ...
     """
+
     async def role_checker(
         current_user: User = Depends(get_current_user),
     ) -> list[str]:
         # Collect role names from the user's loaded relationships (Zero Trust)
-        user_role_names: list[str] = [
-            ur.role.name for ur in (current_user.roles or []) if ur.role
-        ]
+        user_role_names: list[str] = [ur.role.name for ur in (current_user.roles or []) if ur.role]
 
         # MFA enforcement is already handled in get_current_user for privileged roles.
 
@@ -487,9 +512,7 @@ def get_caller_estate_id(current_user: User) -> int | None:
 def is_superadmin(user: User) -> bool:
     """Return True when the user holds the superadmin role."""
     role_names = {
-        ur.role.name
-        for ur in (getattr(user, "roles", None) or [])
-        if getattr(ur, "role", None)
+        ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)
     }
     return "superadmin" in role_names
 
@@ -529,13 +552,17 @@ def get_request_estate_id(request: Any, current_user: User) -> int | None:
 
 def is_privileged(user: User) -> bool:
     """Return True when the user holds an estate-wide privileged role."""
-    role_names = {ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)}
+    role_names = {
+        ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)
+    }
     return bool(role_names & {"superadmin", "admin", "finance"})
 
 
 def is_staff(user: User) -> bool:
     """Return True when the user holds any operational/board/security staff role."""
-    role_names = {ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)}
+    role_names = {
+        ur.role.name for ur in (getattr(user, "roles", None) or []) if getattr(ur, "role", None)
+    }
     return bool(role_names & {"superadmin", "admin", "finance", "board", "security"})
 
 

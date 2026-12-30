@@ -36,6 +36,18 @@ export function formatVisitorReference(registration: VisitorRegistrationResponse
 }
 
 export const visitorApi = {
+  listPending(): Promise<VisitorRegistrationResponse[]> {
+    return apiClient.get<VisitorRegistrationResponse[]>('/visitor/pending');
+  },
+
+  approve(registrationId: number): Promise<VisitorRegistrationResponse> {
+    return apiClient.post<VisitorRegistrationResponse>(`/visitor/${registrationId}/approve`);
+  },
+
+  reject(registrationId: number): Promise<VisitorRegistrationResponse> {
+    return apiClient.post<VisitorRegistrationResponse>(`/visitor/${registrationId}/reject`);
+  },
+
   register(data: VisitorRegistrationPayload): Promise<VisitorRegistrationResponse> {
     return apiClient.post<VisitorRegistrationResponse>('/visitor/register', data);
   },

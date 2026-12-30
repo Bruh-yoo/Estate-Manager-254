@@ -17,9 +17,16 @@ import {
 } from 'lucide-react';
 import { adminApi, type AdminRole, type AdminUser } from '@/lib/api/admin';
 import { auditApi, type AuditLogEntry, type VerifyChainResponse } from '@/lib/api/audit';
+import { visitorApi, type VisitorRegistrationResponse } from '@/lib/api/visitor';
 import { useAuthStore } from '@/store/authStore';
 
-const TABS = ['Settings', 'User Management', 'Role Management', 'System Logs'] as const;
+const TABS = [
+  'Settings',
+  'User Management',
+  'Role Management',
+  'Visitor Approvals',
+  'System Logs',
+] as const;
 type Tab = (typeof TABS)[number];
 
 export default function AdministrationPage() {
@@ -60,6 +67,10 @@ export default function AdministrationPage() {
   const [actionFilter, setActionFilter] = useState('');
   const [chainResult, setChainResult] = useState<VerifyChainResponse | null>(null);
   const [chainLoading, setChainLoading] = useState(false);
+  const [pendingVisitors, setPendingVisitors] = useState<VisitorRegistrationResponse[]>([]);
+  const [visitorsLoading, setVisitorsLoading] = useState(false);
+  const [visitorActionId, setVisitorActionId] = useState<number | null>(null);
+  const [visitorsError, setVisitorsError] = useState<string | null>(null);
 
   const loadEstate = useCallback(async () => {
     setEstateLoading(true);
@@ -111,6 +122,35 @@ export default function AdministrationPage() {
     }
   }, []);
 
+  const loadPendingVisitors = useCallback(async () => {
+    setVisitorsLoading(true);
+    setVisitorsError(null);
+    try {
+      setPendingVisitors(await visitorApi.listPending());
+    } catch (err: unknown) {
+      setVisitorsError(err instanceof Error ? err.message : 'Unable to load visitor requests');
+    } finally {
+      setVisitorsLoading(false);
+    }
+  }, []);
+
+  const decideVisitor = async (registrationId: number, decision: 'approve' | 'reject') => {
+    setVisitorActionId(registrationId);
+    setVisitorsError(null);
+    try {
+      if (decision === 'approve') {
+        await visitorApi.approve(registrationId);
+      } else {
+        await visitorApi.reject(registrationId);
+      }
+      setPendingVisitors(current => current.filter(visitor => visitor.id !== registrationId));
+    } catch (err: unknown) {
+      setVisitorsError(err instanceof Error ? err.message : 'Unable to update visitor request');
+    } finally {
+      setVisitorActionId(null);
+    }
+  };
+
   const loadLogs = useCallback(async (action = '') => {
     setLogsLoading(true);
     setLogsError(null);
@@ -136,10 +176,12 @@ export default function AdministrationPage() {
     if (activeTab === 'User Management' || activeTab === 'Role Management') {
       loadUsers(userSearch);
       loadRoles();
+    } else if (activeTab === 'Visitor Approvals') {
+      loadPendingVisitors();
     } else if (activeTab === 'System Logs') {
       loadLogs(actionFilter);
     }
-  }, [activeTab, loadUsers, loadRoles, loadLogs, userSearch, actionFilter]);
+  }, [activeTab, loadUsers, loadRoles, loadLogs, loadPendingVisitors, userSearch, actionFilter]);
 
   const handleSaveEstate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -593,6 +635,85 @@ export default function AdministrationPage() {
                     </div>
                   </div>
                 </div>
+              )}
+
+              {activeTab === 'Visitor Approvals' && (
+                <section
+                  className="rounded-xl border border-white/10 p-6 space-y-4"
+                  style={{ backgroundColor: '#10291D' }}
+                  aria-labelledby="pending-visitors-heading"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h2
+                        id="pending-visitors-heading"
+                        className="text-lg font-semibold text-white"
+                      >
+                        Pending visitor requests
+                      </h2>
+                      <p className="text-sm text-white/60">
+                        Review requests for this estate. Identity document details are not displayed
+                        here.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={loadPendingVisitors}
+                      disabled={visitorsLoading}
+                      className="rounded-lg px-3 py-2 text-sm text-white disabled:opacity-50"
+                      aria-label="Refresh pending visitor requests"
+                    >
+                      <RefreshCw size={16} />
+                    </button>
+                  </div>
+                  {visitorsError && (
+                    <p role="alert" className="text-sm text-red-300">
+                      {visitorsError}
+                    </p>
+                  )}
+                  {visitorsLoading ? (
+                    <p role="status" className="text-sm text-white/70">
+                      Loading pending requests…
+                    </p>
+                  ) : pendingVisitors.length === 0 ? (
+                    <p className="text-sm text-white/70">No pending visitor requests.</p>
+                  ) : (
+                    <ul className="space-y-3">
+                      {pendingVisitors.map(visitor => (
+                        <li
+                          key={visitor.id}
+                          className="flex flex-col justify-between gap-3 rounded-lg border border-white/10 p-4 sm:flex-row sm:items-center"
+                        >
+                          <div>
+                            <p className="font-medium text-white">{visitor.visitor_name}</p>
+                            <p className="text-sm text-white/60">{visitor.purpose}</p>
+                            <p className="text-xs text-white/50">
+                              Expected {new Date(visitor.expected_check_in).toLocaleString()}
+                            </p>
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => decideVisitor(visitor.id, 'approve')}
+                              disabled={visitorActionId !== null}
+                              className="rounded-lg bg-emerald-500 px-3 py-2 text-sm font-medium text-black disabled:opacity-50"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => decideVisitor(visitor.id, 'reject')}
+                              disabled={visitorActionId !== null}
+                              className="rounded-lg border border-red-300/40 px-3 py-2 text-sm text-red-200 disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
               )}
 
               {activeTab === 'System Logs' && (

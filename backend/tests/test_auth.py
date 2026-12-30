@@ -63,6 +63,12 @@ async def test_login_user(client: AsyncClient, test_user: dict):
     assert data["success"] is True
     assert "access_token" in data["data"]
     assert "refresh_token" in data["data"]
+    from app.core.security import decode_token
+    from app.services.mfa_state import mfa_state_service
+
+    claims = decode_token(data["data"]["access_token"])
+    assert claims["mfa_auth"] is False
+    assert not await mfa_state_service.is_mfa_authenticated(claims["jti"])
 
 
 @pytest.mark.asyncio
@@ -97,9 +103,7 @@ async def test_login_failure_does_not_raise_nameerror(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_login_wrong_password_does_not_raise_nameerror(
-    client: AsyncClient, test_user: dict
-):
+async def test_login_wrong_password_does_not_raise_nameerror(client: AsyncClient, test_user: dict):
     """F-02 regression: wrong-password branch must not raise NameError."""
     response = await client.post(
         "/api/v1/auth/login",
@@ -112,9 +116,7 @@ async def test_login_wrong_password_does_not_raise_nameerror(
 
 
 @pytest.mark.asyncio
-async def test_mfa_recovery_failure_does_not_raise_nameerror(
-    client: AsyncClient, db
-):
+async def test_mfa_recovery_failure_does_not_raise_nameerror(client: AsyncClient, db):
     """F-02 regression: MFA recovery failure branch must not raise NameError.
 
     Previously auth.py called logger.warning(...) in the mfa_recover failure

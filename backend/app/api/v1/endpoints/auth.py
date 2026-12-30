@@ -115,6 +115,7 @@ def _clear_auth_cookies(response: Response) -> None:
     response.delete_cookie(key="refresh_token", path="/")
     response.delete_cookie(key="csrf_token", path="/")
 
+
 logger = structlog.get_logger()
 
 TOKEN_TYPE_BEARER = "bearer"  # nosec: false positive, this is token metadata
@@ -187,6 +188,11 @@ async def login(
                 detail="Account locked due to too many failed login attempts. Try again later.",
             )
 
+    # Apply tenant scope before audit writes and subsequent database operations.
+    from app.core.deps import bind_user_rls_context
+
+    await bind_user_rls_context(db, user)
+
     # Verify password using bcrypt
     if not verify_password(login_data.password, user.password_hash):
         attempts = int(getattr(user, "failed_login_attempts", 0) or 0) + 1
@@ -207,8 +213,12 @@ async def login(
                 request=request,
                 risk_score=0.8 if attempts >= 5 else 0.4,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.error(
+                "auth_audit_write_failed",
+                action="auth.login_failed",
+                error=type(exc).__name__,
+            )
         await db.commit()
         if attempts >= 5:
             raise HTTPException(
@@ -242,7 +252,7 @@ async def login(
         from app.core.security import create_mfa_token
 
         await db.commit()
-        mfa_token = create_mfa_token(str(user.id))
+        mfa_token = create_mfa_token(str(user.id), estate_id=user.estate_id)
         return LoginResponse(
             success=True,
             data={
@@ -257,7 +267,7 @@ async def login(
         from app.core.security import create_mfa_token
 
         await db.commit()
-        mfa_token = create_mfa_token(str(user.id))
+        mfa_token = create_mfa_token(str(user.id), estate_id=user.estate_id)
         return LoginResponse(
             success=True,
             data={
@@ -273,8 +283,14 @@ async def login(
     pwd_flags = record_password_change_prompt(user)
     await db.commit()
 
-    access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
-    refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
+    # Password-only login is an authenticated session but is not evidence that
+    # a second factor was completed. Privileged accounts must use the MFA routes.
+    access_token = await create_access_token_for_user(
+        db, user, mfa_authenticated=False, mfa_verified=False
+    )
+    refresh_token = create_refresh_token(
+        subject=str(user.id), mfa_authenticated=False, estate_id=user.estate_id
+    )
 
     _set_auth_cookies(response, access_token, refresh_token)
 
@@ -373,8 +389,12 @@ async def change_password(
             request=request,
             risk_score=0.3,
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.error(
+            "auth_audit_write_failed",
+            action="auth.password_changed",
+            error=type(exc).__name__,
+        )
     await db.commit()
 
     return LoginResponse(
@@ -500,13 +520,16 @@ async def refresh_token(
     # issued at or before the revocation marker must fail. A fresh login
     # after the marker carries a newer iat and may refresh normally.
     issued_at = payload.get("iat")
-    if user_id and await blacklist_service.is_user_revoked(
-        user_id, issued_at=issued_at
-    ):
+    if user_id and await blacklist_service.is_user_revoked(user_id, issued_at=issued_at):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User sessions have been revoked",
         )
+
+    # Bind the signed tenant scope before resolving the refresh-token subject.
+    from app.core.deps import bind_token_rls_context
+
+    await bind_token_rls_context(db, payload)
 
     # Blacklist the used JTI
     if jti:
@@ -530,10 +553,18 @@ async def refresh_token(
 
     from app.services.session_tokens import create_access_token_for_user
 
+    role_names = {ur.role.name for ur in (user.roles or []) if ur.role}
+    privileged_roles = {"superadmin", "admin", "finance", "board", "security"}
+    mfa_verified = bool(mfa_auth and role_names.intersection(privileged_roles))
     new_access_token = await create_access_token_for_user(
-        db, user, mfa_authenticated=mfa_auth
+        db,
+        user,
+        mfa_authenticated=mfa_auth,
+        mfa_verified=mfa_verified,
     )
-    new_refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=mfa_auth)
+    new_refresh_token = create_refresh_token(
+        subject=str(user.id), mfa_authenticated=mfa_auth, estate_id=user.estate_id
+    )
 
     _set_auth_cookies(response, new_access_token, new_refresh_token)
 
@@ -790,6 +821,10 @@ async def mfa_login(
 
     assert_token_type(payload, "mfa")
 
+    from app.core.deps import bind_token_rls_context
+
+    await bind_token_rls_context(db, payload)
+
     jti = payload.get("jti")
     if jti and await blacklist_service.is_jti_blacklisted(jti):
         raise HTTPException(
@@ -816,6 +851,10 @@ async def mfa_login(
             detail="MFA not configured for this user",
         )
 
+    from app.core.deps import bind_user_rls_context
+
+    await bind_user_rls_context(db, user)
+
     # Verify code (decrypt stored TOTP seed if encrypted at rest)
     plaintext_secret = decrypt_sensitive_value(user.mfa_secret) or ""
     if not MFAService.verify_totp(plaintext_secret, login_data.code):
@@ -830,8 +869,12 @@ async def mfa_login(
                 risk_score=0.6,
             )
             await db.commit()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.error(
+                "auth_audit_write_failed",
+                action="auth.mfa_failed",
+                error=type(exc).__name__,
+            )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid MFA code",
@@ -846,8 +889,12 @@ async def mfa_login(
     pwd_flags = record_password_change_prompt(user)
     await db.commit()
 
-    access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
-    refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
+    access_token = await create_access_token_for_user(
+        db, user, mfa_authenticated=True, mfa_verified=True
+    )
+    refresh_token = create_refresh_token(
+        subject=str(user.id), mfa_authenticated=True, estate_id=user.estate_id
+    )
 
     _set_auth_cookies(response, access_token, refresh_token)
 
@@ -890,6 +937,9 @@ async def mfa_recover(
         ) from None
 
     assert_token_type(payload, "mfa")
+    from app.core.deps import bind_token_rls_context
+
+    await bind_token_rls_context(db, payload)
 
     jti = payload.get("jti")
     if jti and await blacklist_service.is_jti_blacklisted(jti):
@@ -916,6 +966,10 @@ async def mfa_recover(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Recovery not configured for this user",
         )
+
+    from app.core.deps import bind_user_rls_context
+
+    await bind_user_rls_context(db, user)
 
     # Verify backup code
     codes = user.backup_codes.get("codes", [])
@@ -948,8 +1002,12 @@ async def mfa_recover(
 
     from app.services.session_tokens import create_access_token_for_user
 
-    access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
-    refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
+    access_token = await create_access_token_for_user(
+        db, user, mfa_authenticated=True, mfa_verified=True
+    )
+    refresh_token = create_refresh_token(
+        subject=str(user.id), mfa_authenticated=True, estate_id=user.estate_id
+    )
 
     _set_auth_cookies(response, access_token, refresh_token)
 
@@ -1060,6 +1118,9 @@ async def webauthn_login_options(
         raise HTTPException(status_code=401, detail="Invalid token") from None
 
     assert_token_type(payload, "mfa")
+    from app.core.deps import bind_token_rls_context
+
+    await bind_token_rls_context(db, payload)
 
     jti = payload.get("jti")
     if jti and await blacklist_service.is_jti_blacklisted(jti):
@@ -1106,6 +1167,9 @@ async def webauthn_login_verify(
         raise HTTPException(status_code=401, detail="Invalid token") from None
 
     assert_token_type(payload, "mfa")
+    from app.core.deps import bind_token_rls_context
+
+    await bind_token_rls_context(db, payload)
 
     jti = payload.get("jti")
     if jti and await blacklist_service.is_jti_blacklisted(jti):
@@ -1130,6 +1194,10 @@ async def webauthn_login_verify(
     credential_id = verify_data.response["id"]
     if not user or not user.is_active or not user.webauthn_credentials:
         raise HTTPException(status_code=401, detail="No active credentials found")
+
+    from app.core.deps import bind_user_rls_context
+
+    await bind_user_rls_context(db, user)
 
     credential = next((c for c in user.webauthn_credentials if c["id"] == credential_id), None)
 
@@ -1165,8 +1233,12 @@ async def webauthn_login_verify(
 
     from app.services.session_tokens import create_access_token_for_user
 
-    access_token = await create_access_token_for_user(db, user, mfa_authenticated=True)
-    refresh_token = create_refresh_token(subject=str(user.id), mfa_authenticated=True)
+    access_token = await create_access_token_for_user(
+        db, user, mfa_authenticated=True, mfa_verified=True
+    )
+    refresh_token = create_refresh_token(
+        subject=str(user.id), mfa_authenticated=True, estate_id=user.estate_id
+    )
 
     _set_auth_cookies(response, access_token, refresh_token)
 

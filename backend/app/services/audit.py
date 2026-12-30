@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
+import structlog
 from fastapi import Request
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +13,8 @@ from app.core.limiter import get_client_ip
 from app.db.session import get_rls_estate_id
 from app.models.audit import AuditLog
 from app.models.user import User
+
+logger = structlog.get_logger()
 
 _SENSITIVE_AUDIT_KEYS = frozenset(
     {
@@ -194,8 +197,13 @@ class AuditService:
                 risk_score=risk_score,
                 estate_id=estate_id,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.error(
+                "audit_write_failed",
+                action=action,
+                resource_type=resource_type,
+                error=type(exc).__name__,
+            )
 
     @staticmethod
     def verify_entries_integrity(entries: Sequence[AuditLog]) -> bool:

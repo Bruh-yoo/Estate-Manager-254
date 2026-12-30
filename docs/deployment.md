@@ -6,16 +6,19 @@
 - **Verdict**: [NOT READY FOR STAGING] pending remediation verification.
 - **Liveness/Readiness**: `/ready` endpoint implemented for dependency health monitoring.
 - **CI Security**: Bandit, pip-audit, Trivy, and Gitleaks integrated as gating checks.
-- **DB Security**: Multi-role structure (admin vs app) implemented; TLS enforced in connection strings.
+- **DB Security**: Separate admin/app roles are configured; local Compose PostgreSQL has SSL disabled. Managed production DB TLS settings require environment-specific verification.
 - **Resource Limits**: Bounds applied to all containerized services.
 
 ### Current Environment Mapping
+
+This push-preparation branch is not yet committed or deployed. The application database is `estate_db` on host port 5434; tests and migration trials must use isolated `test_estate_db` on `postgres-test` host port 15433. Never target `estate_db` for tests.
 | Service | Verified Local Target | Notes |
 |---------|----------------------|-------|
-| Frontend | `http://localhost:4028` | Verified in Docker: `estate-manager-254-frontend` image, `next start`, Compose mapping `4028:4028`, no container volume mounts. Root `/` serves a client-side redirect to `/sign-up-login-screen`. Also verified via `npm run dev`. |
-| Backend | `http://localhost:8000` | API runtime path is defined via FastAPI; health endpoint verified 200 in the Compose stack. |
-| Database | local PostgreSQL service | Auth suite validated against the Postgres test DB |
-| Redis | `redis://localhost:6379` | Required for backend runtime context |
+| Frontend | `http://localhost:4028` | Local Compose loopback port; check running image digest before claiming current source is deployed. |
+| Backend | `http://localhost:8000` | `/ready` checks Postgres and Redis; `/health` is liveness only. |
+| Database | application database | Published on loopback port 5434; do not use `estate_db` for tests. |
+| Test database | `test_estate_db` | Dedicated `postgres-test` service, published on loopback port 15433 in the override. |
+| Redis | `redis://localhost:6380` | Required by backend runtime and Celery. |
 
 ## Overview
 
@@ -46,11 +49,11 @@ cd Estate-Manager-254
 # Create environment file
 cp .env.example .env
 
-# Start all services
-docker-compose up -d
+# Start local services with the explicit Compose project name
+docker compose -p estate-rebuild up --pull always -d
 
-# Run database migrations
-docker-compose exec backend alembic upgrade head
+# The migrate service is configured to run Alembic during Compose startup.
+# Do not run migrations against an existing database without review and approval.
 
 # Access the services
 # Backend API:   http://localhost:8000
@@ -63,8 +66,9 @@ docker-compose exec backend alembic upgrade head
 
 | Service | Port | Description |
 |---------|------|-------------|
-| postgres | 5432 | PostgreSQL database |
-| redis | 6379 | Redis cache and queue |
+| postgres | 5434 (host) | Application PostgreSQL database; never target for tests |
+| postgres-test | 15433 (host) | Dedicated Postgres test database (`test_estate_db`) |
+| redis | 6380 (host) | Redis cache and queue |
 | backend | 8000 | FastAPI backend |
 | frontend | 4028 | Next.js frontend |
 | worker | - | Celery background worker |
@@ -79,41 +83,42 @@ Create a `.env` file with the following variables:
 ```bash
 # Database — Primary Admin
 POSTGRES_USER=estate_admin
-POSTGRES_PASSWORD=your-strong-password
+POSTGRES_PASSWORD=
 POSTGRES_DB=estate_db
 
 # Database — Application Role (Least Privilege)
 APP_DB_USER=estate_app
-APP_DB_PASSWORD=your-app-password
-DATABASE_URL=postgresql+asyncpg://estate_app:your-app-password@postgres:5432/estate_db?ssl=require
+APP_DB_PASSWORD=
+DATABASE_URL=postgresql+asyncpg://estate_app:<APP_DB_PASSWORD>@postgres:5432/estate_db
+# Local Compose DB does not use SSL. Use provider-required TLS settings only for a managed DB.
 
 # Redis
 REDIS_URL=redis://redis:6379/0
 
 # Security (Min 32 chars, RS256 enforced)
-SECRET_KEY=your-32-char-secret-key-here
-JWT_SECRET_KEY=your-32-char-jwt-secret-here
+SECRET_KEY=
+JWT_SECRET_KEY=
 JWT_ALGORITHM=RS256
 
 # M-PESA
-MPESA_CONSUMER_KEY=your-consumer-key
-MPESA_CONSUMER_SECRET=your-consumer-secret
-MPESA_BUSINESS_SHORTCODE=your-shortcode
-MPESA_PASSKEY=your-passkey
+MPESA_CONSUMER_KEY=
+MPESA_CONSUMER_SECRET=
+MPESA_BUSINESS_SHORTCODE=
+MPESA_PASSKEY=
 MPESA_CALLBACK_URL=https://api.estatemanager.co.ke/api/v1/webhooks/mpesa
 
 # OpenAI
-OPENAI_API_KEY=your-openai-api-key
+OPENAI_API_KEY=
 
 # Email
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
-SMTP_USER=your-email@gmail.com
-SMTP_PASSWORD=your-app-password
+SMTP_USER=
+SMTP_PASSWORD=
 
 # Twilio
-TWILIO_ACCOUNT_SID=your-account-sid
-TWILIO_AUTH_TOKEN=your-auth-token
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
 TWILIO_PHONE_NUMBER=+1234567890
 ```
 
@@ -140,11 +145,11 @@ Required environment variables for production:
 
 ```bash
 # Database
-DATABASE_URL=postgresql+asyncpg://user:password@postgres:5432/estate_db
+DATABASE_URL=
 
 # Security
-SECRET_KEY=<your-secret-key>
-JWT_SECRET_KEY=<your-jwt-secret>
+SECRET_KEY=<inject-from-secret-manager>
+JWT_SECRET_KEY=<inject-from-secret-manager>
 
 # External Services
 MPESA_CONSUMER_KEY=<your-key>
@@ -181,9 +186,9 @@ The repository keeps test automation in [`.github/workflows/ci.yml`](../.github/
 
 | Job | Workflow | Trigger | What it does |
 |-----|----------|---------|-------------|
-| `backend-test` | `ci.yml` | push/PR | Runs flake8, mypy, pytest with coverage gate (80% minimum); uploads to Codecov |
+| `backend-test` | `ci.yml` | push/PR | Runs lint, mypy, Postgres-backed pytest and a coverage threshold defined in the workflow; uploads coverage to Codecov |
 | `frontend-test` | `ci.yml` | push/PR | `npm ci`, ESLint, Jest |
-| `build-and-push` | `cd.yml` | push to `master` | Builds Docker images with digest tracking |
+| `build-and-push` | `cd.yml` | push to `master` | Builds and pushes images; inspect the specific Actions run before claiming success |
 | `deploy` | `cd.yml` | push to `master` | Runs the gated deployment steps, including security scans and health-gated promotion/rollback |
 
 > Note: the repository default branch is `master`, and the current `cd.yml` workflow is configured to trigger on `master`. Historical docs that reference `main` are stale; this is a clear `main`-vs-`master` mismatch to keep in mind during rollout.
@@ -244,21 +249,15 @@ Logs are output in JSON format for easy parsing:
 
 ### Database Backup
 
-```bash
-# Create backup
-docker exec estate-postgres pg_dump -U estate_admin estate_db > backup.sql
-
-# Restore backup
-docker exec -i estate-postgres psql -U estate_admin estate_db < backup.sql
-```
+Use an approved secret-injection method for database credentials. Do not put passwords in command arguments, shell history, or committed scripts. Before any restore, verify the target database identity and obtain operator approval. Backup/restore automation is not verified by this guide.
 
 ### Automated Backups
 
 Configure cron job for daily backups:
 
 ```bash
-# Daily backup at 2 AM
-0 2 * * * docker exec estate-postgres pg_dump -U estate_admin estate_db > /backups/estate_$(date +%Y%m%d).sql
+# No scheduled backup command is verified here. Configure credentials through an approved
+# secret mechanism and validate a restore before enabling automated backups.
 ```
 
 ### File Storage
@@ -286,11 +285,8 @@ MinIO provides S3-compatible storage for documents. Configure lifecycle policies
 ### Horizontal Scaling
 
 ```bash
-# Scale backend services
-docker-compose up -d --scale backend=3
-
-# Scale Celery workers
-docker-compose up -d --scale worker=2
+# Scaling guidance only: the current Compose file uses fixed container_name values,
+# so scaling those services requires reviewed Compose changes first.
 ```
 
 ### Database
@@ -311,8 +307,8 @@ docker-compose up -d --scale worker=2
 
 ### Container Security
 
-- All services run as non-root users
-- Read-only root filesystem where possible
+- Frontend runner is non-root; verify each other image's runtime user separately
+- Use read-only root filesystems where supported
 - Security scanning in CI/CD pipeline
 - Regular base image updates
 

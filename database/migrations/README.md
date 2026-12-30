@@ -19,6 +19,20 @@ This directory documents the database migration strategy for Estate Manager. The
 
 ## Migration Strategy
 
+### Current push-preparation notes
+
+- Application DB: `estate_db`; do not use it for tests or migration trials.
+- Test/migration trial DB: dedicated Compose `postgres-test` service, database `test_estate_db`.
+- The local DB reports Alembic revision `019_audit_log_missing_columns`; migration file 019 is untracked in Git and must be reviewed/tracked before release.
+- No migration was applied during this preparation. Fresh-database migration and rollback remain unverified; run trials only against an isolated disposable PostgreSQL test database.
+
+### Current release-preparation notes
+
+- Use the `estate-rebuild` Compose project and confirm the intended database before migration work.
+- Tests and disposable migration trials must use the dedicated `postgres-test` service/database (`test_estate_db`), never `estate_db`.
+- The local database reports Alembic revision `019_audit_log_missing_columns`; migration 019 is currently untracked in Git and must be reviewed/tracked before a push.
+- Focused Postgres tests passed against `test_estate_db`; full schema parity remains unverified. Never test against `estate_db`.
+
 ### Source of Truth
 
 All database migrations are managed by **Alembic** in the `backend/alembic/` directory. This ensures:

@@ -11,9 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @pytest.mark.asyncio
-async def test_privileged_user_without_mfa_flag_is_blocked(
-    client: AsyncClient, db: AsyncSession
-):
+async def test_privileged_user_without_mfa_flag_is_blocked(client: AsyncClient, db: AsyncSession):
     """F-05: A privileged user whose token lacks mfa_auth=True must get 403.
 
     This covers the gap where mfa_enabled=False was previously a pass-through.
@@ -25,6 +23,7 @@ async def test_privileged_user_without_mfa_flag_is_blocked(
 
     from app.core.security import create_access_token, get_password_hash
     from app.models.user import Role, User, UserRole
+
     result = await db.execute(select(Role).where(Role.name == "admin"))
     role = result.scalar_one_or_none()
     if not role:
@@ -60,18 +59,16 @@ async def test_privileged_user_without_mfa_flag_is_blocked(
         "/api/v1/members",
         headers={"Authorization": f"Bearer {token_without_mfa}"},
     )
-    assert response.status_code == 403, (
-        f"Expected 403 for privileged user without mfa_auth, got {response.status_code}"
-    )
-    assert "MFA" in response.text or "mfa" in response.text.lower(), (
-        "Expected MFA-related error message"
-    )
+    assert (
+        response.status_code == 403
+    ), f"Expected 403 for privileged user without mfa_auth, got {response.status_code}"
+    assert (
+        "MFA" in response.text or "mfa" in response.text.lower()
+    ), "Expected MFA-related error message"
 
 
 @pytest.mark.asyncio
-async def test_privileged_user_with_mfa_flag_is_allowed(
-    client: AsyncClient, db: AsyncSession
-):
+async def test_privileged_user_with_mfa_flag_is_allowed(client: AsyncClient, db: AsyncSession):
     """F-05 happy path: A privileged user with mfa_auth=True must pass through normally."""
     import uuid
 
@@ -79,6 +76,7 @@ async def test_privileged_user_with_mfa_flag_is_allowed(
 
     from app.core.security import create_access_token, get_password_hash
     from app.models.user import Role, User, UserRole
+
     result = await db.execute(select(Role).where(Role.name == "admin"))
     role = result.scalar_one_or_none()
     if not role:
@@ -122,9 +120,176 @@ async def test_privileged_user_with_mfa_flag_is_allowed(
     # Either is acceptable — we just must NOT get a 403 with "MFA" in the message
     assert response.status_code != 401, "Should not be 401 (token is valid)"
     if response.status_code == 403:
-        assert "MFA" not in response.text, (
-            "FAIL: privileged user with mfa_auth=True was blocked by MFA check"
+        assert (
+            "MFA" not in response.text
+        ), "FAIL: privileged user with mfa_auth=True was blocked by MFA check"
+
+
+@pytest.mark.asyncio
+async def test_shared_access_token_issuer_registers_mfa_state(db: AsyncSession):
+    import uuid
+    from unittest.mock import patch
+
+    from sqlalchemy import select
+
+    from app.core.security import create_access_token, decode_token, get_password_hash
+    from app.models.user import Role, User, UserRole
+    from app.services.mfa_state import mfa_state_service
+    from app.services.session_tokens import create_access_token_for_user
+
+    role = (await db.execute(select(Role).where(Role.name == "admin"))).scalar_one_or_none()
+    if role is None:
+        role = Role(name="admin", description="Administrator", is_system_role=True)
+        db.add(role)
+        await db.flush()
+    user = User(
+        email=f"mfa_issuer_{uuid.uuid4().hex[:8]}@example.com",
+        password_hash=get_password_hash("test-password-123"),
+        first_name="MFA",
+        last_name="Issuer",
+        is_active=True,
+        mfa_enabled=True,
+    )
+    db.add(user)
+    await db.flush()
+    db.add(UserRole(user_id=user.id, role_id=role.id))
+    await db.commit()
+    await db.refresh(user)
+
+    generated_token = create_access_token(subject=str(user.id), mfa_authenticated=True)
+    with patch("app.services.session_tokens.create_access_token", return_value=generated_token):
+        issued = await create_access_token_for_user(db, user, mfa_verified=True)
+
+    issued_jti = decode_token(issued)["jti"]
+    assert await mfa_state_service.is_mfa_authenticated(issued_jti)
+
+
+@pytest.mark.asyncio
+async def test_shared_access_token_issuer_does_not_mark_password_login_verified(
+    db: AsyncSession,
+):
+    import uuid
+    from unittest.mock import patch
+
+    from sqlalchemy import select
+
+    from app.core.security import create_access_token, decode_token, get_password_hash
+    from app.models.user import Role, User, UserRole
+    from app.services.mfa_state import mfa_state_service
+    from app.services.session_tokens import create_access_token_for_user
+
+    role = (await db.execute(select(Role).where(Role.name == "member"))).scalar_one_or_none()
+    if role is None:
+        role = Role(name="member", description="Member", is_system_role=True)
+        db.add(role)
+        await db.flush()
+    user = User(
+        email=f"plain_issuer_{uuid.uuid4().hex[:8]}@example.com",
+        password_hash=get_password_hash("test-password-123"),
+        first_name="Plain",
+        last_name="Login",
+        is_active=True,
+    )
+    db.add(user)
+    await db.flush()
+    db.add(UserRole(user_id=user.id, role_id=role.id))
+    await db.commit()
+    await db.refresh(user)
+
+    generated_token = create_access_token(subject=str(user.id), mfa_authenticated=False)
+    with patch("app.services.session_tokens.create_access_token", return_value=generated_token):
+        issued = await create_access_token_for_user(
+            db, user, mfa_authenticated=False, mfa_verified=False
         )
+
+    issued_jti = decode_token(issued)["jti"]
+    assert not await mfa_state_service.is_mfa_authenticated(issued_jti)
+
+
+@pytest.mark.asyncio
+async def test_shared_access_token_issuer_registers_completed_mfa_state(db: AsyncSession):
+    import uuid
+    from unittest.mock import patch
+
+    from sqlalchemy import select
+
+    from app.core.security import create_access_token, decode_token, get_password_hash
+    from app.models.user import Role, User, UserRole
+    from app.services.mfa_state import mfa_state_service
+    from app.services.session_tokens import create_access_token_for_user
+
+    role = (await db.execute(select(Role).where(Role.name == "admin"))).scalar_one_or_none()
+    if role is None:
+        role = Role(name="admin", description="Administrator", is_system_role=True)
+        db.add(role)
+        await db.flush()
+    user = User(
+        email=f"mfa_state_{uuid.uuid4().hex[:8]}@example.com",
+        password_hash=get_password_hash("test-password-123"),
+        first_name="MFA",
+        last_name="State",
+        is_active=True,
+        mfa_enabled=True,
+    )
+    db.add(user)
+    await db.flush()
+    db.add(UserRole(user_id=user.id, role_id=role.id))
+    await db.commit()
+    await db.refresh(user)
+
+    generated_token = create_access_token(subject=str(user.id), mfa_authenticated=True)
+    with patch("app.services.session_tokens.create_access_token", return_value=generated_token):
+        issued_token = await create_access_token_for_user(db, user, mfa_verified=True)
+
+    issued_jti = decode_token(issued_token)["jti"]
+    assert await mfa_state_service.is_mfa_authenticated(issued_jti)
+
+
+@pytest.mark.asyncio
+async def test_session_token_issuer_registers_only_verified_mfa_state(db: AsyncSession):
+    import uuid
+    from unittest.mock import patch
+
+    from sqlalchemy import select
+
+    from app.core.security import create_access_token, decode_token, get_password_hash
+    from app.models.user import Role, User, UserRole
+    from app.services.mfa_state import mfa_state_service
+    from app.services.session_tokens import create_access_token_for_user
+
+    role = (await db.execute(select(Role).where(Role.name == "member"))).scalar_one_or_none()
+    if role is None:
+        role = Role(name="member", description="Member", is_system_role=True)
+        db.add(role)
+        await db.flush()
+    user = User(
+        email=f"token-state-{uuid.uuid4().hex[:8]}@example.com",
+        password_hash=get_password_hash("test-password-123"),
+        first_name="Token",
+        last_name="State",
+        is_active=True,
+    )
+    db.add(user)
+    await db.flush()
+    db.add(UserRole(user_id=user.id, role_id=role.id))
+    await db.commit()
+    await db.refresh(user)
+
+    async def issue(verified: bool) -> str:
+        token = create_access_token(
+            subject=str(user.id), mfa_authenticated=verified, estate_id=user.estate_id
+        )
+        with patch("app.services.session_tokens.create_access_token", return_value=token):
+            return await create_access_token_for_user(
+                db, user, mfa_authenticated=verified, mfa_verified=verified
+            )
+
+    plain_token = await issue(False)
+    verified_token = await issue(True)
+    plain_jti = str(decode_token(plain_token)["jti"])
+    verified_jti = str(decode_token(verified_token)["jti"])
+    assert not await mfa_state_service.is_mfa_authenticated(plain_jti)
+    assert await mfa_state_service.is_mfa_authenticated(verified_jti)
 
 
 @pytest.mark.asyncio
@@ -138,6 +303,7 @@ async def test_non_privileged_user_without_mfa_flag_is_allowed(
 
     from app.core.security import create_access_token, get_password_hash
     from app.models.user import Role, User, UserRole
+
     result = await db.execute(select(Role).where(Role.name == "member"))
     role = result.scalar_one_or_none()
     if not role:
@@ -170,6 +336,6 @@ async def test_non_privileged_user_without_mfa_flag_is_allowed(
     # Should not be blocked by MFA (may be 403 for missing permission, not MFA)
     assert response.status_code != 401
     if response.status_code == 403:
-        assert "MFA" not in response.text, (
-            "FAIL: non-privileged member was blocked by MFA enforcement"
-        )
+        assert (
+            "MFA" not in response.text
+        ), "FAIL: non-privileged member was blocked by MFA enforcement"

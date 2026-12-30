@@ -9,31 +9,17 @@ This deployment targets the **SilverBirch Estate** tenant with branding and Phas
 
 ## Database
 
-### One-shot push to backend (recommended)
+### Provisioning safety
 
-Creates/updates staff + Excel plot-owner accounts and regenerates a **local** account pack (gitignored):
+The one-shot provision script can run migrations, seed accounts, import workbooks, and export credential material. Inspect the script and confirm the target database before running it. Its seed step requires `SEED_DEFAULT_PASSWORD`, refuses an unset/blank value, never prints the password, and does not reset passwords on existing accounts.
 
-```bash
-cd backend && python3 scripts/provision_silverbirch_backend.py
-```
-
-Output directory (do not commit): `SilverBirch_accounts/` (MD + Word + CSV with credentials)
+The generated `SilverBirch_accounts/` directory contains local credential material and must not be committed. Run provisioning only after an explicit database-target and data-preservation review. Provisioning was not run or verified in this push-preparation work.
 
 ### Step-by-step
 
-1. Run migrations (includes `010_estate_branding`):
-
-   ```bash
-   cd backend && alembic upgrade head
-   ```
-
-2. Seed the tenant and users:
-
-   ```bash
-   cd backend && python3 scripts/seed_silverbirch.py
-   ```
-
-   Override default password: `SEED_DEFAULT_PASSWORD='your-secret' python3 scripts/seed_silverbirch.py`
+1. Review the current Alembic head and target database. Do not run migrations on the application database as a test; trial migrations belong on an isolated disposable PostgreSQL database.
+2. Check that the required roles (`admin`, `finance`, `board`, `security`, `member`) exist.
+3. Confirm the local database is approved for seeding. Set `SEED_DEFAULT_PASSWORD` securely in your own PowerShell session, run `python3 scripts/seed_silverbirch.py` from `backend/`, then clear the variable. The seed refuses an unset/blank value; it sets passwords only on newly created users.
 
 ### Seeded accounts (estate `SILVERBIRCH`)
 
@@ -45,7 +31,7 @@ Output directory (do not commit): `SilverBirch_accounts/` (MD + Word + CSV with 
 | security@silverbirch.estate | security |
 | resident@silverbirch.estate | member |
 
-Staff seed password: set `SEED_DEFAULT_PASSWORD` (see `scripts/seed_silverbirch.py`).
+The seed script requires `SEED_DEFAULT_PASSWORD`; it never prints the value and never resets existing passwords. Remove the environment variable from your shell after seeding. No seed run is claimed by this documentation update.
 
 After login with a temporary default password, the portal prompts for a password reset (**up to 3 times**). After the 3rd prompt the change is mandatory — other API routes return 403 until `POST /auth/change-password` succeeds.
 
@@ -70,7 +56,7 @@ Vacant / unsold inventory accounts stay **inactive** (no login). Staff seed emai
 | security | Security portal | Cameras, incidents, visitors / gate |
 | member | Member portal | Own profile, payments/contributions, owned plots, visitor registration |
 
-Enforcement: JWT `roles` + DB permissions on the API; Next.js middleware + Sidebar + `RequireRole` on the UI. After login, users land on their role home (not always the admin dashboard). Privileged roles require MFA unless `SKIP_PRIVILEGED_MFA_ENROLLMENT=true` in local `.env`.
+Enforcement: JWT `roles` + DB permissions on the API; Next.js middleware + Sidebar + `RequireRole` on the UI. Privileged role requests require both the MFA claim and server-side JTI verification. MFA token issuance changes are being tested against PostgreSQL before release; the enrollment-skip setting does not waive server-side verification.
 
 3. Import the consolidated contributions workbook (place file under `Excel_files/`):
 

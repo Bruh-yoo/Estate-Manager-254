@@ -17,13 +17,16 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.lock.txt
 
 
 # Production stage
-FROM dhi.io/python:3.11.16-debian13
+FROM python:3.11-slim
 
 WORKDIR /app
 
-# Copy installed Python packages. Invoke modules with python3 because the DHI
-# runtime does not provide the builder's /usr/local/bin/python shebang target.
-COPY --from=builder /install/lib/python3.11/site-packages /usr/lib/python3.11/site-packages
+# Install runtime dependencies (libpq for asyncpg/psycopg2)
+RUN apt-get update && apt-get install -y --no-install-recommends libpq5 ca-certificates && rm -rf /var/lib/apt/lists/*
+
+# Copy installed Python packages from the builder stage
+COPY --from=builder /install/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /install/bin /usr/local/bin
 
 # Copy application code
 COPY --chown=65532:65532 backend/app ./app

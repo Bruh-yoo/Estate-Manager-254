@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.security import get_password_hash
+from app.db.session import apply_rls_estate_context
 from app.models.user import Role, User, UserRole
 from app.schemas.auth import RegisterRequest
 from app.services.audit import AuditService
@@ -210,9 +211,7 @@ class UserService:
         if not user:
             return None
 
-        old_values = {
-            field: getattr(user, field) for field in user_data if hasattr(user, field)
-        }
+        old_values = {field: getattr(user, field) for field in user_data if hasattr(user, field)}
 
         for field, value in user_data.items():
             if hasattr(user, field) and field != "id":

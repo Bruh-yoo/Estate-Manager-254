@@ -2,20 +2,9 @@
 
 A modern Next.js application built with TypeScript and Tailwind CSS for the Estate Manager platform.
 
-## Verified Runtime
+## Push-preparation checks
 
-The frontend is verified running both locally and in Docker:
-
-- **Local dev server**: `npm run dev` → `http://localhost:4028` (`✓ Ready in 2.0s`)
-- **Docker (production pattern)**: `estate-manager-254-frontend` image,
-  `next start` on container port 4028, Compose mapping `4028:4028`.
-  Verified 2026-09-21:
-  - Root route `/` returns HTTP 200 and serves a client-side `RouteRedirect`
-    to `/sign-up-login-screen` (defined in `src/app/page.tsx`).
-  - `/sign-up-login-screen` returns HTTP 200.
-  - The container has **no volume mounts** (`Mounts: []`) — it runs the
-    filesystem baked into the image.
-  - Verified image build ID: `ocuCUVkIv9Jj19ThYqTsH`.
+On `rebuild/clean-env`, the full frontend Jest suite passed (59 tests), TypeScript type-check passed, Next.js production build passed, and full workspace ESLint passed. The running Compose frontend image was not rebuilt or restarted; verify its digest before claiming it contains this source.
 
 ## 🚀 Features
 
@@ -110,7 +99,7 @@ The frontend runs in Docker via docker-compose:
 - **Image**: `estate-manager-254-frontend`, built from `frontend/Dockerfile`
   (multi-stage: deps → `npm run build` → runner on `node:20-alpine`).
 - **Server**: `next start -p 4028` (production server, not dev mode).
-- **Port mapping**: `4028:4028`.
+- **Port mapping**: `127.0.0.1:4028:4028` in the local Compose configuration.
 - **No volume mounts**: the production container intentionally runs the exact
   filesystem baked into the image. The previous `./frontend:/app` bind mount
   and `/app/.next` / `/app/node_modules` anonymous volumes were removed
@@ -119,8 +108,8 @@ The frontend runs in Docker via docker-compose:
   rebuild). Do not reintroduce them.
 - **Rebuild flow after source changes**:
   ```powershell
-  docker compose build frontend
-  docker compose up -d --force-recreate frontend
+  docker compose -p estate-rebuild build frontend
+  docker compose -p estate-rebuild up --pull always -d --force-recreate frontend
   ```
   No `--renew-anon-volumes` flag is needed anymore (no anonymous volumes exist).
 

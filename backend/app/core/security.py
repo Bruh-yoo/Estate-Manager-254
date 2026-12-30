@@ -52,6 +52,7 @@ except Exception:
 # OAuth2 Configuration
 # =========================================================================
 
+
 class OAuth2PasswordBearerOrCookie:
     """Accept JWT from Authorization header or HttpOnly ``access_token`` cookie."""
 
@@ -77,9 +78,7 @@ class OAuth2PasswordBearerOrCookie:
         )
 
 
-oauth2_scheme = OAuth2PasswordBearerOrCookie(
-    token_url=f"{settings.API_V1_STR}/auth/login"
-)
+oauth2_scheme = OAuth2PasswordBearerOrCookie(token_url=f"{settings.API_V1_STR}/auth/login")
 
 
 # =========================================================================
@@ -212,9 +211,7 @@ def create_access_token(
     if expires_delta:
         expire = datetime.now(UTC) + expires_delta
     else:
-        expire = datetime.now(UTC) + timedelta(
-            minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
-        )
+        expire = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
 
     to_encode: dict[str, object] = {
         "exp": expire,
@@ -249,6 +246,7 @@ def create_refresh_token(
     subject: str,
     mfa_authenticated: bool = False,
     device_id: str | None = None,
+    estate_id: int | None = None,
 ) -> str:
     """Create a JWT refresh token with RS256."""
     expire = datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
@@ -266,11 +264,13 @@ def create_refresh_token(
 
     if device_id:
         to_encode["device_id"] = device_id
+    if estate_id is not None:
+        to_encode["estate_id"] = estate_id
 
     return _encode_jwt(to_encode)
 
 
-def create_mfa_token(subject: str) -> str:
+def create_mfa_token(subject: str, estate_id: int | None = None) -> str:
     """Create a short-lived token for MFA challenge or enrollment."""
     expire = datetime.now(UTC) + timedelta(minutes=5)
 
@@ -282,12 +282,16 @@ def create_mfa_token(subject: str) -> str:
         "iss": "estatemanager.co.ke",
         "aud": "estatemanager-api",
     }
+    if estate_id is not None:
+        to_encode["estate_id"] = estate_id
 
     return _encode_jwt(to_encode)
 
 
 def create_password_reset_token(
-    subject: str, expires_delta: timedelta | None = None
+    subject: str,
+    expires_delta: timedelta | None = None,
+    estate_id: int | None = None,
 ) -> str:
     """Create a short-lived, single-use password-reset token."""
     if expires_delta:
@@ -303,6 +307,8 @@ def create_password_reset_token(
         "iss": "estatemanager.co.ke",
         "aud": "estatemanager-api",
     }
+    if estate_id is not None:
+        to_encode["estate_id"] = estate_id
 
     return _encode_jwt(to_encode)
 

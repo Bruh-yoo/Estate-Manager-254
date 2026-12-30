@@ -19,6 +19,7 @@ from app.core.security import (
     decode_token,
     get_password_hash,
 )
+from app.core.deps import bind_token_rls_context
 from app.db.session import get_db
 from app.models.user import User
 from app.services.audit import AuditService
@@ -29,17 +30,20 @@ router = APIRouter()
 
 class PasswordResetRequest(BaseModel):
     """Request password reset by email."""
+
     email: EmailStr
 
 
 class PasswordReset(BaseModel):
     """Reset password with token."""
+
     token: str
     new_password: str = Field(..., min_length=8, max_length=128)
 
 
 class PasswordChange(BaseModel):
     """Change password for authenticated user."""
+
     current_password: str
     new_password: str = Field(..., min_length=8, max_length=128)
 
@@ -66,6 +70,7 @@ async def request_password_reset(
     reset_token = create_password_reset_token(
         subject=str(user.id),
         expires_delta=timedelta(hours=1),
+        estate_id=user.estate_id,
     )
 
     # Send email with reset link
@@ -111,6 +116,7 @@ async def reset_password(
         ) from None
 
     assert_token_type(payload, "password_reset")
+    await bind_token_rls_context(db, payload)
 
     jti = payload.get("jti")
     user_id_raw = payload.get("sub")
@@ -136,9 +142,9 @@ async def reset_password(
             detail="Reset token already used",
         )
 
-    # 3. Load user
-    result = await db.execute(select(User).where(User.id == user_uuid))
-    user = result.scalar_one_or_none()
+    # 3. Load user under the signed token's tenant context.
+    user_result = await db.execute(select(User).where(User.id == user_uuid))
+    user = user_result.scalar_one_or_none()
 
     if not user or not user.is_active:
         raise HTTPException(
@@ -183,8 +189,14 @@ async def reset_password(
             request=request,
             risk_score=0.4,
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        import structlog
+
+        structlog.get_logger(__name__).error(
+            "auth_audit_write_failed",
+            action="auth.password_reset",
+            error=type(exc).__name__,
+        )
 
     await db.commit()
 

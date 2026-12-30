@@ -1,4 +1,4 @@
-"""Alembic environment configuration."""
+﻿"""Alembic environment configuration."""
 
 from logging.config import fileConfig
 
@@ -7,7 +7,9 @@ from sqlalchemy import engine_from_config, pool
 from alembic import context
 
 # Import the Base from our app
-from app.db.session import Base
+from app.db.base import Base
+import app.models
+from app.models import communications, gate
 
 # this is the Alembic Config object
 config = context.config
