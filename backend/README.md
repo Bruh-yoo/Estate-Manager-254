@@ -35,9 +35,7 @@ The backend runtime path is now verified against the PostgreSQL-backed async ses
 pip install -r requirements.lock.txt -r requirements-dev.txt
 
 # Set the required environment variables for local runtime
-$env:SECRET_KEY="dev-secret-key-do-not-use-in-production-2024"
-$env:JWT_SECRET_KEY="dev-jwt-secret-key-do-not-use-in-production-2024"
-$env:DATABASE_URL="postgresql+asyncpg://estate_user:estate_password@localhost:5432/estate_db"
+# Supply runtime database settings from an untracked local environment file; test runs require TEST_DATABASE_URL.
 $env:REDIS_URL="redis://localhost:6379"
 $env:ENVIRONMENT="development"
 $env:DEBUG="true"
@@ -51,25 +49,18 @@ uvicorn app.main:app --reload
 
 ### Testing
 
-```bash
-# Run the full test suite against the Postgres-backed test DB
-$env:DATABASE_URL="postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db"
-pip install -r requirements.lock.txt -r requirements-dev.txt
-python -m pytest tests/ -q
+Backend tests require an explicit `TEST_DATABASE_URL` targeting the dedicated `test_estate_db` service with the restricted `estate_test_runner` role. The test harness never falls back to `DATABASE_URL`, SQLite, or an automatically created database. Before creating tables, it verifies the database identity, role privileges, access to other databases, and that the public schema is empty. Tests must not run against the estate database.
 
-# Run tests with coverage
-pytest --cov=app --cov-report=html
+Set `TEST_DATABASE_URL` only after the dedicated test database role has been provisioned and independently verified. The CI workflow creates a restricted role in its ephemeral PostgreSQL service.
+
+```powershell
+python -m pytest tests/ -q
+pytest --cov=app --cov-report=html --cov-fail-under=80
 ```
 
 ### Local PostgreSQL Test Database
 
-The backend tests expect a Postgres database named `test_estate_db`. The verification path used the local service and confirmed the async session fix under the real Postgres DB URL.
-
-If you prefer a lightweight fallback for quick iteration, set:
-
-```bash
-$env:PYTEST_ALLOW_SQLITE="1"
-```
+For local runs, execute tests only from the backend container against the dedicated `postgres-test` service. Do not copy the estate database URL or credentials into `TEST_DATABASE_URL`.
 
 ### API Documentation
 

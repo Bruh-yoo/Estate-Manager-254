@@ -13,17 +13,14 @@ SQLite fallback is intentionally disabled in CI to prevent silent test failures.
 import asyncio
 import os
 from collections.abc import AsyncGenerator
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import urlparse
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import StaticPool
 
 from app.core.config import settings
-from app.db.session import Base, get_db
-from app.main import app
 
 # Enforce strict Zero-Trust MFA posture during pytest regardless of local .env
 settings.SKIP_PRIVILEGED_MFA_ENROLLMENT = False
@@ -60,61 +57,36 @@ TEST_USER_PASSWORD = os.getenv("TEST_USER_PASSWORD", "testpassword123")
 # Detect CI environments
 IS_CI_ENVIRONMENT = bool(os.getenv("CI") or os.getenv("GITHUB_ACTIONS") or os.getenv("GITLAB_CI"))
 
-# Check for dangerous SQLite fallback attempt in CI
-if IS_CI_ENVIRONMENT and os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1":
-    raise RuntimeError(
-        "[FATAL] PYTEST_ALLOW_SQLITE=1 is NOT ALLOWED in CI environments.\n"
-        "Reason: SQLite behavior differs from PostgreSQL (async, transactions, isolation).\n"
-        "This would cause tests to pass in CI but fail in production.\n"
-        "Fix: Ensure CI workflow sets DATABASE_URL to point to a real Postgres instance.\n"
-        "See: .github/workflows/ci.yml (backend-test service must have postgres service)"
-    )
-
-# For local development ONLY, allow explicit SQLite opt-in
-if os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1" and not IS_CI_ENVIRONMENT:
-    settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
-
 # =========================================================================
 # Test Database Configuration
 # =========================================================================
 
-_test_url = str(settings.DATABASE_URL) if settings.DATABASE_URL else ""
-allow_sqlite_local = os.getenv("PYTEST_ALLOW_SQLITE", "").lower() == "1"
+TEST_DATABASE_NAME = "test_estate_db"
+TEST_DATABASE_ROLE = "estate_test_runner"
 
-if not _test_url:
-    if IS_CI_ENVIRONMENT:
-        # In CI, this is a fatal error
+
+def _validate_test_database_url() -> str:
+    """Require the dedicated test service and restricted test role."""
+    raw_url = os.getenv("TEST_DATABASE_URL")
+    if not raw_url:
         raise ValueError(
-            "[FATAL] DATABASE_URL environment variable is not set.\n"
-            "In CI, DATABASE_URL MUST be provided by the workflow configuration.\n"
-            "See .github/workflows/ci.yml for required Postgres service setup.\n"
-            "SQLite fallback is explicitly disabled in CI."
-        )
-    elif not allow_sqlite_local:
-        # In local dev, offer clear guidance
-        raise ValueError(
-            "DATABASE_URL environment variable is required.\n"
-            "Options:\n"
-            "  1. Set DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/test_db\n"
-            "  2. Run: docker-compose up postgres-test\n"
-            "     Then: export DATABASE_URL='postgresql+asyncpg://test_user:test_password@localhost:5433/test_estate_db'\n"
-            "  3. For quick local iteration ONLY (not recommended): export PYTEST_ALLOW_SQLITE=1"
+            "TEST_DATABASE_URL is required; tests never fall back to DATABASE_URL or SQLite."
         )
 
-if _test_url:
-    if _test_url.startswith("sqlite"):
-        # SQLite URLs (e.g sqlite+aiosqlite:///:memory:) are fragile
-        # when passed through urlparse/urlunparse - preserve as-is.
-        test_url = _test_url
-    else:
-        parsed = urlparse(_test_url)
-        db_name = parsed.path.lstrip("/")
-        if db_name == "estate_db" or db_name == "test_estate_db":
-            parsed = parsed._replace(path="/test_estate_db")
-        test_url = urlunparse(parsed)
-else:
-    # Fallback to in-memory SQLite only if explicitly allowed AND not in CI
-    test_url = "sqlite+aiosqlite:///:memory:"
+    parsed = urlparse(raw_url)
+    expected_host = "127.0.0.1" if IS_CI_ENVIRONMENT else "postgres-test"
+    if (
+        parsed.scheme != "postgresql+asyncpg"
+        or parsed.hostname != expected_host
+        or parsed.port != 5432
+        or parsed.path != f"/{TEST_DATABASE_NAME}"
+        or parsed.username != TEST_DATABASE_ROLE
+    ):
+        raise ValueError(
+            "TEST_DATABASE_URL must target the dedicated test database service using "
+            "the restricted test role."
+        )
+    return raw_url
 
 
 def _strip_ssl_query(db_url: str) -> str:
@@ -132,52 +104,16 @@ def _strip_ssl_query(db_url: str) -> str:
     return f"{base}?{'&'.join(kept)}" if kept else base
 
 
-def _ensure_test_database(db_url: str) -> None:
-    """Create the test database if it doesn't exist (local/CI best-effort)."""
-    if db_url.startswith("sqlite"):
-        return
-    try:
-        import asyncpg
+test_url = _strip_ssl_query(_validate_test_database_url())
+settings.DATABASE_URL = test_url
 
-        parsed = urlparse(db_url)
-        db_name = parsed.path.lstrip("/")
-        if not db_name:
-            return
-        # Connect to maintenance DB; use dsn= (not datestr=)
-        maint = urlunparse(parsed._replace(path="/postgres", query=""))
-        maint = _strip_ssl_query(maint).replace("postgresql+asyncpg://", "postgresql://")
-
-        async def _create() -> None:
-            conn = await asyncpg.connect(dsn=maint)
-            try:
-                exists = await conn.fetchval(
-                    "SELECT 1 FROM pg_database WHERE datname = $1", db_name
-                )
-                if not exists:
-                    await conn.execute(f'CREATE DATABASE "{db_name}"')
-            finally:
-                await conn.close()
-
-        try:
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                # Called at import time outside a running loop normally
-                asyncio.run(_create())
-            else:
-                loop.run_until_complete(_create())
-        except RuntimeError:
-            asyncio.run(_create())
-    except Exception:
-        pass  # Best-effort; tests fail clearly if DB is missing
-
-
-test_url = _strip_ssl_query(test_url)
-_ensure_test_database(test_url)
+from app.db.session import Base, get_db  # noqa: E402
+from app.main import app  # noqa: E402
 
 # Engine and sessionmaker are initialized in setup_database fixture to ensure
 # they are created in the correct event loop.
 test_engine = None
-AsyncSessionTest = None
+AsyncSessionTest: async_sessionmaker[AsyncSession] | None = None
 
 
 # =========================================================================
@@ -195,19 +131,11 @@ async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
     Provides a test database session to all route handlers.
     The session is automatically closed after the request.
     """
-    global AsyncSessionTest
+    session_factory = AsyncSessionTest
+    if session_factory is None:
+        raise RuntimeError("The test database fixture has not been initialized.")
 
-    if AsyncSessionTest is None:
-        # Fallback if fixture hasn't run (unlikely in normal test flow)
-        engine = create_async_engine(test_url, echo=True)
-        AsyncSessionTest = async_sessionmaker(
-            bind=engine,
-            expire_on_commit=False,
-            autocommit=False,
-            autoflush=False,
-        )
-
-    async with AsyncSessionTest() as session:
+    async with session_factory() as session:
         yield session
 
 
@@ -238,8 +166,70 @@ def event_loop():
 # =========================================================================
 
 
+async def _verify_test_database(engine) -> None:
+    """Refuse database/schema setup unless the target is empty and least-privileged."""
+    async with engine.connect() as conn, conn.begin():
+        await conn.exec_driver_sql("SET TRANSACTION READ ONLY")
+        row = (
+            await conn.exec_driver_sql(
+                    """
+                    SELECT current_database() AS database_name,
+                           current_user AS role_name,
+                           role.rolsuper AS is_superuser,
+                           role.rolbypassrls AS bypasses_rls,
+                           role.rolcreatedb AS can_create_databases,
+                           role.rolcreaterole AS can_create_roles,
+                           database.datdba = role.oid AS is_database_owner,
+                           has_schema_privilege(current_user, 'public', 'CREATE')
+                               AS can_create_tables,
+                           (
+                               SELECT count(*)::int
+                               FROM pg_database AS other_database
+                               WHERE other_database.datallowconn
+                                 AND other_database.datname NOT IN ('template0', 'template1')
+                                 AND other_database.datname <> current_database()
+                                 AND has_database_privilege(
+                                     current_user, other_database.oid, 'CONNECT'
+                                 )
+                           ) AS other_database_connections,
+                           (
+                               SELECT count(*)::int
+                               FROM pg_class AS relation
+                               JOIN pg_namespace AS namespace
+                                 ON namespace.oid = relation.relnamespace
+                               WHERE namespace.nspname = 'public'
+                                 AND relation.relkind IN ('r', 'p')
+                           ) AS existing_public_tables
+                    FROM pg_roles AS role
+                    JOIN pg_database AS database
+                      ON database.datname = current_database()
+                    WHERE role.rolname = current_user
+                    """
+            )
+        ).mappings().one_or_none()
+
+    if row is None:
+        raise RuntimeError("Unable to verify the configured test database role.")
+    if row["database_name"] != TEST_DATABASE_NAME or row["role_name"] != TEST_DATABASE_ROLE:
+        raise RuntimeError("The configured test database identity does not match the test target.")
+    if (
+        row["is_superuser"]
+        or row["bypasses_rls"]
+        or row["can_create_databases"]
+        or row["can_create_roles"]
+        or row["is_database_owner"]
+        or not row["can_create_tables"]
+        or row["other_database_connections"] != 0
+        or row["existing_public_tables"] != 0
+    ):
+        raise RuntimeError(
+            "The test database must be empty and accessible only through a restricted role "
+            "with no elevated database privileges."
+        )
+
+
 @pytest_asyncio.fixture(scope="function", autouse=True)
-async def setup_database():
+async def setup_database(request):
     """
     Create test database tables.
 
@@ -248,18 +238,15 @@ async def setup_database():
     chain. That avoids the asyncpg loop-affinity error seen in the Postgres
     auth suite.
 
-    This fixture:
-    1. Creates all tables before tests run
-    2. Drops all tables after tests complete
+    The target is verified read-only before creating tables and must be empty.
     """
     global test_engine, AsyncSessionTest
 
-    engine_args = {"echo": True}
-    if "sqlite" in test_url:
-        engine_args["poolclass"] = StaticPool
-        engine_args["connect_args"] = {"check_same_thread": False}
+    if request.node.get_closest_marker("no_database"):
+        yield None
+        return
 
-    test_engine = create_async_engine(test_url, **engine_args)
+    test_engine = create_async_engine(test_url, echo=True)
     AsyncSessionTest = async_sessionmaker(
         bind=test_engine,
         expire_on_commit=False,
@@ -267,16 +254,23 @@ async def setup_database():
         autoflush=False,
     )
 
-    async with test_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    app.dependency_overrides[get_db] = override_get_db
-
-    yield AsyncSessionTest
-
-    async with test_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-    await test_engine.dispose()
+    tables_created = False
+    try:
+        await _verify_test_database(test_engine)
+        async with test_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        tables_created = True
+        app.dependency_overrides[get_db] = override_get_db
+        yield AsyncSessionTest
+    finally:
+        try:
+            if tables_created:
+                async with test_engine.begin() as conn:
+                    await conn.run_sync(Base.metadata.drop_all)
+        finally:
+            await test_engine.dispose()
+            test_engine = None
+            AsyncSessionTest = None
 
 
 # =========================================================================
@@ -295,7 +289,11 @@ async def db() -> AsyncGenerator[AsyncSession, None]:
     Yields:
         AsyncSession: SQLAlchemy async session
     """
-    async with AsyncSessionTest() as session:
+    session_factory = AsyncSessionTest
+    if session_factory is None:
+        raise RuntimeError("The test database fixture has not been initialized.")
+
+    async with session_factory() as session:
         yield session
 
 

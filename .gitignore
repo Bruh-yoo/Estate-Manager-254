@@ -285,3 +285,10 @@ secrets*.txt
 
 # Local estate workbooks contain member PII — do not commit
 Excel_files/
+
+# Plot register imports and database backups contain sensitive estate data
+plot_register.csv
+SilverBirch_Plot_Register.xlsx
+temp_passwords*.csv
+*.dump
+*.backup
