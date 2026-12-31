@@ -1,22 +1,8 @@
-# Notifications Module
+# Notifications
 
-Notification system for Estate Manager.
+This directory currently contains only a placeholder; no notification service
+or provider adapter is tracked here.
 
-## Purpose
-
-This module provides notification capabilities for gated communities, including:
-- Email notifications
-- SMS notifications
-- Push notifications
-- In-app notifications
-- Notification templates
-- Notification history and tracking
-
-## Implementation Status (2026-09-22)
-
-Documented implementation area. Notification integrations are organized as repository guidance and specification-linked modules.
-
-## Related Documentation
-
-- See docs/ENTERPRISE_SPECIFICATION.md for the broader product specification
-- See docs/standards/API_STANDARDS.md for API standards
+Email, SMS, push, and in-app notification flows must be confirmed in the
+application source and tested with approved provider configuration. Do not
+place provider credentials or personal data in source or documentation.

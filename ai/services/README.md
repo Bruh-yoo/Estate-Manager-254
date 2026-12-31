@@ -1,35 +1,13 @@
-# AI Services
+# AI services
 
-## Release Notes (2026-08-23)
+`rag.py` is the tracked retrieval-augmented-generation service module. The
+repository also contains an integration test at
+[`tests/integration/test_rag_service.py`](../../tests/integration/test_rag_service.py).
 
-### Verified Repository Baseline
-- The AI service workspace remains a structured repository area for retrieval and augmentation work, with the current verified runtime baseline centered on the Next.js frontend and the PostgreSQL-backed FastAPI auth path.
-- The implemented service in this repo is the RAG service scaffold (`ai/services/rag.py`), which uses the Weaviate client for vector storage.
-- Current documentation reflects the live service surface rather than a future-only placeholder plan.
+This does not prove that the configured external model or vector-store services
+are available, that production credentials are configured, or that a deployed
+RAG workflow is operational. Configure provider settings only through approved
+local or managed secret stores; never put credential values in this README.
 
-## Purpose
-
-AI services provide:
-- **RAG (Retrieval-Augmented Generation)** - Document and knowledge-base querying
-- **AI orchestration** - Extensible service layer for future analytical and forecasting assistants
-
-## Current Structure
-
-```
-ai/services/
-├── __init__.py     # Service package exports
-├── rag.py          # Implemented RAG service using Weaviate
-└── README.md       # Service documentation
-```
-
-## Implementation Status
-
-- **Implemented**: `rag.py` - retrieval-augmented generation service with chunking, embedding, and query flow
-- **Planned**: additional analytics, data-quality, forecasting, and risk assistant modules are still future work and are not yet present in the repo
-
-## Implementation Notes
-
-- Vector storage uses Weaviate exclusively in the current implementation
-- OpenAI embeddings are used for document processing and query generation
-- Async processing and orchestration are designed for future expansion
-- Model and retrieval parameters remain configurable via environment settings
+See [AI agent modules](../agents/README.md) and the [root README](../../README.md)
+for implementation boundaries and current project status.
