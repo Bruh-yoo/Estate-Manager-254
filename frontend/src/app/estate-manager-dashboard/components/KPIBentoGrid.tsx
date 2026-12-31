@@ -91,13 +91,25 @@ const cardVariants = {
 };
 
 export default function KPIBentoGrid() {
-  const { data: kpis, isLoading: kpisLoading, isError: kpisError, error: kpisRequestError, refetch: refetchKpis } = useQuery({
+  const {
+    data: kpis,
+    isLoading: kpisLoading,
+    isError: kpisError,
+    error: kpisRequestError,
+    refetch: refetchKpis,
+  } = useQuery({
     queryKey: ['dashboard-kpis'],
     queryFn: () => dashboardApi.getKpis(),
     staleTime: 60_000,
   });
 
-  const { data: metrics, isLoading: metricsLoading, isError: metricsError, error: metricsRequestError, refetch: refetchMetrics } = useQuery({
+  const {
+    data: metrics,
+    isLoading: metricsLoading,
+    isError: metricsError,
+    error: metricsRequestError,
+    refetch: refetchMetrics,
+  } = useQuery({
     queryKey: ['finance-metrics'],
     queryFn: () => financeApi.getLevyMetrics(),
     staleTime: 60_000,

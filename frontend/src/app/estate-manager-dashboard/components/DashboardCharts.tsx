@@ -87,7 +87,13 @@ function ExpandableChartCard({ title, children, defaultExpanded = false }: Expan
 }
 
 export default function DashboardCharts() {
-  const { data: metrics, isLoading, isError, error, refetch } = useQuery({
+  const {
+    data: metrics,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['finance-metrics'],
     queryFn: () => financeApi.getLevyMetrics(),
     staleTime: 60_000,
