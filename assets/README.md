@@ -1,46 +1,8 @@
-# Assets Directory
+# Assets
 
-This directory contains static assets used by the Estate Manager platform.
+No asset files are currently tracked in this directory. The web application's
+static files belong under `frontend/public/`; do not assume that the example
+asset subdirectories or import paths from older documentation exist.
 
-## Subdirectories
-
-### `/images`
-- Logo files
-- Icons (SVG, PNG)
-- UI graphics
-- Documentation images
-
-### `/fonts`
-- Custom fonts
-- Web font files
-
-### `/documents`
-- Sample documents
-- Templates
-- Agreement templates
-
-### `/data`
-- Sample/seed data
-- Fixtures for testing
-- Migration data
-
-## .gitignore
-
-Sensitive assets should not be committed. Use environment variables for:
-- API keys
-- Credentials
-- Secrets
-
-## Usage
-
-```typescript
-import logo from '@/assets/images/logo.svg';
-import { customFont } from '@/assets/fonts/custom.ttf';
-```
-
-## Note
-
-Most assets will be served from:
-1. `/public` directory (Next.js static files)
-2. MinIO/S3 (production static hosting)
-3. CDN (CloudFront/Cloudflare)
+Add only approved, licensed assets. Do not commit credentials, private
+documents, estate-member records, or other sensitive material.

@@ -1,69 +1,23 @@
-# Mobile - Estate Manager
+# Mobile workspace
 
-This directory contains the React Native mobile application for Estate Manager.
+The `mobile/` directory is an Expo/React Native workspace with TypeScript
+configuration, an app manifest, a development Dockerfile, and a small set of
+tracked source files. It is a prototype/scaffold; the member, payment,
+notification, visitor, and offline user journeys are not verified as complete.
 
-## Stack
+## Local development
 
-- **Framework**: React Native with Expo
-- **Language**: TypeScript
-- **State Management**: React Query + Zustand
-- **Offline**: AsyncStorage
-- **Navigation**: Expo Router
+Use the scripts declared in `package.json`:
 
-## Status
-
-**Prototype / Scaffold Runtime** - The mobile workspace is configured for Expo-style development, but the currently verified runtime baseline for the monorepo is the Next.js frontend and the FastAPI backend.
-
-## Structure
-
-```
-mobile/
-├── src/
-│   ├── screens/
-│   │   ├── auth/
-│   │   ├── dashboard/
-│   │   ├── payments/
-│   │   ├── profile/
-│   │   └── settings/
-│   ├── components/
-│   │   └── ErrorBoundary.tsx
-│   ├── navigation/
-│   ├── services/
-│   │   └── storage.ts
-│   └── hooks/
-├── app.json
-├── package.json
-├── tsconfig.json
-├── .env.example
-└── Dockerfile.dev
-```
-
-## Features
-
-- **Member Portal** - View payments, contributions, profile
-- **Payment Processing** - M-PESA integration for mobile payments
-- **Push Notifications** - Payment reminders and announcements
-- **Offline Support** - View cached data without connection
-- **QR Code Scanner** - Visitor check-in and gate access
-
-## Development
-
-### Using Docker (Recommended)
-```bash
-docker-compose up mobile-dev
-```
-
-### Local Development
-```bash
+```powershell
 npm install
 npm start
-# or
-npm run ios
-# or
-npm run android
 ```
 
-### Environment Variables
-Copy `.env.example` to `.env` and configure:
-- `EXPO_PUBLIC_API_URL` - Backend API URL
-- `EXPO_PUBLIC_API_VERSION` - API version (v1)
+`npm run ios`, `npm run android`, and `npm run web` are also declared there.
+The workspace has no tracked mobile test files; the presence of a `test` script
+does not establish that the mobile app has been tested.
+
+The API URL and version setting names are listed in `.env.example`. Supply
+values only through approved local configuration. See the [root README](../README.md)
+for current project status.

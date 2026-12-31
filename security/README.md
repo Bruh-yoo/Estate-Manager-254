@@ -1,23 +1,12 @@
-# Security Module
+# Security
 
-Security Operations Center (SOC) for Estate Manager.
+This directory currently contains only a placeholder; security controls are
+implemented or documented in other parts of the repository.
 
-## Purpose
+- Application code and security tests: `backend/app/` and `backend/tests/`
+- Repository security policy: [`SECURITY.md`](../SECURITY.md)
+- Security operations guidance: [`docs/SECURITY_OPERATIONS.md`](../docs/SECURITY_OPERATIONS.md)
+- Security standards: [`docs/standards/SECURITY_STANDARDS.md`](../docs/standards/SECURITY_STANDARDS.md)
 
-This module provides comprehensive security management for gated communities, including:
-- CCTV camera management and live streaming
-- Security incident logging and tracking
-- Visitor management with QR codes
-- Gate access control
-- Patrol tracking
-- Emergency alert system
-
-## Implementation Status (2026-09-22)
-
-Documented implementation area. Security modules are organized in the monorepo with implementation guidance and standards links.
-
-## Related Documentation
-
-- See docs/ENTERPRISE_SPECIFICATION.md for the product specification
-- See docs/standards/SECURITY_STANDARDS.md for security implementation standards
-- See RED_TEAM_STATIC_AUDIT_REPORT.md for security audit findings
+Security reports are point-in-time evidence. Do not treat them as a current
+security assessment unless their date and validation scope are confirmed.

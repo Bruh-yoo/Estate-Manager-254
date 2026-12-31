@@ -1,98 +1,81 @@
-# Estate Manager
+# Estate Manager 254
 
-Enterprise estate management for Kenyan gated communities. Monorepo with a FastAPI backend, Next.js frontend, and optional mobile/PWA scaffold.
+Estate Manager 254 is a monorepo for an estate-management application. The
+tracked application code includes a FastAPI backend, a Next.js web frontend,
+database migrations, and supporting service modules. A mobile workspace and
+several domain directories are scaffolds or partial implementations; see their
+README files for current scope.
 
-**Current Phase 1 tenant:** [SilverBirch Estate](docs/SILVERBIRCH_SETUP.md) — branding, staff seed accounts, Excel plot-owner logins, RBAC portals, and live estate-manager dashboard KPIs.
+## Repository status
 
-## Stack
+- The frontend and backend contain application code, but this README does not
+  claim that every route or workflow has been validated end to end.
+- The full database-backed backend suite and the required 80% coverage level
+  are not currently verified.
+- The local test database has not been verified as restricted and isolated.
+  Do not run database-backed tests until its target and privileges are proven
+  safe.
+- SilverBirch data import/provisioning is on hold. Do not run
+  `make provision-silverbirch`, seed scripts, imports, or migrations until the
+  data mapping, owner approvals, test isolation, and backup/restore gates are
+  satisfied.
+- Historical audit and completion reports are snapshots, not current
+  verification results. See [historical reports](docs/history/README.md).
 
-| Layer | Tech |
-|-------|------|
-| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS (port `4028`) |
-| Backend | FastAPI, SQLAlchemy async, Alembic, PostgreSQL |
-| Jobs | Celery worker + beat, Redis |
-| AI | EstateGPT and specialist agents (Weaviate-backed RAG) |
-| Ops | Docker Compose, Makefile targets |
+## Technology
 
-## Quick start
+| Area | Source of truth |
+|---|---|
+| Web frontend | `frontend/package.json` and `frontend/` |
+| Backend API | `backend/pyproject.toml`, requirements files, and `backend/app/` |
+| Database schema | Alembic files under `backend/alembic/` |
+| Local services | `docker-compose.yml` and the root `Makefile` |
+| Mobile workspace | `mobile/package.json` and `mobile/` |
 
-```bash
-# Infra + API (see docker-compose.yml)
-make up
-make verify
+Use the manifests in those locations for exact versions and available commands.
 
-# Frontend
-cd frontend && npm install && npm run dev
-# → http://localhost:4028
+## Development entry points
+
+For frontend-only work:
+
+```powershell
+cd frontend
+npm install
+npm run dev
 ```
 
-Copy `.env.example` / `frontend/.env.local.example` and set secrets before running outside Compose. Backend install path used by CI/Docker:
+The development server uses port `4028`. Frontend commands are listed in
+[frontend/README.md](frontend/README.md).
 
-```bash
-pip install -r backend/requirements.lock.txt -r backend/requirements-dev.txt
-```
+Backend setup and testing are documented in [backend/README.md](backend/README.md).
+Do not point tests at the estate database or an unverified database role.
 
-## SilverBirch tenant
+The root `make up` target starts the Compose stack and may start database or
+other stateful services. Review the Compose configuration and obtain the
+required operational approval before starting services. Do not use database
+reset, volume deletion, or provisioning commands as setup steps.
 
-One-shot migrate → seed → Excel import → plot-member backfill → local credential export:
+## Project areas
 
-```bash
-make provision-silverbirch
-# or: cd backend && python3 scripts/provision_silverbirch_backend.py
-```
-
-Details (roles, Excel occupancy rules, finance settings, APIs): **[docs/SILVERBIRCH_SETUP.md](docs/SILVERBIRCH_SETUP.md)**.
-
-Staff and plot-owner passwords come from env (`SEED_DEFAULT_PASSWORD`, `EXCEL_MEMBER_DEFAULT_PASSWORD`). The generated pack under `SilverBirch_accounts/` is **gitignored** — do not commit it.
-
-### Roles (RBAC)
-
-| Role | Home portal |
-|------|-------------|
-| `admin` | Estate manager dashboard |
-| `finance` | Financial management |
-| `board` | Board portal |
-| `security` | Security portal |
-| `member` | Member portal (includes `plot.*@silverbirch.estate` owners) |
-
-API enforces JWT roles + DB permissions; the UI uses middleware, Sidebar, and `RequireRole`. After login, users land on their role home.
-
-## What’s in place
-
-- **Auth / tenancy** — JWT + cookie session, estate-scoped data, MFA for privileged roles (skippable locally via `SKIP_PRIVILEGED_MFA_ENROLLMENT`)
-- **Excel estate workbook** — import consolidated contrib status into plots, members, zones, contributions; formula text stored for audit
-- **Dashboard** — live KPIs from `GET /api/v1/dashboard/kpis` (inventory, residency, arrears, work orders, visitors)
-- **Finance** — contributions, payments, QuickBooks wiring
-- **Governance / security / AI** — board flows, SOC surfaces, EstateGPT agents
-
-Migrations through `013_rbac_role_permissions` (zones, plot zone, RBAC permissions).
-
-## Makefile
-
-```text
-make up                    # Start Compose services
-make down                  # Stop services
-make logs                  # Follow logs
-make verify                # Health checks (API, Redis, Celery)
-make rebuild               # down → build → up → verify
-make provision-silverbirch # Seed SilverBirch + Excel members (local only)
-```
+- [Backend](backend/README.md) and [frontend](frontend/README.md): primary
+  application workspaces.
+- [Mobile](mobile/README.md): prototype/scaffold; device flows are not verified.
+- [AI agents](ai/agents/README.md) and [AI services](ai/services/README.md):
+  modules whose external integrations require separate validation.
+- [Excel import](excel/README.md): parsing and API code exists; estate imports
+  remain gated.
+- [Scripts](scripts/README.md): operational scripts; inspect and approve before
+  running any script that changes data or infrastructure.
+- Other domain and infrastructure directories document whether they contain
+  implementation or only placeholders.
 
 ## Documentation
 
-| Doc | Purpose |
-|-----|---------|
-| [docs/SILVERBIRCH_SETUP.md](docs/SILVERBIRCH_SETUP.md) | Phase 1 tenant setup and provision |
-| [docs/architecture.md](docs/architecture.md) | System architecture |
-| [docs/api.md](docs/api.md) | API overview |
-| [docs/deployment.md](docs/deployment.md) | Deployment |
-| [backend/README.md](backend/README.md) | Backend install & tests |
-| [frontend/README.md](frontend/README.md) | Frontend install & runtime |
-| [SECURITY.md](SECURITY.md) | Security policy |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution guide |
-
-Historical audit / release reports live under `docs/` and the repo root (e.g. `docs/FINAL_RELEASE_ACCEPTANCE_REPORT.md`). Treat dated pass rates there as snapshots, not live CI status.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+- [Architecture overview](docs/architecture.md)
+- [API overview](docs/api.md)
+- [Deployment guide](docs/deployment.md) — a guide, not proof of a deployed
+  environment.
+- [SilverBirch setup notes](docs/SILVERBIRCH_SETUP.md) — do not treat as
+  authorization to provision or import data.
+- [Security policy](SECURITY.md)
+- [Contribution guide](CONTRIBUTING.md)

@@ -1,21 +1,10 @@
-# Communications Module
+# Communications
 
-Communications system for Estate Manager.
+This directory currently contains only a placeholder; it does not contain a
+communications service implementation.
 
-## Purpose
-
-This module provides communication capabilities for gated communities, including:
-- SMS gateway integration (Twilio)
-- WhatsApp Business API integration
-- Mobile push notifications
-- Email automation
-- Announcement system
-
-## Related Documentation
-
-- See [docs/ENTERPRISE_SPECIFICATION.md](../docs/ENTERPRISE_SPECIFICATION.md) for the product-level specification
-- See [docs/standards/API_STANDARDS.md](../docs/standards/API_STANDARDS.md) for API standards
-
-## Implementation Status
-
-**Documented runtime scaffold** - The communication module is organized as a repository integration area with specification links, while the monorepo's operational runtime verification currently targets the frontend and backend auth path.
+Email, SMS, WhatsApp, and push-notification functionality must not be inferred
+from product specifications or environment-variable examples. Check the
+relevant backend route and service code before relying on an integration.
+Provider credentials belong in an approved secret store, never in source or
+documentation.

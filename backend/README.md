@@ -1,111 +1,64 @@
-# Estate Manager Backend
+# Backend
 
-FastAPI backend for the Estate Manager platform.
+The backend is a FastAPI application. Its Python dependencies are pinned by
+`requirements.lock.txt`; `pyproject.toml` also configures project tooling.
 
-## Verified Status
+## Setup
 
-The backend runtime path is now verified against the PostgreSQL-backed async session lifecycle used by the auth regression suite. Fresh evidence from the local verification run shows:
+Use Python 3.11 or newer, as required by `pyproject.toml`, then install the
+project and development requirements:
 
-- `python -m pytest tests/test_auth.py -q` -> `5 passed, 48 warnings in 21.35s`
-- The app imports cleanly when the expected environment variables are set
+```powershell
+python -m pip install -r requirements.lock.txt -r requirements-dev.txt
+```
 
-## Features
+Runtime settings are documented by `.env.example`. Keep real credentials in an
+approved local secret store or untracked local environment file. Do not paste
+secret values into commands, documentation, logs, or Git.
 
-- JWT-based authentication with refresh tokens
-- Role-Based Access Control (RBAC)
-- PostgreSQL database with SQLAlchemy async ORM
-- Redis caching
-- Celery task queue
-- M-PESA payment integration
-- QuickBooks integration
-- AI-powered features
+## Running the API
 
-## Development
+The application entry point is `app.main:app`. Start it only after the required
+runtime services and environment settings have been reviewed:
 
-### Prerequisites
-
-- Python 3.11+
-- PostgreSQL 15+
-- Redis 7+
-
-### Installation
-
-```bash
-# Install dependencies (canonical pinned install used by CI and Docker)
-pip install -r requirements.lock.txt -r requirements-dev.txt
-
-# Set the required environment variables for local runtime
-$env:SECRET_KEY="dev-secret-key-do-not-use-in-production-2024"
-$env:JWT_SECRET_KEY="dev-jwt-secret-key-do-not-use-in-production-2024"
-$env:DATABASE_URL="postgresql+asyncpg://estate_user:estate_password@localhost:5432/estate_db"
-$env:REDIS_URL="redis://localhost:6379"
-$env:ENVIRONMENT="development"
-$env:DEBUG="true"
-
-# Start the development server
+```powershell
 uvicorn app.main:app --reload
 ```
 
-> Note: `pyproject.toml` and `poetry.lock` are present for tooling compatibility.
-> The canonical install path used by CI and Docker is `pip install -r requirements.lock.txt -r requirements-dev.txt`.
+The OpenAPI pages are available at `/api/v1/docs` and `/api/v1/redoc` when the
+API is running.
 
-### Testing
+## Tests and database safety
 
-```bash
-# Run the full test suite against the Postgres-backed test DB
-$env:DATABASE_URL="postgresql+asyncpg://test_user:test_password@localhost:5432/test_estate_db"
-pip install -r requirements.lock.txt -r requirements-dev.txt
+The full backend suite uses database-backed fixtures. In this environment the
+test database connection has not been verified as restricted and isolated;
+database-backed pytest and coverage are therefore **not authorized or verified**.
+Do not run the suite against the active estate database, a privileged role, or
+an automatically selected database.
+
+Before running database-backed tests, the owner must verify a dedicated
+test-only database, a restricted login role, and a connection target that
+cannot fall back to the runtime database. The required 80% coverage level has
+not been demonstrated by a current full-suite report.
+
+Once those safety checks are independently satisfied, the repository test
+command is:
+
+```powershell
 python -m pytest tests/ -q
-
-# Run tests with coverage
-pytest --cov=app --cov-report=html
 ```
 
-### Local PostgreSQL Test Database
+No test result is implied by listing the command above.
 
-The backend tests expect a Postgres database named `test_estate_db`. The verification path used the local service and confirmed the async session fix under the real Postgres DB URL.
+## Database schema
 
-If you prefer a lightweight fallback for quick iteration, set:
+Alembic migrations live under `alembic/versions/`. Do not apply, downgrade, or
+generate migrations as part of routine setup. Migration and import operations
+require explicit approval and a verified backup/restore plan.
 
-```bash
-$env:PYTEST_ALLOW_SQLITE="1"
-```
+## Related code
 
-### API Documentation
-
-Once the server is running, access:
-- Swagger UI: `http://localhost:8000/api/v1/docs`
-- ReDoc: `http://localhost:8000/api/v1/redoc`
-
-## Project Structure
-
-```
-backend/
-├── app/
-│   ├── api/
-│   │   └── v1/
-│   │       ├── api.py
-│   │       └── endpoints/
-│   ├── core/
-│   │   ├── config.py
-│   │   ├── security.py
-│   │   ├── logging.py
-│   │   └── middleware.py
-│   ├── db/
-│   │   ├── base.py
-│   │   └── session.py
-│   ├── models/
-│   ├── schemas/
-│   └── services/
-├── tests/
-├── Dockerfile
-└── pyproject.toml
-```
-
-## Environment Variables
-
-See `.env.example` for required environment variables.
-
-## License
-
-MIT License
+- API routes: `app/api/v1/endpoints/`
+- Database models and sessions: `app/models/` and `app/db/`
+- Backend tests: `tests/`
+- [Root project status](../README.md)
