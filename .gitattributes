@@ -4,6 +4,10 @@
 # Force LF for shell scripts
 *.sh text eol=lf
 
+# Normalize TypeScript source line endings
+*.ts text eol=lf
+*.tsx text eol=lf
+
 # Force CRLF for batch files
 *.bat text eol=crlf
 *.cmd text eol=crlf

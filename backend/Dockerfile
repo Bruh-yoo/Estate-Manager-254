@@ -29,6 +29,7 @@ COPY --from=builder /install/lib/python3.11/site-packages /usr/lib/python3.11/si
 COPY --chown=65532:65532 backend/app ./app
 COPY --chown=65532:65532 backend/alembic ./alembic
 COPY --chown=65532:65532 backend/alembic.ini ./
+COPY --chown=65532:65532 excel ./excel
 
 # Bundle repository AI agents so the image runs without a bind mount
 COPY --chown=65532:65532 ai /ai

@@ -7,6 +7,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-estate_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       POSTGRES_DB: ${POSTGRES_DB:-estate_db}
+      APP_DB_USER: ${APP_DB_USER:-estate_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}
     deploy:
       resources:
         limits:
@@ -86,7 +88,7 @@ services:
         condition: service_healthy
     volumes:
       - ./backend:/app
-    command: alembic upgrade head
+    command: python3 -m alembic upgrade head
     restart: "no"
 
   # Backend API
@@ -122,6 +124,7 @@ services:
         condition: service_healthy
     volumes:
       - ./backend:/app
+      - ./excel:/app/excel
       - ./ai:/ai
     healthcheck:
       test: ["CMD", "python", "-c", "import http.client; conn = http.client.HTTPConnection('localhost', 8000); conn.request('GET', '/health'); exit(0 if conn.getresponse().status == 200 else 1)"]
@@ -129,7 +132,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 20s
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    command: python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
   # Frontend
   frontend:
@@ -269,7 +272,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 20s
-    command: celery -A app.core.celery_app worker --loglevel=info
+    command: python3 -m celery -A app.core.celery_app worker --loglevel=info
 
   # Celery Beat
   beat:
@@ -314,7 +317,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 15s
-    command: celery -A app.core.celery_app beat --loglevel=info
+    command: python3 -m celery -A app.core.celery_app beat --loglevel=info
 
 volumes:
   postgres_data:

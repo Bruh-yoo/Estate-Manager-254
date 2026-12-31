@@ -53,10 +53,12 @@ const loginEnvelope = (access: string, refresh = access) => ({
 
 const mockLogin = jest.fn();
 const mockLogout = jest.fn();
+const mockGetSession = jest.fn();
 jest.mock('@/lib/api/auth', () => ({
   authApi: {
     login: (...args: unknown[]) => mockLogin(...args),
     logout: (...args: unknown[]) => mockLogout(...args),
+    getSession: (...args: unknown[]) => mockGetSession(...args),
   },
 }));
 
@@ -125,6 +127,36 @@ describe('authStore', () => {
     ).rejects.toThrow('Invalid credentials');
 
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it('preserves the known user when session restoration hits a transient API error', async () => {
+    useAuthStore.setState({
+      user: {
+        id: '22222222-2222-2222-2222-222222222222',
+        email: 'member@silverbirch.co.ke',
+        first_name: 'Mem',
+        last_name: 'Ber',
+        role: 'member',
+        permissions: ['profile:view'],
+        avatarInitials: 'MB',
+      },
+      isAuthenticated: true,
+    });
+    mockGetSession.mockRejectedValue(new ApiError('Backend unavailable', 503));
+
+    await useAuthStore.getState().restoreSession();
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(useAuthStore.getState().user?.email).toBe('member@silverbirch.co.ke');
+  });
+
+  it('clears the user when session restoration returns unauthorized', async () => {
+    mockGetSession.mockRejectedValue(new ApiError('Not authenticated', 401));
+
+    await useAuthStore.getState().restoreSession();
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().user).toBeNull();
   });
 
   it('logout clears the session', async () => {
