@@ -88,7 +88,7 @@ services:
         condition: service_healthy
     volumes:
       - ./backend:/app
-    command: alembic upgrade head
+    command: python3 -m alembic upgrade head
     restart: "no"
 
   # Backend API
