@@ -114,7 +114,12 @@ export default function ProfilePage() {
 
   // ── Fetch member record for this user ──────────────────────────────────────
   // REAL: GET /members/{userId}
-  const { data: memberDetail, isLoading: memberLoading } = useQuery({
+  const {
+    data: memberDetail,
+    isLoading: memberLoading,
+    isError: memberLoadError,
+    error: memberError,
+  } = useQuery({
     queryKey: ['member-profile', user?.id],
     queryFn: async () => {
       if (!user?.id) throw new Error('Not authenticated');
@@ -182,6 +187,10 @@ export default function ProfilePage() {
     toast.success('Notification preference updated');
   };
 
+  const memberErrorStatus =
+    memberError && typeof memberError === 'object' && 'statusCode' in memberError
+      ? Number((memberError as { statusCode?: unknown }).statusCode)
+      : 0;
   const displayName = user ? `${user.first_name} ${user.last_name}`.trim() : '—';
   const initials = user?.avatarInitials ?? 'SB';
 
@@ -369,6 +378,16 @@ export default function ProfilePage() {
                             </div>
                           </div>
                         )}
+                    </div>
+                  ) : memberLoadError && memberErrorStatus !== 404 ? (
+                    <div className="text-center py-8 text-danger">
+                      <AlertCircle size={32} className="mx-auto mb-2 opacity-70" />
+                      <p className="text-sm font-medium">Membership information unavailable</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {memberError instanceof Error
+                          ? memberError.message
+                          : 'The membership lookup failed.'}
+                      </p>
                     </div>
                   ) : (
                     <div className="text-center py-8 text-muted-foreground">
