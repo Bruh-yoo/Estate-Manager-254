@@ -11,7 +11,7 @@ export const SILVERBIRCH_BRANDING = {
     logo_url: '/estates/silverbirch/logo-primary.jpg',
     logo_compact_url: '/estates/silverbirch/logo-primary.jpg',
     display_name: 'SilverBirch Estate',
-    tagline: 'Nairobi, Kenya',
+    tagline: 'Ruiru, Kiambu',
     colors: {
       primary_teal: '#004866',
       primary_teal_hover: '#00384F',

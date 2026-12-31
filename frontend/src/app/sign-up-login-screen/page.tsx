@@ -424,7 +424,7 @@ export default function SignUpLoginPage() {
 
         {/* Bottom tagline */}
         <div className="relative z-10">
-          <p className="text-white/30 text-xs">© 2026 SilverBirch Estate · Nairobi, Kenya</p>
+          <p className="text-white/30 text-xs">© 2026 SilverBirch Estate · Ruiru, Kiambu</p>
         </div>
       </motion.div>
 
