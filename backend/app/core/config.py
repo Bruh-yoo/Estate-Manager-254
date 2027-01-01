@@ -13,6 +13,8 @@ environment variables.
 from pydantic import PostgresDsn, RedisDsn, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.db.url import ensure_async_scheme, is_supabase_url
+
 
 class Settings(BaseSettings):
     """
@@ -79,9 +81,7 @@ class Settings(BaseSettings):
     @field_validator("POSTGRES_PASSWORD", check_fields=False)
     @classmethod
     def validate_postgres_password(cls, v: str, info: ValidationInfo) -> str:
-        """Require POSTGRES_PASSWORD in production."""
-        if not v and info.data.get("ENVIRONMENT") == "production":
-            raise ValueError("POSTGRES_PASSWORD must be set in production")
+        """Allow empty POSTGRES_PASSWORD here; production requires DATABASE_URL or POSTGRES_PASSWORD."""
         return v
 
     DATABASE_URL: str | None = None
@@ -89,15 +89,39 @@ class Settings(BaseSettings):
     Full database connection URL.
 
     If not provided, it will be constructed from the individual POSTGRES_* settings.
-    Format: postgresql+asyncpg://user:password@host:port/db
+    Format: postgresql+asyncpg://user:password@host:port/db (Supabase URLs are also accepted).
     """
+
+    DIRECT_URL: str | None = None
+    """
+    Optional direct or session-pooler PostgreSQL connection URL (port 5432) for Alembic
+    DDL migrations when DATABASE_URL points to Supabase/PgBouncer transaction pooling (port 6543).
+    """
+
+    DB_POOL_SIZE: int | None = None
+    """Optional SQLAlchemy connection pool size override (defaults to 5 for Supabase/poolers, 20 otherwise)."""
+
+    DB_MAX_OVERFLOW: int | None = None
+    """Optional SQLAlchemy max_overflow override (defaults to 10 for Supabase/poolers, 30 otherwise)."""
+
+    DB_POOL_RECYCLE: int = 1800
+    """Recycle pooled DB connections after this many seconds to avoid idle proxy drops."""
+
+    DB_USE_NULL_POOL: bool = False
+    """Disable SQLAlchemy client pooling (recommended when using external PgBouncer/serverless)."""
+
+    DB_DISABLE_PREPARED_STATEMENTS: bool | None = None
+    """Override prepared statement caching for asyncpg (auto-disabled for port 6543 or pgbouncer=true)."""
 
     @field_validator("DATABASE_URL", check_fields=False)
     @classmethod
     def assemble_db_connection(cls, v: str | None, info) -> str:
-        """Assemble a database connection string, falling back to SQLite for local tests."""
+        """Assemble a database connection string, normalizing Postgres/Supabase schemes."""
         if isinstance(v, str) and v:
-            if info.data.get("ENVIRONMENT") in ["staging", "production"] and "ssl=" not in v:
+            v = ensure_async_scheme(v)
+            if (
+                info.data.get("ENVIRONMENT") in ["staging", "production"] or is_supabase_url(v)
+            ) and ("ssl=" not in v and "sslmode=" not in v):
                 separator = "&" if "?" in v else "?"
                 v = f"{v}{separator}ssl=require"
             return v

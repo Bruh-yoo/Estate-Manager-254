@@ -2,12 +2,12 @@
 
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, pool
 
 from alembic import context
-
-# Import the Base from our app
+from app.core.config import settings
 from app.db.session import Base
+from app.db.url import normalize_sync_database_url
 
 # this is the Alembic Config object
 config = context.config
@@ -19,17 +19,18 @@ if config.config_file_name is not None:
 # Set target metadata for 'autogenerate' support
 target_metadata = Base.metadata
 
-# Get database URL from settings
-from app.core.config import settings
-
-config.set_main_option("sqlalchemy.url", str(settings.DATABASE_URL).replace("+asyncpg", ""))
+_raw_migration_url = str(settings.DIRECT_URL or settings.DATABASE_URL)
+_sync_migration_url = normalize_sync_database_url(
+    _raw_migration_url, environment=settings.ENVIRONMENT
+)
+# Escape '%' for ConfigParser interpolation while keeping raw URL for create_engine.
+config.set_main_option("sqlalchemy.url", _sync_migration_url.replace("%", "%%"))
 
 
 def run_migrations_offline():
     """Run migrations in 'offline' mode."""
-    url = config.get_main_option("sqlalchemy.url")
     context.configure(
-        url=url,
+        url=_sync_migration_url,
         target_metadata=target_metadata,
         literal_bind=True,
         dialect_opts={"paramstyle": "named"},
@@ -41,10 +42,10 @@ def run_migrations_offline():
 
 def run_migrations_online():
     """Run migrations in 'online' mode."""
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section),
-        prefix="sqlalchemy.",
+    connectable = create_engine(
+        _sync_migration_url,
         poolclass=pool.NullPool,
+        pool_pre_ping=True,
     )
 
     with connectable.connect() as connection:
