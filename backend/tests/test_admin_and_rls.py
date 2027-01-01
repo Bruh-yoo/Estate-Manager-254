@@ -378,9 +378,7 @@ async def test_fail_closed_rls_enforced_for_non_owner_and_owner_roles(db: AsyncS
     await db.commit()
 
     # Apply migration 018 fail-closed RLS + FORCE RLS in transaction-scoped setup
-    await db.execute(
-        text(
-            """
+    await db.execute(text("""
             CREATE OR REPLACE FUNCTION app_current_estate_id()
             RETURNS integer AS $$
             DECLARE raw_val text;
@@ -391,27 +389,19 @@ async def test_fail_closed_rls_enforced_for_non_owner_and_owner_roles(db: AsyncS
             EXCEPTION WHEN invalid_text_representation THEN RETURN NULL;
             END;
             $$ LANGUAGE plpgsql STABLE;
-            """
-        )
-    )
-    await db.execute(
-        text(
-            """
+            """))
+    await db.execute(text("""
             CREATE OR REPLACE FUNCTION app_rls_bypass()
             RETURNS boolean AS $$
             BEGIN
                 RETURN COALESCE(current_setting('app.rls_bypass', true), '') = 'on';
             END;
             $$ LANGUAGE plpgsql STABLE;
-            """
-        )
-    )
+            """))
     await db.execute(text("ALTER TABLE members ENABLE ROW LEVEL SECURITY"))
     await db.execute(text("ALTER TABLE members FORCE ROW LEVEL SECURITY"))
     await db.execute(text("DROP POLICY IF EXISTS p_members_estate_isolation ON members"))
-    await db.execute(
-        text(
-            """
+    await db.execute(text("""
             CREATE POLICY p_members_estate_isolation ON members
             USING (
                 app_rls_bypass()
@@ -427,24 +417,18 @@ async def test_fail_closed_rls_enforced_for_non_owner_and_owner_roles(db: AsyncS
                     AND estate_id = app_current_estate_id()
                 )
             )
-            """
-        )
-    )
+            """))
     await db.commit()
 
     try:
-        await db.execute(
-            text(
-                """
+        await db.execute(text("""
                 DO $$
                 BEGIN
                     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'estate_rls_test_reader') THEN
                         CREATE ROLE estate_rls_test_reader NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
                     END IF;
                 END $$;
-                """
-            )
-        )
+                """))
         await db.execute(text("GRANT USAGE ON SCHEMA public TO estate_rls_test_reader"))
         await db.execute(text("GRANT SELECT ON members TO estate_rls_test_reader"))
         await db.commit()
@@ -470,9 +454,7 @@ async def test_fail_closed_rls_enforced_for_non_owner_and_owner_roles(db: AsyncS
 
         # 3. FORCE ROW LEVEL SECURITY also enforces isolation on a non-superuser table owner
         is_super = (
-            await db.execute(
-                text("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")
-            )
+            await db.execute(text("SELECT rolsuper FROM pg_roles WHERE rolname = current_user"))
         ).scalar_one()
         if not is_super:
             await apply_rls_estate_context(db, None)

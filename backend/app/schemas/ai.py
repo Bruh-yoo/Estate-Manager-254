@@ -8,8 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # Chat Request/Response
 
+
 class ChatRequest(BaseModel):
     """Chat message request."""
+
     message: str = Field(..., min_length=1, max_length=5000, description="User message")
     conversation_id: int | None = Field(None, description="Existing conversation ID")
     stream: bool = Field(False, description="Stream response")
@@ -18,6 +20,7 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     """Chat message response."""
+
     conversation_id: int
     user_message: str
     assistant_message: str
@@ -29,8 +32,10 @@ class ChatResponse(BaseModel):
 
 # Conversation Management
 
+
 class ConversationMessage(BaseModel):
     """Message within conversation."""
+
     id: int
     role: str  # "user" or "assistant"
     content: str
@@ -42,6 +47,7 @@ class ConversationMessage(BaseModel):
 
 class ConversationResponse(BaseModel):
     """Conversation summary."""
+
     id: int
     title: str
     message_count: int = 0
@@ -53,6 +59,7 @@ class ConversationResponse(BaseModel):
 
 class ConversationDetailResponse(BaseModel):
     """Full conversation details."""
+
     id: int
     title: str
     summary: str | None = None
@@ -67,8 +74,10 @@ class ConversationDetailResponse(BaseModel):
 
 # AI Findings
 
+
 class AIFindingCreate(BaseModel):
     """Create AI finding."""
+
     finding_type: str = Field(..., description="risk_assessment, opportunity, anomaly, etc.")
     category: str = Field(..., description="financial, operational, security, etc.")
     risk_level: str = Field("medium", description="critical, high, medium, low")
@@ -82,6 +91,7 @@ class AIFindingCreate(BaseModel):
 
 class AIFindingResponse(BaseModel):
     """AI finding response."""
+
     id: int
     finding_type: str
     category: str
@@ -100,6 +110,7 @@ class AIFindingResponse(BaseModel):
 
 class AIFindingSummary(BaseModel):
     """Summary of AI findings."""
+
     total_findings: int
     critical_count: int
     high_count: int
@@ -113,8 +124,10 @@ class AIFindingSummary(BaseModel):
 
 # Context & Configuration
 
+
 class ContextResponse(BaseModel):
     """User context for AI personalization."""
+
     user_id: str
     email: str
     roles: list[str]
@@ -125,6 +138,7 @@ class ContextResponse(BaseModel):
 
 class AIModelResponse(BaseModel):
     """AI model configuration."""
+
     id: int
     name: str
     model_type: str
@@ -139,8 +153,10 @@ class AIModelResponse(BaseModel):
 
 # Usage & Analytics
 
+
 class AIUsageResponse(BaseModel):
     """AI usage statistics."""
+
     user_id: str | None = None
     total_queries: int
     total_tokens: int
@@ -151,6 +167,7 @@ class AIUsageResponse(BaseModel):
 
 class AIUsageSummary(BaseModel):
     """Summary of AI platform usage."""
+
     total_conversations: int
     total_messages: int
     total_findings: int
@@ -168,8 +185,10 @@ class AIUsageSummary(BaseModel):
 
 # Error Responses
 
+
 class AIErrorResponse(BaseModel):
     """Error response from AI operations."""
+
     error: str
     detail: str
     timestamp: datetime
@@ -177,8 +196,10 @@ class AIErrorResponse(BaseModel):
 
 # Streaming Response
 
+
 class StreamingResponse(BaseModel):
     """Streaming response chunk."""
+
     conversation_id: int
     chunk: str
     is_complete: bool = False

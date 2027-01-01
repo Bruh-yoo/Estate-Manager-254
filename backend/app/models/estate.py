@@ -30,14 +30,14 @@ class Estate(Base):
     branding: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     settings: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    members: Mapped[list["Member"]] = relationship("Member", back_populates="estate", lazy="selectin")
+    members: Mapped[list["Member"]] = relationship(
+        "Member", back_populates="estate", lazy="selectin"
+    )
 
     def __repr__(self) -> str:
         return f"<Estate {self.code}: {self.name}>"

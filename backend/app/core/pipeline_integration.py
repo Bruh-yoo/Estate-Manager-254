@@ -12,6 +12,7 @@ from typing import Any, ClassVar
 
 class PhaseStatus(StrEnum):
     """Phase completion status"""
+
     FOUNDATION = "foundation"  # Phase 0
     ARCHITECTURE = "architecture"  # Phase 1
     CORE_SERVICES = "core_services"  # Phase 2
@@ -21,6 +22,7 @@ class PhaseStatus(StrEnum):
 @dataclass
 class PhaseConfig:
     """Configuration for each phase"""
+
     name: str
     status: PhaseStatus
     description: str
@@ -113,7 +115,6 @@ PHASE_2_CONFIG = PhaseConfig(
         "schemas/finance.py",
         "services/finance.py",
         "api/v1/endpoints/finance.py",
-
         # AI Platform
         "models/ai.py",
         "schemas/ai.py",
@@ -121,35 +122,29 @@ PHASE_2_CONFIG = PhaseConfig(
         "services/estate_gpt.py",
         "api/v1/endpoints/ai.py",
         "api/v1/endpoints/ai_estategpt.py",
-
         # Security Module
         "models/security.py",
         "schemas/security.py",
         "services/security.py",
         "api/v1/endpoints/security.py",
         "api/v1/endpoints/security_module.py",
-
         # Governance Module
         "models/governance.py",
         "schemas/governance.py",
         "services/governance.py",
         "api/v1/endpoints/governance.py",
         "api/v1/endpoints/governance_module.py",
-
         # Maintenance Module
         "models/maintenance.py",
         "services/combined_services.py",
         "api/v1/endpoints/maintenance.py",
-
         # Visitor Module
         "models/visitor.py",
         "api/v1/endpoints/visitor.py",
-
         # Communications Module
         "models/communications.py",
         "schemas/combined_modules.py",
         "api/v1/endpoints/communications.py",
-
         # Gate Control Module
         "models/gate.py",
         "api/v1/endpoints/gate.py",
@@ -221,12 +216,10 @@ PHASE_3_CONFIG = PhaseConfig(
         # Advanced AI Agents
         "ai/agents/advanced_agents.py",
         "api/v1/endpoints/advanced_ai.py",
-
         # Mobile App (Scaffolding)
         "frontend-mobile/src/navigation/RootNavigator.tsx",
         "frontend-mobile/src/services/AuthService.ts",
         "frontend-mobile/src/services/SyncService.ts",
-
         # Production Features
         "services/notifications.py",
     ],
@@ -273,10 +266,16 @@ PHASE_3_CONFIG = PhaseConfig(
 
 # ==================== PIPELINE INTEGRATION ====================
 
+
 class PipelineConfig:
     """Master pipeline configuration"""
 
-    phases: ClassVar[list[PhaseConfig]] = [PHASE_0_CONFIG, PHASE_1_CONFIG, PHASE_2_CONFIG, PHASE_3_CONFIG]
+    phases: ClassVar[list[PhaseConfig]] = [
+        PHASE_0_CONFIG,
+        PHASE_1_CONFIG,
+        PHASE_2_CONFIG,
+        PHASE_3_CONFIG,
+    ]
 
     @classmethod
     def get_phase(cls, phase_num: int) -> PhaseConfig:
@@ -345,7 +344,8 @@ class PipelineConfig:
                 "endpoints": len(cls.get_all_endpoints()),
                 "migrations": len(cls.get_all_migrations()),
             },
-            "overall_completion": sum(p.completion_percentage for p in cls.phases) / len(cls.phases),
+            "overall_completion": sum(p.completion_percentage for p in cls.phases)
+            / len(cls.phases),
         }
 
     @classmethod
@@ -358,8 +358,7 @@ class PipelineConfig:
             else:
                 # Check if all dependencies exist
                 results[f"Phase {i}"] = all(
-                    dep in [p.name for p in cls.phases]
-                    for dep in phase.dependencies
+                    dep in [p.name for p in cls.phases] for dep in phase.dependencies
                 )
         return results
 
@@ -398,6 +397,7 @@ EXPECTED_MIGRATION_COUNT = {
 
 # ==================== HEALTH CHECK FUNCTIONS ====================
 
+
 def verify_pipeline_integrity() -> dict[str, Any]:
     """Verify complete pipeline integrity"""
     return {
@@ -414,6 +414,7 @@ def verify_pipeline_integrity() -> dict[str, Any]:
 if __name__ == "__main__":
     # Print pipeline status when run directly
     import json
+
     print(json.dumps(PipelineConfig.get_pipeline_status(), indent=2))
     print("\nPhase Dependencies:")
     print(json.dumps(PipelineConfig.verify_phase_dependencies(), indent=2))

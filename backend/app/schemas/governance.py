@@ -9,8 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # Meeting Schemas
 
+
 class GovernanceMeetingBase(BaseModel):
     """Base meeting schema."""
+
     title: str = Field(..., max_length=255)
     description: str | None = None
     meeting_date: datetime
@@ -26,6 +28,7 @@ class GovernanceMeetingCreate(GovernanceMeetingBase):
 
 class GovernanceMeetingUpdate(BaseModel):
     """Update meeting request."""
+
     status: str | None = None
     actual_attendees: int | None = None
     quorum_met: bool | None = None
@@ -33,6 +36,7 @@ class GovernanceMeetingUpdate(BaseModel):
 
 class GovernanceMeetingResponse(GovernanceMeetingBase):
     """Meeting response."""
+
     id: int
     status: str
     scheduled_by: str | None = None
@@ -47,8 +51,10 @@ class GovernanceMeetingResponse(GovernanceMeetingBase):
 
 # Resolution Schemas
 
+
 class GovernanceResolutionBase(BaseModel):
     """Base resolution schema."""
+
     title: str = Field(..., max_length=255)
     description: str
     voting_required: bool = True
@@ -58,17 +64,20 @@ class GovernanceResolutionBase(BaseModel):
 
 class GovernanceResolutionCreate(GovernanceResolutionBase):
     """Create resolution request."""
+
     meeting_id: int
 
 
 class GovernanceResolutionUpdate(BaseModel):
     """Update resolution request."""
+
     status: str | None = None
     implementation_status: str | None = None
 
 
 class GovernanceResolutionResponse(GovernanceResolutionBase):
     """Resolution response."""
+
     id: int
     meeting_id: int
     resolution_number: str
@@ -88,8 +97,10 @@ class GovernanceResolutionResponse(GovernanceResolutionBase):
 
 # Vote Schemas
 
+
 class GovernanceVoteCreate(BaseModel):
     """Create vote request."""
+
     resolution_id: int
     member_id: str | None = None
     vote: str = Field(..., description="yes, no, abstain")
@@ -99,6 +110,7 @@ class GovernanceVoteCreate(BaseModel):
 
 class GovernanceVoteResponse(BaseModel):
     """Vote response."""
+
     id: int
     resolution_id: int
     voter_id: UUID | str
@@ -112,8 +124,10 @@ class GovernanceVoteResponse(BaseModel):
 
 # Minutes Schemas
 
+
 class GovernanceMinutesCreate(BaseModel):
     """Create minutes request."""
+
     meeting_id: int
     title: str
     content: str
@@ -124,6 +138,7 @@ class GovernanceMinutesCreate(BaseModel):
 
 class GovernanceMinutesUpdate(BaseModel):
     """Update minutes request."""
+
     content: str | None = None
     action_items: str | None = None
     approved: bool | None = None
@@ -131,6 +146,7 @@ class GovernanceMinutesUpdate(BaseModel):
 
 class GovernanceMinutesResponse(BaseModel):
     """Minutes response."""
+
     id: int
     meeting_id: int
     title: str
@@ -150,8 +166,10 @@ class GovernanceMinutesResponse(BaseModel):
 
 # Report Schemas
 
+
 class GovernanceMeetingSummary(BaseModel):
     """Meeting summary."""
+
     total_meetings: int
     scheduled_count: int
     completed_count: int
@@ -163,6 +181,7 @@ class GovernanceMeetingSummary(BaseModel):
 
 class GovernanceResolutionSummary(BaseModel):
     """Resolution summary."""
+
     total_resolutions: int
     passed_count: int
     rejected_count: int
@@ -174,6 +193,7 @@ class GovernanceResolutionSummary(BaseModel):
 
 class GovernanceDashboard(BaseModel):
     """Governance dashboard."""
+
     upcoming_meetings: list[GovernanceMeetingResponse] = []
     recent_resolutions: list[GovernanceResolutionResponse] = []
     pending_approvals: int
@@ -187,8 +207,10 @@ class GovernanceDashboard(BaseModel):
 # Meeting Attendee Schemas (for Phase 1 Meeting model)
 # ============================================================================
 
+
 class MeetingAttendeeBase(BaseModel):
     """Base meeting attendee schema."""
+
     meeting_id: int
     member_id: UUID | str | None = None
     status: str = Field("invited", description="invited, attended, absent")
@@ -200,12 +222,14 @@ class MeetingAttendeeCreate(MeetingAttendeeBase):
 
 class MeetingAttendeeUpdate(BaseModel):
     """Update meeting attendee request."""
+
     status: str | None = None
     attended_at: datetime | None = None
 
 
 class MeetingAttendeeResponse(MeetingAttendeeBase):
     """Meeting attendee response."""
+
     id: int
     attended_at: datetime | None = None
     created_at: datetime
@@ -217,8 +241,10 @@ class MeetingAttendeeResponse(MeetingAttendeeBase):
 # Board Role Schemas
 # ============================================================================
 
+
 class GovernanceBoardRoleBase(BaseModel):
     """Base board role schema."""
+
     member_id: UUID | str
     role_name: str = Field(..., description="chairperson, treasurer, secretary, etc.")
     start_date: date
@@ -232,12 +258,14 @@ class GovernanceBoardRoleCreate(GovernanceBoardRoleBase):
 
 class GovernanceBoardRoleUpdate(BaseModel):
     """Update board role request."""
+
     end_date: date | None = None
     is_active: bool | None = None
 
 
 class GovernanceBoardRoleResponse(GovernanceBoardRoleBase):
     """Board role response."""
+
     id: int
     is_active: bool = True
     created_at: datetime
@@ -249,8 +277,10 @@ class GovernanceBoardRoleResponse(GovernanceBoardRoleBase):
 # Phase 1 Meeting / Resolution schemas (match ORM models in models/governance.py)
 # ============================================================================
 
+
 class MeetingCreate(BaseModel):
     """Create meeting request for Phase 1 meetings table."""
+
     title: str = Field(..., max_length=255)
     meeting_type: str = Field(..., max_length=50)
     scheduled_at: datetime
@@ -261,6 +291,7 @@ class MeetingCreate(BaseModel):
 
 class MeetingUpdate(BaseModel):
     """Update meeting request."""
+
     title: str | None = None
     meeting_type: str | None = None
     scheduled_at: datetime | None = None
@@ -274,6 +305,7 @@ class MeetingUpdate(BaseModel):
 
 class MeetingResponse(BaseModel):
     """Meeting response for Phase 1 meetings table."""
+
     id: int
     title: str
     meeting_type: str
@@ -292,6 +324,7 @@ class MeetingResponse(BaseModel):
 
 class ResolutionCreate(BaseModel):
     """Create resolution request."""
+
     meeting_id: int | None = None
     title: str = Field(..., max_length=255)
     description: str | None = None
@@ -302,6 +335,7 @@ class ResolutionCreate(BaseModel):
 
 class ResolutionUpdate(BaseModel):
     """Update resolution request."""
+
     title: str | None = None
     description: str | None = None
     status: str | None = None
@@ -312,6 +346,7 @@ class ResolutionUpdate(BaseModel):
 
 class ResolutionResponse(BaseModel):
     """Resolution response for Phase 1 resolutions table."""
+
     id: int
     meeting_id: int | None = None
     title: str
@@ -330,12 +365,14 @@ class ResolutionResponse(BaseModel):
 
 class ResolutionVoteCreate(BaseModel):
     """Create vote request."""
+
     member_id: UUID
     vote: str = Field(..., description="for, against, abstain")
 
 
 class ResolutionVoteResponse(BaseModel):
     """Vote response."""
+
     id: int
     resolution_id: int
     member_id: UUID

@@ -34,8 +34,9 @@ class PaymentService:
         """Get payment by ID."""
         return await self.repository.get(payment_id)
 
-    async def get_by_member(self, member_id: UUID, skip: int = 0,
-                            limit: int = 100) -> list[Payment]:
+    async def get_by_member(
+        self, member_id: UUID, skip: int = 0, limit: int = 100
+    ) -> list[Payment]:
         """Get all payments for a member."""
         payments = await self.repository.get_by_member(member_id, skip, limit)
         return list(payments)
@@ -94,10 +95,7 @@ class PaymentService:
         return await self.repository.delete(payment_id)
 
     async def calculate_penalty(
-        self,
-        amount: float,
-        days_overdue: int,
-        penalty_type: str = "daily"
+        self, amount: float, days_overdue: int, penalty_type: str = "daily"
     ) -> float:
         """
         Calculate penalty for overdue payment.
@@ -109,4 +107,5 @@ class PaymentService:
         )
 
         from decimal import Decimal
+
         return float(strategy.calculate(Decimal(str(amount)), days_overdue))

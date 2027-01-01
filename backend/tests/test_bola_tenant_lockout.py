@@ -29,7 +29,9 @@ from app.models.property import Plot
 from app.models.user import User
 
 
-async def _make_estate(db: AsyncSession, name: str = "Test Estate", code: str | None = None) -> Estate:
+async def _make_estate(
+    db: AsyncSession, name: str = "Test Estate", code: str | None = None
+) -> Estate:
     """Create an estate (tenant boundary) for scoping."""
     if code is None:
         code = f"EST-{uuid.uuid4().hex[:8]}"
@@ -40,7 +42,9 @@ async def _make_estate(db: AsyncSession, name: str = "Test Estate", code: str | 
     return estate
 
 
-async def _make_plot(db: AsyncSession, estate_id: int, plot_number: str | None = None, category: str = "residential") -> Plot:
+async def _make_plot(
+    db: AsyncSession, estate_id: int, plot_number: str | None = None, category: str = "residential"
+) -> Plot:
     """Create a plot required by contribution/maintenance FK constraints."""
     if plot_number is None:
         plot_number = f"P-{uuid.uuid4().hex[:8]}"
@@ -51,7 +55,9 @@ async def _make_plot(db: AsyncSession, estate_id: int, plot_number: str | None =
     return plot
 
 
-async def _make_user(db: AsyncSession, email: str, password: str = "testpassword123", estate_id=None) -> User:
+async def _make_user(
+    db: AsyncSession, email: str, password: str = "testpassword123", estate_id=None
+) -> User:
     from sqlalchemy import select
 
     from app.models.user import Role, UserRole
@@ -266,10 +272,14 @@ class TestEndpointBola:
         estate_a = await _make_estate(db, name="Estate Alpha", code=f"EA-{uuid.uuid4().hex[:6]}")
         estate_b = await _make_estate(db, name="Estate Beta", code=f"EB-{uuid.uuid4().hex[:6]}")
 
-        owner_a = await _make_user(db, f"cta_{uuid.uuid4().hex[:8]}@example.com", estate_id=estate_a.id)
+        owner_a = await _make_user(
+            db, f"cta_{uuid.uuid4().hex[:8]}@example.com", estate_id=estate_a.id
+        )
         await _make_member(db, owner_a, estate_a.id, f"MA-{uuid.uuid4().hex[:6]}")
 
-        user_b = await _make_user(db, f"ctb_{uuid.uuid4().hex[:8]}@example.com", estate_id=estate_b.id)
+        user_b = await _make_user(
+            db, f"ctb_{uuid.uuid4().hex[:8]}@example.com", estate_id=estate_b.id
+        )
         await _make_member(db, user_b, estate_b.id, f"MB-{uuid.uuid4().hex[:6]}")
 
         pay = Payment(
@@ -299,8 +309,12 @@ class TestTenantIsolation:
         await db.refresh(estate_a)
         await db.refresh(estate_b)
 
-        user_a = await _make_user(db, f"ea_{uuid.uuid4().hex[:8]}@example.com", estate_id=estate_a.id)
-        user_b = await _make_user(db, f"eb_{uuid.uuid4().hex[:8]}@example.com", estate_id=estate_b.id)
+        user_a = await _make_user(
+            db, f"ea_{uuid.uuid4().hex[:8]}@example.com", estate_id=estate_a.id
+        )
+        user_b = await _make_user(
+            db, f"eb_{uuid.uuid4().hex[:8]}@example.com", estate_id=estate_b.id
+        )
         await _make_member(db, user_a, estate_a.id, f"MA-{uuid.uuid4().hex[:6]}")
         await _make_member(db, user_b, estate_b.id, f"MB-{uuid.uuid4().hex[:6]}")
 
@@ -391,4 +405,3 @@ class TestCheckResourceOwnership:
         with pytest.raises(Exception) as exc:
             assert_owner_or_privileged(other, [owner.id])
         assert getattr(exc.value, "status_code", None) == 403
-

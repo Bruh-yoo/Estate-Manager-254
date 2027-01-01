@@ -83,10 +83,7 @@ async def import_tabular_file(
     _: list[str] = Depends(require_roles(*EXCEL_IMPORT_ROLES)),
 ) -> Any:
     """Map and import Excel or CSV rows into the database. Admin/superadmin only."""
-    if (
-        not preview_only
-        and tabular_import_service.is_estate_workbook(file.filename or "")
-    ):
+    if not preview_only and tabular_import_service.is_estate_workbook(file.filename or ""):
         return await tabular_import_service.import_estate_workbook(
             db,
             file=file,

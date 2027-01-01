@@ -71,9 +71,7 @@ async def create_gl_account(
     await verify_permission(current_user, "finance:write", db)
 
     service = FinanceService(db)
-    account = await service.create_gl_account(
-        data, estate_id=get_caller_estate_id(current_user)
-    )
+    account = await service.create_gl_account(data, estate_id=get_caller_estate_id(current_user))
     await AuditService.log_safe(
         db=db,
         action="finance.gl_account_created",
@@ -502,9 +500,7 @@ async def get_financial_summary(
     await verify_permission(current_user, "finance:read", db)
 
     service = FinanceService(db)
-    summary = await service.get_financial_summary(
-        as_of_date, current_user=current_user
-    )
+    summary = await service.get_financial_summary(as_of_date, current_user=current_user)
 
     if not summary:
         raise HTTPException(status_code=404, detail="No accounts found")

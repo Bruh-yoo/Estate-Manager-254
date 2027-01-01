@@ -73,9 +73,7 @@ class MaintenanceRequest(Base):
         DateTime(timezone=True), nullable=False, index=True
     )
 
-    completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completion_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
@@ -98,9 +96,7 @@ class MaintenanceRequest(Base):
         "Member", back_populates="maintenance_requests", lazy="selectin"
     )
 
-    __table_args__ = (
-        Index("idx_request_priority_status", "priority", "status"),
-    )
+    __table_args__ = (Index("idx_request_priority_status", "priority", "status"),)
 
     def __repr__(self) -> str:
         return f"<MaintenanceRequest {self.id}: {self.issue_type} ({self.priority})>"
@@ -139,10 +135,10 @@ class MaintenanceWorkOrder(Base):
     actual_cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
 
     start_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    completion_date: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True)
+    completion_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     estimated_completion: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True)
+        DateTime(timezone=True), nullable=True
+    )
 
     status: Mapped[str] = mapped_column(
         String(20), default="pending", index=True
@@ -161,9 +157,7 @@ class MaintenanceWorkOrder(Base):
     request: Mapped[MaintenanceRequest] = relationship(
         "MaintenanceRequest", back_populates="work_orders"
     )
-    plot: Mapped["Plot"] = relationship(
-        "Plot", back_populates="work_orders", lazy="selectin"
-    )
+    plot: Mapped["Plot"] = relationship("Plot", back_populates="work_orders", lazy="selectin")
 
     def __repr__(self) -> str:
         return f"<MaintenanceWorkOrder {self.work_order_number}>"
@@ -191,8 +185,7 @@ class MaintenanceAsset(Base):
     purchase_date: Mapped[datetime | None] = mapped_column(Date, nullable=True)
     warranty_end: Mapped[datetime | None] = mapped_column(Date, nullable=True)
 
-    last_maintained: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True)
+    last_maintained: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     maintenance_interval_days: Mapped[int | None] = mapped_column(nullable=True)
 
     status: Mapped[str] = mapped_column(
@@ -206,9 +199,7 @@ class MaintenanceAsset(Base):
         DateTime(timezone=True), default=func.now(), onupdate=func.now(), nullable=False
     )
 
-    plot: Mapped["Plot"] = relationship(
-        "Plot", back_populates="assets", lazy="selectin"
-    )
+    plot: Mapped["Plot"] = relationship("Plot", back_populates="assets", lazy="selectin")
 
     def __repr__(self) -> str:
         return f"<MaintenanceAsset {self.name}>"

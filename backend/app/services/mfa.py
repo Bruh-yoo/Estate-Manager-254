@@ -44,6 +44,6 @@ class MFAService:
         codes = []
         for _ in range(count):
             # Generate 8-character alphanumeric codes
-            code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
+            code = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
             codes.append(code)
         return codes

@@ -9,8 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # Incident Schemas
 
+
 class SecurityIncidentBase(BaseModel):
     """Base incident schema."""
+
     incident_type: str = Field(..., description="Incident type")
     severity: str = Field(..., description="critical, high, medium, low")
     location: str = Field(..., description="Location of incident")
@@ -27,6 +29,7 @@ class SecurityIncidentCreate(SecurityIncidentBase):
 
 class SecurityIncidentUpdate(BaseModel):
     """Update incident request."""
+
     status: str | None = None
     severity: str | None = None
     assigned_to: str | None = None
@@ -35,6 +38,7 @@ class SecurityIncidentUpdate(BaseModel):
 
 class SecurityIncidentResponse(SecurityIncidentBase):
     """Incident response."""
+
     id: int
     status: str
     reported_by: UUID | None = None
@@ -50,8 +54,10 @@ class SecurityIncidentResponse(SecurityIncidentBase):
 
 # Alert Schemas
 
+
 class SecurityAlertCreate(BaseModel):
     """Create alert request."""
+
     incident_id: int | None = None
     alert_type: str
     priority: str = Field("medium")
@@ -62,6 +68,7 @@ class SecurityAlertCreate(BaseModel):
 
 class SecurityAlertUpdate(BaseModel):
     """Update alert request."""
+
     is_acknowledged: bool | None = None
     is_escalated: bool | None = None
     escalation_reason: str | None = None
@@ -69,6 +76,7 @@ class SecurityAlertUpdate(BaseModel):
 
 class SecurityAlertResponse(BaseModel):
     """Alert response."""
+
     id: int
     incident_id: int | None = None
     alert_type: str
@@ -89,8 +97,10 @@ class SecurityAlertResponse(BaseModel):
 
 # Response Schemas
 
+
 class SecurityResponseCreate(BaseModel):
     """Create response request."""
+
     incident_id: int
     response_type: str = Field(..., description="immediate, follow_up, preventive")
     action_taken: str
@@ -98,12 +108,14 @@ class SecurityResponseCreate(BaseModel):
 
 class SecurityResponseUpdate(BaseModel):
     """Update response request."""
+
     is_effective: bool | None = None
     effectiveness_notes: str | None = None
 
 
 class SecurityResponseDetail(BaseModel):
     """Response detail."""
+
     id: int
     incident_id: int
     response_type: str
@@ -119,8 +131,10 @@ class SecurityResponseDetail(BaseModel):
 
 # Report Schemas
 
+
 class SecurityIncidentSummary(BaseModel):
     """Incident summary."""
+
     total_incidents: int
     open_count: int
     investigating_count: int
@@ -139,8 +153,10 @@ class SecurityIncidentSummary(BaseModel):
 
 # Camera Schemas
 
+
 class CameraBase(BaseModel):
     """Base camera schema."""
+
     name: str = Field(..., max_length=255)
     location: str = Field(..., max_length=255)
     description: str | None = None
@@ -154,6 +170,7 @@ class CameraCreate(CameraBase):
 
 class CameraUpdate(BaseModel):
     """Update camera request."""
+
     name: str | None = None
     location: str | None = None
     description: str | None = None
@@ -163,6 +180,7 @@ class CameraUpdate(BaseModel):
 
 class CameraResponse(CameraBase):
     """Camera response."""
+
     id: int
     is_ptz: bool = False
     created_at: datetime
@@ -173,8 +191,10 @@ class CameraResponse(CameraBase):
 
 # Gate Entry Schemas
 
+
 class GateEntryBase(BaseModel):
     """Base gate entry schema."""
+
     member_id: UUID | None = None
     vehicle_number: str | None = None
     entry_time: datetime | None = None
@@ -187,6 +207,7 @@ class GateEntryCreate(GateEntryBase):
 
 class GateEntryResponse(GateEntryBase):
     """Gate entry response."""
+
     id: int
     exit_time: datetime | None = None
     is_inbound: bool = True
@@ -197,13 +218,16 @@ class GateEntryResponse(GateEntryBase):
 
 class GateCheckout(BaseModel):
     """Gate checkout request."""
+
     exit_time: datetime
 
 
 # Patrol Log Schemas
 
+
 class PatrolLogBase(BaseModel):
     """Base patrol log schema."""
+
     route_name: str | None = Field(None, max_length=100)
     start_time: datetime = Field(..., description="Patrol start time")
     end_time: datetime | None = None
@@ -217,12 +241,14 @@ class PatrolLogCreate(PatrolLogBase):
 
 class PatrolLogUpdate(BaseModel):
     """Update patrol log request."""
+
     notes: str | None = None
     is_complete: bool | None = None
 
 
 class PatrolLogResponse(PatrolLogBase):
     """Patrol log response."""
+
     id: int
     guard_id: UUID | None = None
     created_at: datetime
@@ -232,8 +258,10 @@ class PatrolLogResponse(PatrolLogBase):
 
 # Visitor Log Schemas
 
+
 class VisitorLogBase(BaseModel):
     """Base visitor log schema."""
+
     visitor_registration_id: int
     check_in_at: datetime | None = None
     check_out_at: datetime | None = None
@@ -246,12 +274,14 @@ class VisitorLogCreate(VisitorLogBase):
 
 class VisitorLogUpdate(BaseModel):
     """Update visitor log request."""
+
     check_out_at: datetime | None = None
     notes: str | None = None
 
 
 class VisitorLogResponse(VisitorLogBase):
     """Visitor log response."""
+
     id: int
     created_at: datetime
 
@@ -260,8 +290,10 @@ class VisitorLogResponse(VisitorLogBase):
 
 # Report Schemas
 
+
 class SecurityDashboard(BaseModel):
     """Security dashboard data."""
+
     total_incidents: int
     open_incidents: int
     unacknowledged_alerts: int

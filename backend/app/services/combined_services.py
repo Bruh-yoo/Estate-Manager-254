@@ -103,9 +103,7 @@ class DomainServicesHub:
         await self.db.refresh(registration)
         return registration
 
-    async def check_in_visitor(
-        self, registration_id: int, user_id: UUID
-    ) -> VisitorLog:
+    async def check_in_visitor(self, registration_id: int, user_id: UUID) -> VisitorLog:
         """Check in visitor."""
         log = VisitorLog(
             registration_id=registration_id,
@@ -123,9 +121,7 @@ class DomainServicesHub:
         await self.db.refresh(log)
         return log
 
-    async def check_out_visitor(
-        self, registration_id: int, user_id: UUID
-    ) -> VisitorLog:
+    async def check_out_visitor(self, registration_id: int, user_id: UUID) -> VisitorLog:
         """Check out visitor."""
         # Get most recent log
         stmt = (

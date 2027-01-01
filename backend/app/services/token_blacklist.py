@@ -132,9 +132,7 @@ class TokenBlacklistService:
         except Exception:
             return False
 
-    async def is_user_revoked(
-        self, user_id: str, issued_at: float | int | None = None
-    ) -> bool:
+    async def is_user_revoked(self, user_id: str, issued_at: float | int | None = None) -> bool:
         """Check whether a token for *user_id* predates its session revocation.
 
         Args:

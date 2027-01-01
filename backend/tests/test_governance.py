@@ -243,7 +243,9 @@ class TestGovernanceVoting:
         assert total == 3
 
     @pytest.mark.asyncio
-    async def test_conclude_voting_majority(self, db: AsyncSession, resolution_for_voting: GovernanceResolution):
+    async def test_conclude_voting_majority(
+        self, db: AsyncSession, resolution_for_voting: GovernanceResolution
+    ):
         """Test concluding voting with majority."""
         service = GovernanceService(db)
 

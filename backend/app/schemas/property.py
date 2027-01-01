@@ -7,7 +7,6 @@ Pydantic provides automatic validation and serialization for API data.
 The schemas follow the standardized response envelope format.
 """
 
-
 from pydantic import BaseModel, ConfigDict, Field
 
 

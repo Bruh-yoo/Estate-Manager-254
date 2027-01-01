@@ -294,9 +294,7 @@ async def list_gate_entries(
 ) -> Any:
     """List gate entries scoped to caller estate."""
     query = apply_optional_estate_scope(select(GateEntry), GateEntry, current_user)
-    result = await db.execute(
-        query.order_by(GateEntry.entry_time.desc()).offset(skip).limit(limit)
-    )
+    result = await db.execute(query.order_by(GateEntry.entry_time.desc()).offset(skip).limit(limit))
     entries = result.scalars().all()
     return entries
 

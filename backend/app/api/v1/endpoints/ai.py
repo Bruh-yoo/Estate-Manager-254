@@ -45,9 +45,7 @@ from app.services.agent_dispatch import (
 )
 
 # AI control center is staff-only (not residents/security gate officers).
-router = APIRouter(
-    dependencies=[Depends(require_roles("admin", "finance", "board", "superadmin"))]
-)
+router = APIRouter(dependencies=[Depends(require_roles("admin", "finance", "board", "superadmin"))])
 logger = structlog.get_logger()
 
 
@@ -56,10 +54,7 @@ class AIQueryRequest(BaseModel):
     """AI query request with validation."""
 
     query: str = Field(
-        ...,
-        min_length=3,
-        max_length=1000,
-        description="Query must be 3-1000 characters"
+        ..., min_length=3, max_length=1000, description="Query must be 3-1000 characters"
     )
     context: dict | None = Field(None, description="Optional context")
 
@@ -212,6 +207,7 @@ AGENT_REGISTRY = [
 # Data Quality Endpoints
 # ============================================================================
 
+
 @router.post("/analyze/members")
 async def analyze_members(
     request: DataQualityRequest,
@@ -284,6 +280,7 @@ async def analyze_financial(
 # Finance Endpoints
 # ============================================================================
 
+
 @router.post("/finance/cash-flow")
 async def analyze_cash_flow(
     request: CashFlowRequest,
@@ -316,9 +313,7 @@ async def analyze_financial_health(
     Analyze financial health of the estate.
     """
     try:
-        analysis = await finance_agent.analyze_financial_health(
-            member_balances, estate_metrics
-        )
+        analysis = await finance_agent.analyze_financial_health(member_balances, estate_metrics)
         return {
             "status": "success",
             "analysis": analysis,
@@ -331,6 +326,7 @@ async def analyze_financial_health(
 # ============================================================================
 # Accounting Agent (certified accountant principles)
 # ============================================================================
+
 
 @router.get("/accounting/principles")
 async def list_accounting_principles(_: Any = Depends(get_current_user)) -> Any:
@@ -430,6 +426,7 @@ async def accounting_period_close(
 # Collections Endpoints
 # ============================================================================
 
+
 @router.post("/collections/deliver")
 async def analyze_deliveries(
     request: CollectionsRequest,
@@ -477,6 +474,7 @@ async def generate_reminder(
 # Audit Endpoints
 # ============================================================================
 
+
 @router.post("/audit/transactions")
 async def audit_transactions(
     transactions: list[dict],
@@ -520,6 +518,7 @@ async def audit_members(
 # Compliance Endpoints
 # ============================================================================
 
+
 @router.post("/compliance/data-protection")
 async def check_data_protection(
     data_practices: dict,
@@ -562,6 +561,7 @@ async def check_financial_compliance(
 # Risk Endpoints
 # ============================================================================
 
+
 @router.post("/risk/payment-default")
 async def predict_payment_default(
     member_data: dict,
@@ -603,6 +603,7 @@ async def assess_security_risk(
 # ============================================================================
 # Forecast Endpoints
 # ============================================================================
+
 
 @router.post("/forecast/cash-flow")
 async def forecast_cash_flow(
@@ -672,6 +673,7 @@ async def forecast_member_growth(
 # Agent Control Center
 # ============================================================================
 
+
 @router.get("/agents/status")
 async def get_agents_status(_: Any = Depends(get_current_user)) -> Any:
     """Return registered AI agents for the control center UI."""
@@ -716,6 +718,7 @@ async def run_agent(
 # Insights Dashboard
 # ============================================================================
 
+
 @router.get("/insights")
 async def get_ai_insights(
     db: AsyncSession = Depends(get_db),
@@ -745,6 +748,7 @@ async def get_ai_insights(
 # ============================================================================
 # Knowledge Endpoints
 # ============================================================================
+
 
 @router.post("/knowledge/upload")
 @limiter.limit("20/minute")
@@ -835,6 +839,7 @@ async def generate_faq(
 # ============================================================================
 # Document Processing Endpoints
 # ============================================================================
+
 
 @router.post("/document/summarize")
 @limiter.limit("20/minute")

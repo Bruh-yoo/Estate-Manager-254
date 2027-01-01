@@ -75,9 +75,11 @@ async def _check_alembic_schema(db: AsyncSession) -> tuple[str, str]:
     except Exception as exc:
         return "error", type(exc).__name__
 
+
 # =========================================================================
 # Application Lifespan
 # =========================================================================
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -171,6 +173,7 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 # Health Check Endpoints
 # =========================================================================
 
+
 @app.get("/")
 async def root():
     """
@@ -200,6 +203,7 @@ async def health():
     """
     return {"status": "healthy"}
 
+
 @app.get("/ready")
 async def ready(db: AsyncSession = Depends(get_db)):
     """
@@ -215,7 +219,9 @@ async def ready(db: AsyncSession = Depends(get_db)):
         checks["postgres"] = "ok"
         schema_status, schema_detail = await _check_alembic_schema(db)
         if schema_status != "ok":
-            ready_logger.warning("readiness_schema_drift", status=schema_status, detail=schema_detail)
+            ready_logger.warning(
+                "readiness_schema_drift", status=schema_status, detail=schema_detail
+            )
             checks["schema"] = schema_status
     except Exception as e:
         ready_logger.warning("readiness_postgres_failed", error=type(e).__name__)
@@ -243,6 +249,6 @@ async def ready(db: AsyncSession = Depends(get_db)):
         content={
             "status": "ready" if healthy else "not_ready",
             "checks": checks,
-            "version": settings.VERSION
+            "version": settings.VERSION,
         },
     )

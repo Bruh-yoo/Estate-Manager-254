@@ -144,7 +144,8 @@ class TabularImportWriter:
             category=category,
             type=_clean(data.get("type")),
             status=_clean(data.get("status")) or "available",
-            amenities=[a.strip() for a in str(data.get("amenities") or "").split(",") if a.strip()] or None,
+            amenities=[a.strip() for a in str(data.get("amenities") or "").split(",") if a.strip()]
+            or None,
         )
         await self.property_service.create_plot(plot_data)
         return True, None

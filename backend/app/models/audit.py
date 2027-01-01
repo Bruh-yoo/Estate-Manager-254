@@ -15,9 +15,7 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("users.id")
-    )
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     estate_id: Mapped[int | None] = mapped_column(
         ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -34,9 +32,7 @@ class AuditLog(Base):
     risk_score: Mapped[float] = mapped_column(default=0.0)
     previous_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     entry_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     def __repr__(self) -> str:
         return f"<AuditLog {self.action}:{self.created_at}>"
@@ -57,9 +53,7 @@ class ExcelImport(Base):
         String(20), default="processing"
     )  # processing, completed, failed
     error_message: Mapped[str | None] = mapped_column(String(500))
-    imported_by: Mapped[UUID | None] = mapped_column(
-        ForeignKey("users.id")
-    )
+    imported_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     imported_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -80,24 +74,16 @@ class ExcelSheet(Base):
     __tablename__ = "excel_sheets"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    import_id: Mapped[int] = mapped_column(
-        ForeignKey("excel_imports.id", ondelete="CASCADE")
-    )
+    import_id: Mapped[int] = mapped_column(ForeignKey("excel_imports.id", ondelete="CASCADE"))
     sheet_name: Mapped[str] = mapped_column(String(255), nullable=False)
     sheet_index: Mapped[int | None] = mapped_column()
     row_count: Mapped[int | None] = mapped_column()
     column_count: Mapped[int | None] = mapped_column()
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
-    excel_import: Mapped["ExcelImport"] = relationship(
-        back_populates="sheets", lazy="selectin"
-    )
-    cells: Mapped[list["ExcelCell"]] = relationship(
-        back_populates="sheet", lazy="selectin"
-    )
+    excel_import: Mapped["ExcelImport"] = relationship(back_populates="sheets", lazy="selectin")
+    cells: Mapped[list["ExcelCell"]] = relationship(back_populates="sheet", lazy="selectin")
 
     def __repr__(self) -> str:
         return f"<ExcelSheet {self.sheet_name}>"
@@ -109,23 +95,17 @@ class ExcelCell(Base):
     __tablename__ = "excel_cells"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    sheet_id: Mapped[int] = mapped_column(
-        ForeignKey("excel_sheets.id", ondelete="CASCADE")
-    )
+    sheet_id: Mapped[int] = mapped_column(ForeignKey("excel_sheets.id", ondelete="CASCADE"))
     row_number: Mapped[int | None] = mapped_column()
     column_number: Mapped[int | None] = mapped_column()
     cell_address: Mapped[str | None] = mapped_column(String(10))
     value: Mapped[str | None] = mapped_column(String(1000))
     formula: Mapped[str | None] = mapped_column(String(500))
     data_type: Mapped[str | None] = mapped_column(String(50))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
-    sheet: Mapped["ExcelSheet"] = relationship(
-        back_populates="cells", lazy="selectin"
-    )
+    sheet: Mapped["ExcelSheet"] = relationship(back_populates="cells", lazy="selectin")
 
     def __repr__(self) -> str:
         return f"<ExcelCell {self.cell_address}>"

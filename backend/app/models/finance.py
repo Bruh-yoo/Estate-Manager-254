@@ -125,7 +125,9 @@ class Contribution(Base):
     member_id: Mapped[UUID] = mapped_column(ForeignKey("members.id"))
 
     # Tenant scope (nullable for legacy rows)
-    estate_id: Mapped[int | None] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)
+    estate_id: Mapped[int | None] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     # Financial details
     due_date: Mapped[date] = mapped_column(Date, nullable=False)
@@ -204,7 +206,9 @@ class Payment(Base):
     contribution_id: Mapped[int | None] = mapped_column(ForeignKey("contributions.id"))
 
     # Tenant scope (nullable for legacy rows)
-    estate_id: Mapped[int | None] = mapped_column(ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True)
+    estate_id: Mapped[int | None] = mapped_column(
+        ForeignKey("estates.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     # Financial details
     amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
@@ -614,9 +618,7 @@ class Transaction(Base):
     )  # payment, manual, import
 
     is_reconciled: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
-    reconciled_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    reconciled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     created_by: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True

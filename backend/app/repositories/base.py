@@ -208,7 +208,9 @@ class SQLAlchemyRepository(
             await self.db.flush()
         return obj
 
-    async def update(self, id: Any, data: UpdateSchemaType, *, commit: bool = True) -> ModelType | None:
+    async def update(
+        self, id: Any, data: UpdateSchemaType, *, commit: bool = True
+    ) -> ModelType | None:
         """
         Update a record by ID.
 

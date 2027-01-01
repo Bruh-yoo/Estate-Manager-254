@@ -46,7 +46,10 @@ router = APIRouter()
 
 # ==================== M-PESA STK Push (must be before /{payment_id}) ====================
 
-@router.post("/mpesa/stk-push", response_model=MpesaStkPushResponse, status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/mpesa/stk-push", response_model=MpesaStkPushResponse, status_code=status.HTTP_201_CREATED
+)
 async def mpesa_stk_push(
     data: MpesaStkPushRequest,
     db: AsyncSession = Depends(get_db),
@@ -84,9 +87,7 @@ def _verify_mpesa_callback_origin(request: Request) -> None:
     """Enforce optional Safaricom IP allowlist and shared callback token."""
     if settings.MPESA_CALLBACK_TOKEN:
         provided = (
-            request.query_params.get("token")
-            or request.headers.get("X-Callback-Token")
-            or ""
+            request.query_params.get("token") or request.headers.get("X-Callback-Token") or ""
         )
         if not hmac.compare_digest(provided, settings.MPESA_CALLBACK_TOKEN):
             raise HTTPException(
@@ -133,6 +134,7 @@ async def mpesa_callback(
 
     # Extract callback data before touching the DB
     from app.services.mpesa_daraja import MpesaDarajaService
+
     parsed = MpesaDarajaService.parse_callback(payload)
     checkout_id = parsed.get("checkout_request_id")
 
@@ -173,7 +175,9 @@ async def mpesa_status(
     service = MpesaPaymentService(db)
     status_response = await service.get_status(checkout_request_id)
     if not status_response:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="M-PESA transaction not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="M-PESA transaction not found"
+        )
     if status_response.payment_id:
         payment = await PaymentService(db).get_by_id(status_response.payment_id)
         if payment:

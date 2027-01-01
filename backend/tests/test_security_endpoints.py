@@ -27,6 +27,7 @@ from app.core.security import create_access_token, get_password_hash
 # Fixtures for role-based tests
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 async def security_user_token(db: AsyncSession) -> str:
     """Create a user with the 'security' role and return a valid JWT for them."""
@@ -101,6 +102,7 @@ async def admin_user_token(db: AsyncSession) -> str:
 # F-02: POST /security/gate/entry — must require auth + security role
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_gate_entry_rejects_unauthenticated(client: AsyncClient):
     """F-02: Anonymous POST to /security/gate/entry must return 401."""
@@ -137,6 +139,7 @@ async def test_gate_entry_accepts_security_role(client: AsyncClient, security_us
 # F-03: POST /gate/validate — must require auth + security role
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_gate_validate_rejects_unauthenticated(client: AsyncClient):
     """F-03: Anonymous POST to /gate/validate must return 401."""
@@ -172,6 +175,7 @@ async def test_gate_validate_accepts_security_role(client: AsyncClient, security
 # ---------------------------------------------------------------------------
 # Authorization Audit: Camera endpoints
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_create_camera_requires_security_role(client: AsyncClient, test_token: str):
@@ -282,6 +286,7 @@ async def test_update_camera_accepts_admin_role(client: AsyncClient, admin_user_
 # Authorization Audit: Incident endpoints
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_list_incidents_requires_security_role(client: AsyncClient, test_token: str):
     """GET /security/incidents must reject users without security role."""
@@ -382,6 +387,7 @@ async def test_update_incident_accepts_security_role(client: AsyncClient, securi
 # Authorization Audit: Gate entry listing
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_list_gate_entries_requires_security_role(client: AsyncClient, test_token: str):
     """GET /security/gate/entries must reject users without security role."""
@@ -400,7 +406,9 @@ async def test_list_gate_entries_rejects_unauthenticated(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_list_gate_entries_accepts_security_role(client: AsyncClient, security_user_token: str):
+async def test_list_gate_entries_accepts_security_role(
+    client: AsyncClient, security_user_token: str
+):
     """GET /security/gate/entries must accept security role."""
     response = await client.get(
         "/api/v1/security/gate/entries",
@@ -412,6 +420,7 @@ async def test_list_gate_entries_accepts_security_role(client: AsyncClient, secu
 # ---------------------------------------------------------------------------
 # Authorization Audit: Patrol endpoints
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_create_patrol_requires_security_role(client: AsyncClient, test_token: str):
@@ -489,6 +498,7 @@ async def test_update_patrol_accepts_security_role(client: AsyncClient, security
 # Authorization Audit: Visitor check-in/check-out
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_check_in_visitor_requires_security_role(client: AsyncClient, test_token: str):
     """POST /visitor/{id}/check-in must reject users without security role."""
@@ -509,7 +519,9 @@ async def test_check_in_visitor_rejects_unauthenticated(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_check_in_visitor_accepts_security_role(client: AsyncClient, security_user_token: str):
+async def test_check_in_visitor_accepts_security_role(
+    client: AsyncClient, security_user_token: str
+):
     """POST /visitor/{id}/check-in must accept security role."""
     response = await client.post(
         "/api/v1/visitor/999/check-in",
@@ -536,7 +548,9 @@ async def test_check_out_visitor_rejects_unauthenticated(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_check_out_visitor_accepts_security_role(client: AsyncClient, security_user_token: str):
+async def test_check_out_visitor_accepts_security_role(
+    client: AsyncClient, security_user_token: str
+):
     """POST /visitor/{id}/check-out must accept security role."""
     response = await client.post(
         "/api/v1/visitor/999/check-out",
@@ -548,6 +562,7 @@ async def test_check_out_visitor_accepts_security_role(client: AsyncClient, secu
 # ---------------------------------------------------------------------------
 # Authorization Audit: Gate access logs
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_list_access_logs_requires_security_role(client: AsyncClient, test_token: str):
@@ -567,7 +582,9 @@ async def test_list_access_logs_rejects_unauthenticated(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_list_access_logs_accepts_security_role(client: AsyncClient, security_user_token: str):
+async def test_list_access_logs_accepts_security_role(
+    client: AsyncClient, security_user_token: str
+):
     """GET /gate/logs must accept security role."""
     response = await client.get(
         "/api/v1/gate/logs",
@@ -579,6 +596,7 @@ async def test_list_access_logs_accepts_security_role(client: AsyncClient, secur
 # ---------------------------------------------------------------------------
 # Original functional tests (updated to use security_user_token)
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_create_camera(client: AsyncClient, security_user_token: str):

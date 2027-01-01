@@ -194,7 +194,9 @@ async def build_control_center_insights(
                 if isinstance(issue, str):
                     title, desc, severity = issue[:80], issue, "medium"
                 else:
-                    title = str(issue.get("title") or issue.get("description") or "Compliance finding")[:80]
+                    title = str(
+                        issue.get("title") or issue.get("description") or "Compliance finding"
+                    )[:80]
                     desc = str(issue.get("description") or issue.get("detail") or title)
                     severity = str(issue.get("severity") or "medium").lower()
                 insights.append(
@@ -222,7 +224,9 @@ async def build_control_center_insights(
                 "id": "risk-security",
                 "type": "warning" if risk_level.lower() in {"high", "medium"} else "info",
                 "title": f"Security risk level: {risk_level}",
-                "description": "; ".join(recs[:2]) if recs else "Security assessment from estate signals.",
+                "description": (
+                    "; ".join(recs[:2]) if recs else "Security assessment from estate signals."
+                ),
                 "action": "View Security Portal",
                 "category": "risk",
                 "severity": risk_level.lower(),
@@ -239,7 +243,9 @@ async def build_control_center_insights(
                 insights.append(
                     {
                         "id": f"accounting-{finding.get('control', 'control')}",
-                        "type": "warning" if finding.get("severity") in {"high", "critical"} else "info",
+                        "type": (
+                            "warning" if finding.get("severity") in {"high", "critical"} else "info"
+                        ),
                         "title": finding.get("control", "Accounting control"),
                         "description": finding.get("message", ""),
                         "action": "Run Accounting Review",

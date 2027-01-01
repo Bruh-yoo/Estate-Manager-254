@@ -65,11 +65,7 @@ class Plot(Base):
     )
 
     # Unique plot number assigned by the estate
-    plot_number: Mapped[str] = mapped_column(
-        String(50),
-        unique=True,
-        nullable=False
-    )
+    plot_number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
 
     # Location and size
     block: Mapped[str | None] = mapped_column(String(50))
@@ -77,24 +73,16 @@ class Plot(Base):
     size_sq_f: Mapped[float | None] = mapped_column(Numeric(10, 2))
 
     # Property classification
-    category: Mapped[str] = mapped_column(
-        String(50),
-        nullable=False
-    )  # residential, commercial
+    category: Mapped[str] = mapped_column(String(50), nullable=False)  # residential, commercial
 
     type: Mapped[str | None] = mapped_column(String(50))
     # detached, semi-detached, apartment
 
     # Status: available, occupied, maintenance
-    status: Mapped[str] = mapped_column(
-        String(50),
-        default="available"
-    )
+    status: Mapped[str] = mapped_column(String(50), default="available")
 
     # Zone association
-    zone_id: Mapped[int | None] = mapped_column(
-        ForeignKey("zones.id", ondelete="SET NULL")
-    )
+    zone_id: Mapped[int | None] = mapped_column(ForeignKey("zones.id", ondelete="SET NULL"))
 
     # JSON fields for flexible data
     coordinates: Mapped[dict | None] = mapped_column(JSON)
@@ -104,38 +92,21 @@ class Plot(Base):
     # ["pool", "gym", "garden"]
 
     # Timestamps
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now()
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
     # Relationships
-    owners: Mapped[list["PlotOwner"]] = relationship(
-        back_populates="plot",
-        lazy="selectin"
-    )
-    tenants: Mapped[list["Tenant"]] = relationship(
-        back_populates="plot",
-        lazy="selectin"
-    )
+    owners: Mapped[list["PlotOwner"]] = relationship(back_populates="plot", lazy="selectin")
+    tenants: Mapped[list["Tenant"]] = relationship(back_populates="plot", lazy="selectin")
     contributions: Mapped[list["Contribution"]] = relationship(
-        back_populates="plot",
-        lazy="selectin"
+        back_populates="plot", lazy="selectin"
     )
     service_charges: Mapped[list["ServiceCharge"]] = relationship(
-        back_populates="plot",
-        lazy="selectin"
+        back_populates="plot", lazy="selectin"
     )
-    zone: Mapped[Optional["Zone"]] = relationship(
-        "Zone",
-        back_populates="plots",
-        lazy="selectin"
-    )
+    zone: Mapped[Optional["Zone"]] = relationship("Zone", back_populates="plots", lazy="selectin")
     # Maintenance ORM schema may differ from legacy migrations; load explicitly when needed.
     maintenance_requests: Mapped[list["MaintenanceRequest"]] = relationship(
         "MaintenanceRequest",
@@ -186,24 +157,16 @@ class PlotOwner(Base):
 
     # Composite primary key
     plot_id: Mapped[int] = mapped_column(
-        ForeignKey("plots.id", ondelete="CASCADE"),
-        primary_key=True
+        ForeignKey("plots.id", ondelete="CASCADE"), primary_key=True
     )
     member_id: Mapped[UUID] = mapped_column(
-        ForeignKey("members.id", ondelete="CASCADE"),
-        primary_key=True
+        ForeignKey("members.id", ondelete="CASCADE"), primary_key=True
     )
 
     # Ownership details
-    ownership_type: Mapped[str] = mapped_column(
-        String(50),
-        default="owner"
-    )  # owner, tenant, agent
+    ownership_type: Mapped[str] = mapped_column(String(50), default="owner")  # owner, tenant, agent
 
-    share_percentage: Mapped[float] = mapped_column(
-        Numeric(5, 2),
-        default=100.00
-    )
+    share_percentage: Mapped[float] = mapped_column(Numeric(5, 2), default=100.00)
 
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
 
@@ -211,17 +174,11 @@ class PlotOwner(Base):
     start_date: Mapped[date | None] = mapped_column(Date)
     end_date: Mapped[date | None] = mapped_column(Date)
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
     plot: Mapped["Plot"] = relationship(back_populates="owners", lazy="selectin")
-    member: Mapped["Member"] = relationship(
-        back_populates="plot_ownerships",
-        lazy="selectin"
-    )
+    member: Mapped["Member"] = relationship(back_populates="plot_ownerships", lazy="selectin")
 
     def __repr__(self) -> str:
         """String representation for debugging."""
@@ -255,12 +212,8 @@ class Tenant(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     # Foreign keys
-    member_id: Mapped[UUID] = mapped_column(
-        ForeignKey("members.id", ondelete="CASCADE")
-    )
-    plot_id: Mapped[int] = mapped_column(
-        ForeignKey("plots.id", ondelete="CASCADE")
-    )
+    member_id: Mapped[UUID] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"))
+    plot_id: Mapped[int] = mapped_column(ForeignKey("plots.id", ondelete="CASCADE"))
 
     # Lease details
     lease_start: Mapped[date] = mapped_column(Date, nullable=False)
@@ -271,20 +224,12 @@ class Tenant(Base):
     deposit_amount: Mapped[float | None] = mapped_column(Numeric(12, 2))
 
     # Status: active, inactive, ended
-    status: Mapped[str] = mapped_column(
-        String(20),
-        default="active"
-    )
+    status: Mapped[str] = mapped_column(String(20), default="active")
 
     # Timestamps
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now()
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
     # Relationships
@@ -321,16 +266,10 @@ class Zone(Base):
     description: Mapped[str | None] = mapped_column(String(500))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
-    plots: Mapped[list["Plot"]] = relationship(
-        back_populates="zone",
-        lazy="selectin"
-    )
+    plots: Mapped[list["Plot"]] = relationship(back_populates="zone", lazy="selectin")
 
     def __repr__(self) -> str:
         """String representation for debugging."""

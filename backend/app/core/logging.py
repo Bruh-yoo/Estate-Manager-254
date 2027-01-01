@@ -45,43 +45,34 @@ def setup_logging():
         processors=[
             # Filter logs by level
             structlog.stdlib.filter_by_level,
-
             # Add logger name to output
             structlog.stdlib.add_logger_name,
-
             # Add log level to output
             structlog.stdlib.add_log_level,
-
             # Format positional arguments nicely
             structlog.stdlib.PositionalArgumentsFormatter(),
-
             # Add ISO format timestamp
             structlog.processors.TimeStamper(fmt="iso"),
-
             # Add stack info for debugging
             structlog.processors.StackInfoRenderer(),
-
             # Format exception info
             structlog.processors.format_exc_info,
-
             # Handle unicode characters
             structlog.processors.UnicodeDecoder(),
-
             # Use JSON renderer in production, console in development
             # This is determined by whether stdout is a TTY
-            structlog.processors.JSONRenderer() if not sys.stdout.isatty()
-            else structlog.dev.ConsoleRenderer(),
+            (
+                structlog.processors.JSONRenderer()
+                if not sys.stdout.isatty()
+                else structlog.dev.ConsoleRenderer()
+            ),
         ],
-
         # Use dict for context storage
         context_class=dict,
-
         # Use standard library logger factory
         logger_factory=structlog.stdlib.LoggerFactory(),
-
         # Use bound logger for context support
         wrapper_class=structlog.stdlib.BoundLogger,
-
         # Cache logger on first use for performance
         cache_logger_on_first_use=True,
     )

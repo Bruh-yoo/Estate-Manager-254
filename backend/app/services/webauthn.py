@@ -24,7 +24,9 @@ from app.core.config import settings
 
 
 def _resolve_origin() -> str:
-    return (settings.WEBAUTHN_ORIGIN or settings.FRONTEND_URL or "http://localhost:4028").rstrip("/")
+    return (settings.WEBAUTHN_ORIGIN or settings.FRONTEND_URL or "http://localhost:4028").rstrip(
+        "/"
+    )
 
 
 def _resolve_rp_id() -> str:

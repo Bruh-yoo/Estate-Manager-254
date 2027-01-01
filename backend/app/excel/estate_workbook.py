@@ -89,7 +89,11 @@ def owner_name_parts(full_name: str) -> tuple[str, str]:
 
 def synthetic_member_email(plot_number: str, *, estate_code: str | None = None) -> str:
     safe = "".join(ch for ch in plot_number if ch.isalnum() or ch in "-_")
-    domain = "silverbirch.estate" if (estate_code or "").upper() == "SILVERBIRCH" else "estate-import.local"
+    domain = (
+        "silverbirch.estate"
+        if (estate_code or "").upper() == "SILVERBIRCH"
+        else "estate-import.local"
+    )
     return f"plot.{safe or 'unknown'}@{domain}"
 
 

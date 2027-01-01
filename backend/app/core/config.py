@@ -10,7 +10,6 @@ development. In production, all sensitive values should be provided via
 environment variables.
 """
 
-
 from pydantic import PostgresDsn, RedisDsn, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -114,7 +113,9 @@ class Settings(BaseSettings):
         db_password = info.data.get("POSTGRES_PASSWORD")
         if not db_password:
             if info.data.get("ENVIRONMENT") in ["staging", "production"]:
-                raise ValueError("POSTGRES_PASSWORD or DATABASE_URL must be set in staging/production")
+                raise ValueError(
+                    "POSTGRES_PASSWORD or DATABASE_URL must be set in staging/production"
+                )
             db_password = "estate_password"
 
         return str(
@@ -408,9 +409,7 @@ class Settings(BaseSettings):
     def validate_cors_origins(cls, v: list[str]) -> list[str]:
         """Reject wildcard CORS origins because allow_credentials=True is enabled."""
         if "*" in v:
-            raise ValueError(
-                "BACKEND_CORS_ORIGINS cannot contain '*' when allow_credentials=True"
-            )
+            raise ValueError("BACKEND_CORS_ORIGINS cannot contain '*' when allow_credentials=True")
         return v
 
     # =========================================================================

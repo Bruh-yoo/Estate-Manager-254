@@ -34,7 +34,9 @@ def test_detect_format_rejects_unknown_extension(reader: TabularReader):
 
 
 def test_read_csv_file(reader: TabularReader):
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, encoding="utf-8") as handle:
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".csv", delete=False, encoding="utf-8"
+    ) as handle:
         writer = csv.writer(handle)
         writer.writerow(["Member No", "First Name", "Email"])
         writer.writerow(["MBR-001", "Jane", "jane@example.com"])
@@ -76,7 +78,9 @@ def test_read_xlsx_file(reader: TabularReader):
 
 
 def test_validate_flags_empty_sheet(reader: TabularReader):
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, encoding="utf-8") as handle:
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".csv", delete=False, encoding="utf-8"
+    ) as handle:
         handle.write("Only Header\n")
         path = handle.name
 
@@ -90,7 +94,9 @@ def test_validate_flags_empty_sheet(reader: TabularReader):
 
 
 def test_preview_returns_sample_rows(reader: TabularReader):
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, encoding="utf-8") as handle:
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".csv", delete=False, encoding="utf-8"
+    ) as handle:
         writer = csv.writer(handle)
         writer.writerow(["A", "B"])
         writer.writerow(["1", "2"])

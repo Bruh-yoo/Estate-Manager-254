@@ -23,12 +23,12 @@ from app.schemas.combined_modules import (
 )
 from app.services.combined_services import DomainServicesHub
 
-router = APIRouter(
-    dependencies=[Depends(require_roles("admin", "board", "superadmin"))]
+router = APIRouter(dependencies=[Depends(require_roles("admin", "board", "superadmin"))])
+
+
+@router.post(
+    "/send", response_model=CommunicationsMessageResponse, status_code=status.HTTP_201_CREATED
 )
-
-
-@router.post("/send", response_model=CommunicationsMessageResponse, status_code=status.HTTP_201_CREATED)
 async def send_message(
     data: CommunicationsMessageCreate,
     db: AsyncSession = Depends(get_db),
@@ -86,7 +86,9 @@ async def list_messages(
     }
 
 
-@router.post("/templates", response_model=CommunicationsTemplateResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/templates", response_model=CommunicationsTemplateResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_template(
     data: CommunicationsTemplateCreate,
     db: AsyncSession = Depends(get_db),

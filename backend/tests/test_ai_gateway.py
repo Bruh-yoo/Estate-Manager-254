@@ -22,8 +22,12 @@ class SuccessfulProvider:
 @pytest.mark.asyncio
 async def test_gateway_falls_back_to_secondary_provider():
     gateway = AIGateway()
-    gateway.register_provider(AIProviderConfig(name="primary", provider_type="openai", enabled=True))
-    gateway.register_provider(AIProviderConfig(name="secondary", provider_type="openai", enabled=True))
+    gateway.register_provider(
+        AIProviderConfig(name="primary", provider_type="openai", enabled=True)
+    )
+    gateway.register_provider(
+        AIProviderConfig(name="secondary", provider_type="openai", enabled=True)
+    )
 
     gateway._adapters["primary"] = FailingProvider()
     gateway._adapters["secondary"] = SuccessfulProvider()

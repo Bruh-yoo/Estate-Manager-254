@@ -27,9 +27,7 @@ PASSWORD = "testpassword123"
 
 
 @pytest.mark.asyncio
-async def test_logout_then_refresh_is_rejected(
-    client: AsyncClient, test_user: dict
-) -> None:
+async def test_logout_then_refresh_is_rejected(client: AsyncClient, test_user: dict) -> None:
     """login -> refresh -> logout -> old refresh token must fail (401)."""
     login = await client.post(
         "/api/v1/auth/login",
@@ -43,7 +41,9 @@ async def test_logout_then_refresh_is_rejected(
     csrf_headers = {"X-CSRF-Token": login.cookies.get("csrf_token", "")}
 
     # Sanity: refresh token works before logout.
-    ok = await client.post("/api/v1/auth/refresh", headers=csrf_headers, json={"refresh_token": refresh})
+    ok = await client.post(
+        "/api/v1/auth/refresh", headers=csrf_headers, json={"refresh_token": refresh}
+    )
     assert ok.status_code == 200, ok.text
 
     # Logout, passing the refresh token so its JTI is blacklisted server-side.
@@ -55,10 +55,12 @@ async def test_logout_then_refresh_is_rejected(
     assert out.status_code == 200, out.text
 
     # Replaying the same refresh token MUST now be rejected.
-    after = await client.post("/api/v1/auth/refresh", headers=csrf_headers, json={"refresh_token": refresh})
-    assert after.status_code == 401, (
-        f"refresh after logout must be rejected, got {after.status_code}: {after.text}"
+    after = await client.post(
+        "/api/v1/auth/refresh", headers=csrf_headers, json={"refresh_token": refresh}
     )
+    assert (
+        after.status_code == 401
+    ), f"refresh after logout must be rejected, got {after.status_code}: {after.text}"
 
 
 @pytest.mark.asyncio
@@ -82,15 +84,13 @@ async def test_logout_all_invalidates_prior_refresh_token(
     assert out.status_code == 200, out.text
 
     after = await client.post("/api/v1/auth/refresh", json={"refresh_token": refresh})
-    assert after.status_code == 401, (
-        f"refresh after logout/all must be rejected, got {after.status_code}: {after.text}"
-    )
+    assert (
+        after.status_code == 401
+    ), f"refresh after logout/all must be rejected, got {after.status_code}: {after.text}"
 
 
 @pytest.mark.asyncio
-async def test_relogin_after_logout_succeeds(
-    client: AsyncClient, test_user: dict
-) -> None:
+async def test_relogin_after_logout_succeeds(client: AsyncClient, test_user: dict) -> None:
     """Session revocation must not permanently lock the user out.
 
     A fresh login after logout/all issues a token with iat >= revocation time
@@ -124,9 +124,9 @@ async def test_relogin_after_logout_succeeds(
         "/api/v1/auth/login",
         json={"email": test_user["email"], "password": PASSWORD},
     )
-    assert login2.status_code == 200, (
-        f"re-login after logout must succeed, got {login2.status_code}: {login2.text}"
-    )
+    assert (
+        login2.status_code == 200
+    ), f"re-login after logout must succeed, got {login2.status_code}: {login2.text}"
     d2 = login2.json().get("data") or login2.json()
     # Probe with an auth-only endpoint: /auth/logout only requires
     # get_current_user (no RBAC permission dependency), so a 200 proves the
@@ -136,10 +136,9 @@ async def test_relogin_after_logout_succeeds(
         "/api/v1/auth/logout",
         headers={"Authorization": f"Bearer {d2['access_token']}"},
     )
-    assert new.status_code == 200, (
-        f"fresh token after re-login must be accepted, got {new.status_code}: {new.text}"
-    )
-
+    assert (
+        new.status_code == 200
+    ), f"fresh token after re-login must be accepted, got {new.status_code}: {new.text}"
 
 
 # ===========================================================================
@@ -166,9 +165,7 @@ async def test_password_reset_token_cannot_authenticate_api(
 
 
 @pytest.mark.asyncio
-async def test_refresh_token_cannot_authenticate_api(
-    client: AsyncClient, test_user: dict
-) -> None:
+async def test_refresh_token_cannot_authenticate_api(client: AsyncClient, test_user: dict) -> None:
     """A refresh token must be rejected as a Bearer access token."""
     login = await client.post(
         "/api/v1/auth/login",
@@ -203,24 +200,20 @@ def _csv_file() -> dict:
 async def test_excel_import_anonymous_denied(client: AsyncClient) -> None:
     """Anonymous upload to Excel validate must be rejected (401)."""
     resp = await client.post("/api/v1/excel/validate", files=_csv_file())
-    assert resp.status_code == 401, (
-        f"anonymous Excel import must be denied, got {resp.status_code}"
-    )
+    assert resp.status_code == 401, f"anonymous Excel import must be denied, got {resp.status_code}"
 
 
 @pytest.mark.asyncio
-async def test_excel_import_unauthorized_role_denied(
-    client: AsyncClient, test_token: str
-) -> None:
+async def test_excel_import_unauthorized_role_denied(client: AsyncClient, test_token: str) -> None:
     """An authenticated non-admin user must be rejected (403) server-side."""
     resp = await client.post(
         "/api/v1/excel/validate",
         headers={"Authorization": f"Bearer {test_token}"},
         files=_csv_file(),
     )
-    assert resp.status_code == 403, (
-        f"unauthorized role must be denied, got {resp.status_code}: {resp.text}"
-    )
+    assert (
+        resp.status_code == 403
+    ), f"unauthorized role must be denied, got {resp.status_code}: {resp.text}"
 
 
 @pytest.mark.asyncio

@@ -156,7 +156,11 @@ async def test_middleware_rejects_oversized_chunked_body_and_sanitizes_request_i
     sent_chunks = iter(
         [
             {"type": "http.request", "body": b"x" * (MAX_REQUEST_SIZE // 2 + 1), "more_body": True},
-            {"type": "http.request", "body": b"x" * (MAX_REQUEST_SIZE // 2 + 1), "more_body": False},
+            {
+                "type": "http.request",
+                "body": b"x" * (MAX_REQUEST_SIZE // 2 + 1),
+                "more_body": False,
+            },
         ]
     )
 

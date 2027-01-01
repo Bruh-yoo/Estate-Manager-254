@@ -71,17 +71,10 @@ class Member(Base):
     __tablename__ = "members"
 
     # Primary key is also a foreign key to users (one-to-one)
-    id: Mapped[UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"),
-        primary_key=True
-    )
+    id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
 
     # Estate-specific identification
-    member_number: Mapped[str] = mapped_column(
-        String(50),
-        unique=True,
-        nullable=False
-    )
+    member_number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
 
     # Identification documents
     id_number: Mapped[str | None] = mapped_column(String(50))
@@ -110,45 +103,31 @@ class Member(Base):
     )
 
     # Status: active, inactive, suspended
-    status: Mapped[str] = mapped_column(
-        String(20),
-        default="active"
-    )
+    status: Mapped[str] = mapped_column(String(20), default="active")
 
     # Timestamps
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now()
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
     # Relationships
     user: Mapped["User"] = relationship(back_populates="member", lazy="selectin")
-    estate: Mapped[Optional["Estate"]] = relationship("Estate", back_populates="members", lazy="selectin")
+    estate: Mapped[Optional["Estate"]] = relationship(
+        "Estate", back_populates="members", lazy="selectin"
+    )
 
     # Property relationships
     plot_ownerships: Mapped[list["PlotOwner"]] = relationship(
-        back_populates="member",
-        lazy="selectin"
+        back_populates="member", lazy="selectin"
     )
-    tenants: Mapped[list["Tenant"]] = relationship(
-        back_populates="member",
-        lazy="selectin"
-    )
+    tenants: Mapped[list["Tenant"]] = relationship(back_populates="member", lazy="selectin")
 
     # Financial relationships
     contributions: Mapped[list["Contribution"]] = relationship(
-        back_populates="member",
-        lazy="selectin"
+        back_populates="member", lazy="selectin"
     )
-    payments: Mapped[list["Payment"]] = relationship(
-        back_populates="member",
-        lazy="selectin"
-    )
+    payments: Mapped[list["Payment"]] = relationship(back_populates="member", lazy="selectin")
 
     # Security relationships
     visitor_registrations: Mapped[list["VisitorRegistration"]] = relationship(

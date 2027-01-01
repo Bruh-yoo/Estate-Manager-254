@@ -105,11 +105,7 @@ class SecurityService:
         count_result = await self.db.execute(count_stmt)
         total = int(count_result.scalar() or 0)
 
-        query = (
-            query.order_by(desc(SecurityIncident.reported_at))
-            .offset(skip)
-            .limit(limit)
-        )
+        query = query.order_by(desc(SecurityIncident.reported_at)).offset(skip).limit(limit)
         result = await self.db.execute(query)
         incidents = list(result.scalars().all())
         return incidents, total
@@ -149,9 +145,7 @@ class SecurityService:
 
     # ==================== ALERTS ====================
 
-    async def create_alert(
-        self, data: SecurityAlertCreate, user_id: UUID
-    ) -> SecurityAlert:
+    async def create_alert(self, data: SecurityAlertCreate, user_id: UUID) -> SecurityAlert:
         """Create security alert."""
         alert = SecurityAlert(
             incident_id=data.incident_id,
@@ -205,11 +199,7 @@ class SecurityService:
         count_result = await self.db.execute(count_stmt)
         total = int(count_result.scalar() or 0)
 
-        query = (
-            query.order_by(desc(SecurityAlert.created_at))
-            .offset(skip)
-            .limit(limit)
-        )
+        query = query.order_by(desc(SecurityAlert.created_at)).offset(skip).limit(limit)
         result = await self.db.execute(query)
         alerts = list(result.scalars().all())
         return alerts, total
@@ -344,9 +334,7 @@ class SecurityService:
         total = await self.db.execute(select(func.count(SecurityIncident.id)))
         total_count = total.scalar() or 0
 
-        open_stmt = select(func.count(SecurityIncident.id)).where(
-            SecurityIncident.status == "open"
-        )
+        open_stmt = select(func.count(SecurityIncident.id)).where(SecurityIncident.status == "open")
         open_result = await self.db.execute(open_stmt)
         open_count = open_result.scalar() or 0
 
@@ -376,9 +364,7 @@ class SecurityService:
 
     async def get_unacknowledged_alerts(self) -> int:
         """Get count of unacknowledged alerts."""
-        stmt = select(func.count(SecurityAlert.id)).where(
-            SecurityAlert.is_acknowledged.is_(False)
-        )
+        stmt = select(func.count(SecurityAlert.id)).where(SecurityAlert.is_acknowledged.is_(False))
         result = await self.db.execute(stmt)
         return result.scalar() or 0
 
