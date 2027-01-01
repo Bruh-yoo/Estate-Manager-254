@@ -122,55 +122,35 @@ class DashboardService:
         return {"active": int(result.scalar() or 0)}
 
     async def _work_order_stats(self, estate_id: int) -> dict[str, int]:
-        zeros = {"open": 0, "critical": 0, "high": 0}
-        try:
-            async with self.db.begin_nested():
-                result = await self.db.execute(
-                    text("""
-                        SELECT
-                          COUNT(*) FILTER (WHERE wo.status NOT IN ('completed', 'closed')),
-                          COUNT(*) FILTER (
-                            WHERE wo.status NOT IN ('completed', 'closed')
-                            AND wo.priority = 'critical'
-                          ),
-                          COUNT(*) FILTER (
-                            WHERE wo.status NOT IN ('completed', 'closed')
-                            AND wo.priority = 'high'
-                          )
-                        FROM maintenance_work_orders wo
-                        INNER JOIN maintenance_requests mr ON mr.id = wo.request_id
-                        WHERE mr.estate_id = :estate_id
-                        """),
-                    {"estate_id": estate_id},
-                )
-                row = result.one()
-                return {
-                    "open": int(row[0] or 0),
-                    "critical": int(row[1] or 0),
-                    "high": int(row[2] or 0),
-                }
-        except Exception:
-            pass
-        try:
-            async with self.db.begin_nested():
-                result = await self.db.execute(
-                    text("""
-                        SELECT COUNT(*) FROM maintenance_requests
-                        WHERE estate_id = :estate_id AND status NOT IN ('completed', 'closed')
-                        """),
-                    {"estate_id": estate_id},
-                )
-                open_count = int(result.scalar() or 0)
-                return {"open": open_count, "critical": 0, "high": 0}
-        except Exception:
-            return zeros
+        async with self.db.begin_nested():
+            result = await self.db.execute(
+                text("""
+                    SELECT
+                      COUNT(*) FILTER (WHERE wo.status NOT IN ('completed', 'closed')),
+                      COUNT(*) FILTER (
+                        WHERE wo.status NOT IN ('completed', 'closed')
+                        AND wo.priority = 'critical'
+                      ),
+                      COUNT(*) FILTER (
+                        WHERE wo.status NOT IN ('completed', 'closed')
+                        AND wo.priority = 'high'
+                      )
+                    FROM maintenance_work_orders wo
+                    INNER JOIN maintenance_requests mr ON mr.id = wo.request_id
+                    WHERE mr.estate_id = :estate_id
+                    """),
+                {"estate_id": estate_id},
+            )
+            row = result.one()
+            return {
+                "open": int(row[0] or 0),
+                "critical": int(row[1] or 0),
+                "high": int(row[2] or 0),
+            }
 
     async def _visitor_stats(self, estate_id: int) -> dict[str, int]:
-        try:
-            async with self.db.begin_nested():
-                return await self._visitor_stats_inner(estate_id)
-        except Exception:
-            return {"today": 0, "checked_in": 0, "pending": 0}
+        async with self.db.begin_nested():
+            return await self._visitor_stats_inner(estate_id)
 
     async def _visitor_stats_inner(self, estate_id: int) -> dict[str, int]:
         from app.models.visitor import VisitorRegistration
@@ -221,11 +201,8 @@ class DashboardService:
         return {"today": today_count, "checked_in": checked, "pending": pending}
 
     async def _lease_stats(self, estate_id: int) -> dict[str, Any]:
-        try:
-            async with self.db.begin_nested():
-                return await self._lease_stats_inner(estate_id)
-        except Exception:
-            return {"count": 0, "summary": None}
+        async with self.db.begin_nested():
+            return await self._lease_stats_inner(estate_id)
 
     async def _lease_stats_inner(self, estate_id: int) -> dict[str, Any]:
         horizon = date.today() + timedelta(days=30)

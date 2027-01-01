@@ -1,20 +1,9 @@
-# ETL Module
+# ETL
 
-Extract, Transform, Load pipeline for Estate Manager.
+This directory currently contains only a placeholder; no ETL pipeline is
+implemented here.
 
-## Purpose
-
-This module provides data pipeline capabilities for:
-- Data extraction from Excel, QuickBooks, CSV, APIs, and databases
-- Data transformation including cleaning, validation, mapping, and enrichment
-- Data loading to PostgreSQL, data warehouse, vector DB, cache, and analytics
-- Pipeline scheduling, error handling, retry logic, monitoring, and audit trail
-
-## Related Documentation
-
-- See [docs/ENTERPRISE_SPECIFICATION.md](../docs/ENTERPRISE_SPECIFICATION.md) for the product specification
-- See [docs/standards/CODING_STANDARDS.md](../docs/standards/CODING_STANDARDS.md) for coding standards
-
-## Implementation Status
-
-**Documented implementation area** - ETL assets are organized in the repo with specification and standards links, while the current verified runtime baseline remains the frontend and backend service path.
+Some parsing and import-related code exists under `excel/` and
+`backend/app/excel/`. That code does not authorize an estate-data import.
+Imports require approved mappings, a safe isolated target, data-owner approval,
+and a verified backup/restore plan.

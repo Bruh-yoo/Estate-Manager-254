@@ -263,7 +263,13 @@ export default function MembersPage() {
               data={members}
               rowKey="id"
               isLoading={isLoading}
-              error={error ? 'Failed to load members. Showing cached data.' : null}
+              error={
+                error
+                  ? error instanceof Error
+                    ? `Unable to load member records: ${error.message}`
+                    : 'Unable to load member records.'
+                  : null
+              }
               searchPlaceholder="Search by name, email, member number…"
               searchFields={[
                 'member_number',

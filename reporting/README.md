@@ -1,22 +1,8 @@
-# Reporting Module
+# Reporting
 
-Reporting engine for Estate Manager.
+This directory currently contains only a placeholder; no reporting engine or
+report-generation service is tracked here.
 
-## Purpose
-
-This module provides reporting capabilities for gated communities, including:
-- Financial reports (statements, summaries, aging reports)
-- Member reports (directory, occupancy, payment history)
-- Security reports (incident logs, patrol reports)
-- Maintenance reports (work order status, vendor performance)
-- Custom report builder
-- Scheduled report generation
-
-## Implementation Status (2026-09-22)
-
-Documented implementation area. Reporting resources remain structured as a repository module with specification references.
-
-## Related Documentation
-
-- See docs/ENTERPRISE_SPECIFICATION.md for the product specification
-- See docs/standards/API_STANDARDS.md for API standards
+Report pages or API routes elsewhere in the application do not establish that
+all financial, member, security, or scheduled reports are implemented. Verify
+each report's source data, access control, and tests before relying on it.

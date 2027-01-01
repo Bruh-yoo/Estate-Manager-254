@@ -1,33 +1,16 @@
 # Tests
 
-Root test suite for Estate Manager.
+Test code is located in several workspaces:
 
-## Purpose
+- Backend: `backend/tests/`
+- Frontend: `frontend/src/__tests__/`
+- RAG integration: `tests/integration/test_rag_service.py`
 
-This directory contains integration and end-to-end tests for the Estate Manager platform, including:
-- Cross-module integration tests
-- End-to-end API tests
-- Performance and load tests
-- Security tests
-- Test utilities and fixtures
+This top-level `tests/` directory contains the RAG integration test and a
+placeholder file; it is not a complete end-to-end or performance test suite.
+Do not rely on historical test counts as current results.
 
-## Test Status (2026-09-22)
-
-### Backend Tests
-- Total: 193 tests
-- Passing: 186 (96.4%)
-- Failing: 7 (BOLA/IDOR and RBAC tests)
-
-### Security Tests
-- Total: 125 tests
-- Passing: 125 (100%)
-
-### Evidence
-
-See backend/baseline_test_results.txt for full test results with coverage.
-
-## Related Documentation
-
-- See docs/ENTERPRISE_SPECIFICATION.md for the product specification
-- See docs/standards/TESTING_STANDARDS.md for testing standards
-- See backend/tests/ for backend unit tests
+The full database-backed backend suite and 80% coverage requirement have not
+been verified in the current environment. Do not run database-backed tests
+until the database target and restricted test role are proven safe. See
+[backend test safety](../backend/README.md).

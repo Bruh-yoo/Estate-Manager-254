@@ -1,53 +1,11 @@
 # Terraform
 
-## Release Notes (2026-09-22)
+The tracked Terraform code currently defines an AWS VPC module with public and
+private subnets and an internet gateway. It is not a complete environment
+provisioner: no tracked database, cache, storage, or application modules are
+present.
 
-### Verified Repository Baseline
-- The Terraform directory remains a documented infrastructure-as-code workspace for environment provisioning and deployment scaffolding
-- The active runtime proof for the application remains the verified frontend and FastAPI backend path
-- Module documentation reflects the current repo posture
-
-## Purpose
-
-Infrastructure provisioning for:
-- AWS/Azure/GCP - Cloud provider resources
-- Kubernetes - EKS/AKS/GKE cluster management
-- Networking - VPC, subnets, security groups
-- Database - Managed PostgreSQL instances
-- Storage - S3-compatible object storage
-- Monitoring - Prometheus, Grafana, logging
-
-## Current State
-
-The following files are present in the repository:
-
-terraform/
-├── main.tf
-├── variables.tf
-├── modules/vpc/
-└── README.md
-
-## Planned Structure
-
-The target structure includes:
-
-terraform/
-├── modules/
-│   ├── backend/
-│   ├── database/
-│   ├── cache/
-│   └── storage/
-├── environments/
-│   ├── development/
-│   ├── staging/
-│   └── production/
-├── main.tf
-├── variables.tf
-└── outputs.tf
-
-## Implementation Notes
-
-- Remote state management
-- Environment-specific variable files
-- CI/CD integration for infrastructure changes
-- Security and compliance scanning
+The files are infrastructure code, not proof that resources exist or that the
+configuration has been validated. No `plan` or `apply` was run for this
+documentation update. Review provider credentials, state handling, network
+exposure, costs, and approvals before any Terraform operation.

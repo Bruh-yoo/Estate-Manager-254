@@ -1,42 +1,16 @@
----
-version: "1.0.0"
-revision_history:
-  - date: "2026-07-19"
-    author: "Estate Manager Team"
-    change: "Initial version"
-author: "Estate Manager Team"
-approval_status: "Approved"
----
-
 # Architecture Decision Records
 
-## Overview
+This directory contains the project ADRs. Use the individual records for the
+decision context and status; this index does not imply that every decision is
+fully implemented or operationally verified.
 
-This directory contains Architecture Decision Records (ADRs) for the Estate Manager project. ADRs document significant architectural decisions made during the project and now reflect the verified runtime baseline: the frontend runs on Next.js 16 on port 4028, and the backend auth suite has been validated against the PostgreSQL async DB path.
+| ADR | Topic |
+|---|---|
+| [0001](0001-tech-stack.md) | Technology stack |
+| [0002](0002-monorepo-structure.md) | Monorepo structure |
+| [0003](0003-async-sqlalchemy-alembic.md) | Async SQLAlchemy and Alembic |
+| [0004](0004-jwt-rbac-auth.md) | JWT and RBAC authentication |
+| [Template](0000-template.md) | New ADR template |
 
-## Index
-
-| Number | Title | Date | Status |
-|--------|-------|------|--------|
-| 0001 | Technology Stack Selection | 2026-07-19 | Accepted |
-| 0002 | Monorepo Structure | 2026-07-19 | Accepted |
-| 0003 | Async SQLAlchemy with Alembic | 2026-07-19 | Accepted |
-| 0004 | JWT with RBAC Authentication | 2026-07-19 | Accepted |
-
-## Template
-
-Use `0000-template.md` as the template for new ADRs.
-
-## Process
-
-1. Create new ADR with next number
-2. Fill in context, decision, consequences
-3. Get approval from technical lead
-4. Update this index
-5. Link from related documents
-
-## Related Documents
-
-- [Phase 1 Architecture](../architecture.md)
-- [Decision Log](../governance/DECISION_LOG.md)
-- [Coding Standards](../../standards/CODING_STANDARDS.md)
+For the current architecture overview, see [the architecture guide](../../architecture.md).
+Update this index when adding or renaming an ADR.
