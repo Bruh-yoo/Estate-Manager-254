@@ -1,7 +1,5 @@
 # Build stage — build context is the repository root
 #   docker build -f backend/Dockerfile .
-# Use Debian's matching Python builder for package compilation. The DHI dev
-# image's APT repositories can expose incompatible Debian/DHI package versions.
 FROM python:3.11-slim-trixie AS builder
 
 WORKDIR /build
@@ -16,14 +14,23 @@ COPY backend/requirements.lock.txt ./
 RUN pip install --no-cache-dir --prefix=/install -r requirements.lock.txt
 
 
-# Production stage
-FROM dhi.io/python:3.11.16-debian13
+# Production stage — pull patched Debian 13 (trixie) security updates
+FROM python:3.11-slim-trixie
 
 WORKDIR /app
 
-# Copy installed Python packages. Invoke modules with python3 because the DHI
-# runtime does not provide the builder's /usr/local/bin/python shebang target.
-COPY --from=builder /install/lib/python3.11/site-packages /usr/lib/python3.11/site-packages
+# Upgrade base OS libraries (glibc, expat, openssl) and remove unused pip in runtime
+RUN apt-get update \
+  && apt-get upgrade -y --no-install-recommends \
+  && apt-get install -y --no-install-recommends libpq5 \
+  && rm -rf /var/lib/apt/lists/* \
+  && python3 -m pip uninstall -y pip \
+  && groupadd --system --gid 65532 appuser \
+  && useradd --system --uid 65532 --gid appuser --home /app --shell /usr/sbin/nologin appuser
+
+# Copy installed Python packages and console scripts (including alembic)
+COPY --from=builder /install/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /install/bin /usr/local/bin
 
 # Copy application code
 COPY --chown=65532:65532 backend/app ./app
@@ -34,6 +41,8 @@ COPY --chown=65532:65532 excel ./excel
 # Bundle repository AI agents so the image runs without a bind mount
 COPY --chown=65532:65532 ai /ai
 ENV PYTHONPATH=/ai
+
+USER 65532:65532
 
 EXPOSE 8000
 
