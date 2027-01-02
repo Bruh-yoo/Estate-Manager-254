@@ -86,10 +86,13 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str | None = None
     """
-    Full database connection URL.
+    Full ordinary database connection URL for tenant-scoped application operations.
+    """
 
-    If not provided, it will be constructed from the individual POSTGRES_* settings.
-    Format: postgresql+asyncpg://user:password@host:port/db (Supabase URLs are also accepted).
+    SUPERADMIN_DATABASE_URL: str | None = None
+    """
+    Optional separate PostgreSQL URL for explicitly authorized cross-estate operations.
+    No fallback to DATABASE_URL is permitted.
     """
 
     DIRECT_URL: str | None = None

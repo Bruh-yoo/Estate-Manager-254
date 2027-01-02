@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -87,3 +88,21 @@ async def test_visitor_decision_returns_404_for_missing_registration(
     headers = {"Authorization": f"Bearer {admin_token}"}
     response = await client.post("/api/v1/visitor/999999999/approve", headers=headers)
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_concurrent_visitor_decisions_allow_only_one_transition(
+    client: AsyncClient,
+    admin_token: str,
+    test_user: dict,
+    db: AsyncSession,
+):
+    registration_id = await _create_pending_visitor(db, test_user["id"])
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    approve, reject = await asyncio.gather(
+        client.post(f"/api/v1/visitor/{registration_id}/approve", headers=headers),
+        client.post(f"/api/v1/visitor/{registration_id}/reject", headers=headers),
+    )
+
+    assert sorted([approve.status_code, reject.status_code]) == [200, 409]

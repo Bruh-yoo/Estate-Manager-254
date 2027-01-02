@@ -20,6 +20,17 @@ This push-preparation branch is not yet committed or deployed. The application d
 | Test database | `test_estate_db` | Dedicated `postgres-test` service, published on loopback port 15433 in the override. |
 | Redis | `redis://localhost:6380` | Required by backend runtime and Celery. |
 
+## Current release blocker
+
+Database security and migration remediation is partial and not deployment-ready.
+The migration graph includes revisions `020_merge_019_security_heads`,
+`021_role_based_rls`, and `022_audit_chain_v2`. Do not run `alembic upgrade head`,
+start a production migration, or publish a release until a reviewed disposable
+PostgreSQL database test confirms RLS, role separation, audit chaining, and
+migration behavior.
+
+See [the remediation handoff](../HANDOFF_SECURITY_DATABASE_REMEDIATION.md).
+
 ## Overview
 
 Estate Manager is deployed using Docker containers orchestrated with Docker Compose for development and Kubernetes for production. The deployment follows best practices for:
@@ -86,10 +97,16 @@ POSTGRES_USER=estate_admin
 POSTGRES_PASSWORD=
 POSTGRES_DB=estate_db
 
-# Database — Application Role (Least Privilege)
-APP_DB_USER=estate_app
+# Database — Ordinary Application Login Role (Least Privilege)
+APP_DB_USER=estate_app_login
 APP_DB_PASSWORD=
-DATABASE_URL=postgresql+asyncpg://estate_app:<APP_DB_PASSWORD>@postgres:5432/estate_db
+DATABASE_URL=postgresql+asyncpg://estate_app_login:<APP_DB_PASSWORD>@postgres:5432/estate_db
+
+# Database — Separate Privileged Login Role
+SUPERADMIN_DB_USER=estate_superadmin_login
+SUPERADMIN_DB_PASSWORD=
+SUPERADMIN_DATABASE_URL=
+
 # Local Compose DB does not use SSL. Use provider-required TLS settings only for a managed DB.
 
 # Redis

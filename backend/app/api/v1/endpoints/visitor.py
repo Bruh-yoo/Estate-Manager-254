@@ -67,7 +67,7 @@ async def _set_visitor_decision(
         VisitorRegistration,
         current_user,
     )
-    result = await db.execute(query)
+    result = await db.execute(query.with_for_update())
     registration = result.scalar_one_or_none()
     if registration is None:
         raise HTTPException(

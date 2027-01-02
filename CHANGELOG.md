@@ -61,3 +61,15 @@ All notable changes to the Estate Manager project will be documented in this fil
 ## Legacy
 
 See git history for earlier commits.
+
+## [Unreleased]
+
+### Security and database remediation handoff (2027-01-02)
+- Added separate ordinary and privileged database URL configuration names.
+- Added initial ordinary/privileged PostgreSQL role and session separation work.
+- Removed application-side RLS bypass activation from the partial implementation; database role-based RLS remains under review.
+- Added Alembic merge and forward revisions `020_merge_019_security_heads`, `021_role_based_rls`, and `022_audit_chain_v2`.
+- Added partial per-estate/global audit chain metadata and chain-head model work.
+- Added test isolation requirements and 80% coverage gates.
+- Migration execution, PostgreSQL RLS verification, audit concurrency testing, GitHub protected environment setup, and production deployment remain blocked.
+- See `HANDOFF_SECURITY_DATABASE_REMEDIATION.md` for the complete remaining work and approval gates.

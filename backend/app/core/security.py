@@ -245,6 +245,7 @@ def create_access_token(
 def create_refresh_token(
     subject: str,
     mfa_authenticated: bool = False,
+    mfa_verified: bool = False,
     device_id: str | None = None,
     estate_id: int | None = None,
 ) -> str:
@@ -256,6 +257,7 @@ def create_refresh_token(
         "iat": int(datetime.now(UTC).timestamp()),
         "sub": str(subject),
         "mfa_auth": mfa_authenticated,
+        "mfa_verified": mfa_verified,
         "type": "refresh",
         "jti": str(uuid.uuid4()),
         "iss": "estatemanager.co.ke",

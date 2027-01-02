@@ -3,6 +3,8 @@ from fastapi import HTTPException
 
 from app.core.deps import bind_token_rls_context
 
+pytestmark = pytest.mark.no_database
+
 
 class _FakeDialect:
     name = "sqlite"
@@ -43,17 +45,10 @@ async def test_token_with_bad_estate_claim_is_rejected():
 
 @pytest.mark.asyncio
 async def test_token_without_estate_claim_fails_closed():
-    from app.db.session import (
-        get_rls_bypass,
-        get_rls_estate_id,
-        set_rls_bypass,
-        set_rls_estate_id,
-    )
+    from app.db.session import get_rls_estate_id, set_rls_estate_id
 
     db = _FakeSession()
     set_rls_estate_id(99)
-    set_rls_bypass(True)
     await bind_token_rls_context(db, {})
     assert get_rls_estate_id() is None
-    assert get_rls_bypass() is False
     assert db.statements == []

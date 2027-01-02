@@ -8,8 +8,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       POSTGRES_DB: ${POSTGRES_DB:-estate_db}
       # App role credentials — passed to init script for role creation
-      APP_DB_USER: ${APP_DB_USER:-estate_app}
+      APP_DB_USER: ${APP_DB_USER:-estate_app_login}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}
+      SUPERADMIN_DB_USER: ${SUPERADMIN_DB_USER:-estate_superadmin_login}
+      SUPERADMIN_DB_PASSWORD: ${SUPERADMIN_DB_PASSWORD:?SUPERADMIN_DB_PASSWORD must be set}
     deploy:
       resources:
         limits:
@@ -35,8 +37,9 @@ services:
     container_name: estate-postgres-test
     environment:
       POSTGRES_USER: ${TEST_POSTGRES_USER:-test_user}
-      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:-test_password}
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:?TEST_POSTGRES_PASSWORD must be set}
       POSTGRES_DB: test_estate_db
+      TEST_DATABASE_PASSWORD: ${TEST_DATABASE_PASSWORD:?TEST_DATABASE_PASSWORD must be set}
     deploy:
       resources:
         limits:
@@ -44,6 +47,7 @@ services:
           memory: 512M
     volumes:
       - postgres_test_data:/var/lib/postgresql/data
+      - ./database/test-init:/docker-entrypoint-initdb.d:ro
     ports:
       - "127.0.0.1:5433:5432"
     healthcheck:
@@ -102,7 +106,8 @@ services:
     container_name: estate-backend
     environment:
       # Local postgres:15-alpine has SSL disabled — do not append ssl=require
-      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app_login}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - SUPERADMIN_DATABASE_URL=postgresql+asyncpg://${SUPERADMIN_DB_USER:-estate_superadmin_login}:${SUPERADMIN_DB_PASSWORD:?SUPERADMIN_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
@@ -241,7 +246,7 @@ services:
       dockerfile: backend/Dockerfile
     container_name: estate-worker
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app_login}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
@@ -288,7 +293,7 @@ services:
       dockerfile: backend/Dockerfile
     container_name: estate-beat
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app_login}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}

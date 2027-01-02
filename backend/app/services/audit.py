@@ -1,17 +1,18 @@
 import hashlib
 import json
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 import structlog
 from fastapi import Request
-from sqlalchemy import desc, select
+from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.limiter import get_client_ip
 from app.db.session import get_rls_estate_id
-from app.models.audit import AuditLog
+from app.models.audit import AuditChainHead, AuditLog
 from app.models.user import User
 
 logger = structlog.get_logger()
@@ -80,6 +81,97 @@ def _compute_entry_hash(
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _compute_entry_hash_v2(
+    *,
+    audit_id: int,
+    chain_scope: str,
+    chain_scope_id: str,
+    previous_hash: str,
+    user_id: UUID | None,
+    estate_id: int | None,
+    action: str,
+    resource_type: str | None,
+    resource_id: str | None,
+    old_values: dict | None,
+    new_values: dict | None,
+    ip_address: str | None,
+    user_agent: str | None,
+    session_id: str | None,
+    request_id: str | None,
+    correlation_id: str | None,
+    risk_score: float,
+    created_at: datetime,
+) -> str:
+    """Canonicalize a v2 audit entry with stable field names and UTC timestamp."""
+    canonical = json.dumps(
+        {
+            "canonicalization_version": 2,
+            "audit_id": audit_id,
+            "chain_scope": chain_scope,
+            "chain_scope_id": chain_scope_id,
+            "previous_hash": previous_hash,
+            "user_id": str(user_id) if user_id else None,
+            "estate_id": estate_id,
+            "action": action,
+            "resource_type": resource_type,
+            "resource_id": resource_id,
+            "old_values": old_values,
+            "new_values": new_values,
+            "ip_address": ip_address,
+            "user_agent": user_agent,
+            "session_id": session_id,
+            "request_id": request_id,
+            "correlation_id": correlation_id,
+            "risk_score": format(float(risk_score), ".15g"),
+            "created_at": created_at.astimezone(UTC).isoformat(timespec="microseconds"),
+        },
+        sort_keys=True,
+        ensure_ascii=False,
+        default=str,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+async def _allocate_audit_id(db: AsyncSession) -> int:
+    bind = db.get_bind()
+    dialect_name = bind.dialect.name if bind is not None else ""
+    if dialect_name == "postgresql":
+        result = await db.execute(
+            text("SELECT nextval(pg_get_serial_sequence('audit_logs', 'id'))")
+        )
+        return int(result.scalar_one())
+    if dialect_name == "sqlite":
+        result = await db.execute(text("SELECT COALESCE(MAX(id), 0) + 1 FROM audit_logs"))
+        return int(result.scalar_one())
+    raise RuntimeError("Audit v2 chains require PostgreSQL or SQLite")
+
+
+async def _lock_audit_chain_head(db: AsyncSession, scope: str, scope_id: str) -> AuditChainHead:
+    await db.execute(
+        insert(AuditChainHead)
+        .values(
+            chain_scope=scope,
+            chain_scope_id=scope_id,
+            latest_entry_hash=AuditService.GENESIS_HASH,
+            latest_audit_id=None,
+            hash_version=2,
+        )
+        .on_conflict_do_nothing()
+    )
+
+    query = select(AuditChainHead).where(
+        AuditChainHead.chain_scope == scope,
+        AuditChainHead.chain_scope_id == scope_id,
+    )
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        query = query.with_for_update()
+
+    result = await db.execute(query)
+    return result.scalar_one()
+
+
 class AuditService:
     """Service for managing tamper-evident, PII-redacted audit logs."""
 
@@ -121,33 +213,25 @@ class AuditService:
             except Exception:
                 resolved_estate_id = None
 
-        previous_hash = AuditService.GENESIS_HASH
-        try:
-            prev_result = await db.execute(
-                select(AuditLog.entry_hash)
-                .where(AuditLog.entry_hash.is_not(None))
-                .order_by(desc(AuditLog.id))
-                .limit(1)
-            )
-            latest_hash = prev_result.scalar_one_or_none()
-            if latest_hash:
-                previous_hash = str(latest_hash)
-        except Exception:
-            previous_hash = AuditService.GENESIS_HASH
+        chain_scope = "estate" if resolved_estate_id is not None else "global"
+        chain_scope_id = str(resolved_estate_id) if resolved_estate_id is not None else "0"
 
-        entry_hash = _compute_entry_hash(
+        head = await _lock_audit_chain_head(db, chain_scope, chain_scope_id)
+        previous_hash = str(head.latest_entry_hash)
+
+        correlation_id = None
+        session_id = None
+        if request:
+            correlation_id = getattr(request.state, "correlation_id", None)
+            session_id = getattr(request.state, "session_id", None)
+
+        audit_id = await _allocate_audit_id(db)
+        created_at = datetime.now(UTC)
+        entry_hash = _compute_entry_hash_v2(
+            audit_id=audit_id,
+            chain_scope=chain_scope,
+            chain_scope_id=chain_scope_id,
             previous_hash=previous_hash,
-            action=action,
-            user_id=user_id,
-            resource_type=resource_type,
-            resource_id=resource_id,
-            old_values=safe_old,
-            new_values=safe_new,
-            ip_address=ip_address,
-            request_id=request_id,
-        )
-
-        log = AuditLog(
             user_id=user_id,
             estate_id=resolved_estate_id,
             action=action,
@@ -157,14 +241,42 @@ class AuditService:
             new_values=safe_new,
             ip_address=ip_address,
             user_agent=user_agent,
+            session_id=session_id,
             request_id=request_id,
+            correlation_id=correlation_id,
+            risk_score=risk_score,
+            created_at=created_at,
+        )
+
+        log = AuditLog(
+            id=audit_id,
+            user_id=user_id,
+            estate_id=resolved_estate_id,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            old_values=safe_old,
+            new_values=safe_new,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            session_id=session_id,
+            request_id=request_id,
+            correlation_id=correlation_id,
             risk_score=risk_score,
             previous_hash=previous_hash,
             entry_hash=entry_hash,
+            hash_version=2,
+            chain_scope=chain_scope,
+            chain_scope_id=chain_scope_id,
+            created_at=created_at,
         )
 
         db.add(log)
-        # We flush but don't commit here, allowing the caller to manage the transaction
+        await db.flush()
+
+        head.latest_entry_hash = entry_hash
+        head.latest_audit_id = audit_id
+        head.updated_at = datetime.now(UTC)
         await db.flush()
         return log
 
@@ -181,7 +293,7 @@ class AuditService:
         risk_score: float = 0.0,
         estate_id: int | None = None,
     ) -> None:
-        """Best-effort audit wrapper that never aborts the caller transaction on mock/minimal DBs."""
+        """Log a best-effort audit event without aborting the caller transaction."""
         try:
             await AuditService.log_action(
                 db=db,
@@ -248,3 +360,58 @@ class AuditService:
                 return False
             expected_prev = entry.entry_hash
         return True
+
+    @staticmethod
+    def verify_v2_chain(entries: Sequence[AuditLog]) -> dict[str, object]:
+        """Return detailed v2 verification status; legacy rows are reported separately."""
+        if not entries:
+            return {"status": "empty", "valid": True, "legacy_count": 0}
+
+        legacy_count = sum(1 for entry in entries if entry.hash_version != 2)
+        previous_by_scope: dict[tuple[str, str], str] = {}
+        mismatches: list[int] = []
+
+        for entry in entries:
+            if entry.hash_version != 2:
+                continue
+            if not entry.entry_hash or not entry.chain_scope or entry.chain_scope_id is None:
+                mismatches.append(entry.id)
+                continue
+
+            scope_key = (entry.chain_scope, entry.chain_scope_id)
+            expected_previous = previous_by_scope.get(scope_key, AuditService.GENESIS_HASH)
+            if entry.previous_hash != expected_previous:
+                mismatches.append(entry.id)
+                continue
+
+            recomputed = _compute_entry_hash_v2(
+                audit_id=entry.id,
+                chain_scope=entry.chain_scope,
+                chain_scope_id=entry.chain_scope_id,
+                previous_hash=entry.previous_hash or AuditService.GENESIS_HASH,
+                user_id=entry.user_id,
+                estate_id=entry.estate_id,
+                action=entry.action,
+                resource_type=entry.resource_type,
+                resource_id=entry.resource_id,
+                old_values=entry.old_values,
+                new_values=entry.new_values,
+                ip_address=entry.ip_address,
+                user_agent=entry.user_agent,
+                session_id=entry.session_id,
+                request_id=entry.request_id,
+                correlation_id=entry.correlation_id,
+                risk_score=entry.risk_score,
+                created_at=entry.created_at,
+            )
+            if recomputed != entry.entry_hash:
+                mismatches.append(entry.id)
+                continue
+            previous_by_scope[scope_key] = entry.entry_hash
+
+        return {
+            "status": "verified" if not mismatches else "tampered_or_broken",
+            "valid": not mismatches,
+            "legacy_count": legacy_count,
+            "mismatched_audit_ids": mismatches,
+        }

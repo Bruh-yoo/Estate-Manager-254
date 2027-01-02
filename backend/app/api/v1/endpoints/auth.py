@@ -68,6 +68,11 @@ from app.services.webauthn import WebAuthnService
 _PENDING_MFA_SECRETS: dict[str, tuple[str, float]] = {}
 
 
+def _refresh_has_verified_mfa(payload: dict[str, Any]) -> bool:
+    """Return true only for refresh tokens carrying explicit MFA proof."""
+    return payload.get("mfa_verified") is True
+
+
 def _cookie_samesite() -> Literal["lax", "strict", "none"]:
     raw = settings.COOKIE_SAMESITE.lower()
     if raw == "lax":
@@ -535,7 +540,7 @@ async def refresh_token(
     if jti:
         await blacklist_service.blacklist_jti(jti, expires_in)
 
-    mfa_auth = payload.get("mfa_auth", False)
+    mfa_verified = _refresh_has_verified_mfa(payload)
 
     # Get user
     from uuid import UUID
@@ -555,15 +560,23 @@ async def refresh_token(
 
     role_names = {ur.role.name for ur in (user.roles or []) if ur.role}
     privileged_roles = {"superadmin", "admin", "finance", "board", "security"}
-    mfa_verified = bool(mfa_auth and role_names.intersection(privileged_roles))
+    if role_names.intersection(privileged_roles) and not mfa_verified:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="MFA verification is required; sign in again",
+        )
+
     new_access_token = await create_access_token_for_user(
         db,
         user,
-        mfa_authenticated=mfa_auth,
+        mfa_authenticated=mfa_verified,
         mfa_verified=mfa_verified,
     )
     new_refresh_token = create_refresh_token(
-        subject=str(user.id), mfa_authenticated=mfa_auth, estate_id=user.estate_id
+        subject=str(user.id),
+        mfa_authenticated=mfa_verified,
+        mfa_verified=mfa_verified,
+        estate_id=user.estate_id,
     )
 
     _set_auth_cookies(response, new_access_token, new_refresh_token)
@@ -893,7 +906,10 @@ async def mfa_login(
         db, user, mfa_authenticated=True, mfa_verified=True
     )
     refresh_token = create_refresh_token(
-        subject=str(user.id), mfa_authenticated=True, estate_id=user.estate_id
+        subject=str(user.id),
+        mfa_authenticated=True,
+        mfa_verified=True,
+        estate_id=user.estate_id,
     )
 
     _set_auth_cookies(response, access_token, refresh_token)
@@ -1006,7 +1022,10 @@ async def mfa_recover(
         db, user, mfa_authenticated=True, mfa_verified=True
     )
     refresh_token = create_refresh_token(
-        subject=str(user.id), mfa_authenticated=True, estate_id=user.estate_id
+        subject=str(user.id),
+        mfa_authenticated=True,
+        mfa_verified=True,
+        estate_id=user.estate_id,
     )
 
     _set_auth_cookies(response, access_token, refresh_token)
@@ -1237,7 +1256,10 @@ async def webauthn_login_verify(
         db, user, mfa_authenticated=True, mfa_verified=True
     )
     refresh_token = create_refresh_token(
-        subject=str(user.id), mfa_authenticated=True, estate_id=user.estate_id
+        subject=str(user.id),
+        mfa_authenticated=True,
+        mfa_verified=True,
+        estate_id=user.estate_id,
     )
 
     _set_auth_cookies(response, access_token, refresh_token)

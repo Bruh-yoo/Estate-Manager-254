@@ -73,6 +73,9 @@ async def list_audit_logs(
                 "risk_score": row.risk_score,
                 "previous_hash": row.previous_hash,
                 "entry_hash": row.entry_hash,
+                "hash_version": getattr(row, "hash_version", None),
+                "chain_scope": getattr(row, "chain_scope", None),
+                "chain_scope_id": getattr(row, "chain_scope_id", None),
                 "created_at": row.created_at.isoformat() if row.created_at else None,
             }
             for row in rows
@@ -96,27 +99,24 @@ async def verify_audit_chain(
     scope = get_request_estate_id(request, current_user)
     is_global_check = is_superadmin(current_user) and estate_id is None
 
-    query = (
-        select(AuditLog)
-        .where(AuditLog.entry_hash.is_not(None))
-        .order_by(AuditLog.id.asc())
-        .limit(limit)
-    )
+    query = select(AuditLog).order_by(AuditLog.id.asc()).limit(limit)
     if not is_global_check:
         query = apply_estate_filter(query, AuditLog, scope)
 
     rows = (await db.execute(query)).scalars().all()
 
+    verification = AuditService.verify_v2_chain(rows)
     if is_global_check:
-        valid = AuditService.verify_chain(rows)
-        mode = "global_chain"
+        mode = "global_v2_chain"
     else:
-        valid = AuditService.verify_entries_integrity(rows)
-        mode = "estate_digest"
+        mode = "estate_v2_chain"
 
     return {
-        "valid": valid,
+        "valid": verification["valid"],
+        "status": verification["status"],
         "verification_mode": mode,
         "entries_checked": len(rows),
+        "legacy_entries": verification["legacy_count"],
+        "mismatched_audit_ids": verification["mismatched_audit_ids"],
         "genesis_hash": AuditService.GENESIS_HASH,
     }

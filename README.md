@@ -21,6 +21,12 @@ README files for current scope.
   satisfied.
 - Historical audit and completion reports are snapshots, not current
   verification results. See [historical reports](docs/history/README.md).
+- Security/database remediation is in progress on `rebuild/clean-env`. Do not
+  deploy or migrate until the partial role, audit-chain, and migration changes
+  in [the handoff report](HANDOFF_SECURITY_DATABASE_REMEDIATION.md) are reviewed
+  and independently tested.
+- The migration graph currently has one final head at
+  `022_audit_chain_v2`, but database migration execution remains blocked.
 
 ## Technology
 

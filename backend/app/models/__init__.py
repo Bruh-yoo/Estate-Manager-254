@@ -1,7 +1,7 @@
 """Models module - exports all database models."""
 
 from app.models.ai import AIConversation, AIFinding, AIMessage, AIModel, AIUsageLog
-from app.models.audit import AuditLog, ExcelCell, ExcelImport, ExcelSheet
+from app.models.audit import AuditChainHead, AuditLog, ExcelCell, ExcelImport, ExcelSheet
 from app.models.estate import Estate
 from app.models.finance import (
     Contribution,
@@ -70,4 +70,6 @@ __all__ = [
     "MaintenanceRequest",
     "MaintenanceWorkOrder",
     "MaintenanceAsset",
+    # AuditChainHead model
+    "AuditChainHead",
 ]
