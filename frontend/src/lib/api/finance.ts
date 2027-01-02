@@ -307,8 +307,10 @@ export const financeApi = {
         contributionsApi.list(0, 1000),
         paymentsApi.list(0, 1000),
       ]);
-    } catch {
-      usingFallback = true;
+    } catch (error) {
+      throw error instanceof Error
+        ? new Error(`Unable to load financial records: ${error.message}`)
+        : new Error('Unable to load financial records.');
     }
 
     const totalBilled = contributions.reduce((sum, c) => sum + num(c.amount_due), 0);

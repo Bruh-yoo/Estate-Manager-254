@@ -20,9 +20,14 @@ import structlog
 from sqlalchemy import MetaData, event, text
 from sqlalchemy.ext.asyncio import AsyncAttrs, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Session
-from sqlalchemy.pool import Pool
+from sqlalchemy.pool import NullPool, Pool
 
 from app.core.config import settings
+from app.db.url import (
+    is_supabase_url,
+    is_transaction_pooler_url,
+    normalize_async_database_url,
+)
 
 logger = structlog.get_logger()
 
@@ -162,14 +167,35 @@ def _build_engine():
     global engine
 
     if engine is None:
-        _db_url = str(settings.DATABASE_URL)
+        raw_db_url = str(settings.DATABASE_URL)
+        _db_url, connect_args = normalize_async_database_url(
+            raw_db_url,
+            environment=settings.ENVIRONMENT,
+            disable_prepared_statements=settings.DB_DISABLE_PREPARED_STATEMENTS,
+        )
         _engine_kwargs: dict[str, Any] = {
             "echo": settings.DEBUG,
             "pool_pre_ping": True,
         }
+        if connect_args:
+            _engine_kwargs["connect_args"] = connect_args
+
         if not _db_url.startswith("sqlite"):
-            _engine_kwargs["pool_size"] = 20
-            _engine_kwargs["max_overflow"] = 30
+            _engine_kwargs["pool_recycle"] = settings.DB_POOL_RECYCLE
+            if settings.DB_USE_NULL_POOL:
+                _engine_kwargs["poolclass"] = NullPool
+            else:
+                managed_pool = is_supabase_url(raw_db_url) or is_transaction_pooler_url(raw_db_url)
+                default_size = 5 if managed_pool else 20
+                default_overflow = 10 if managed_pool else 30
+                _engine_kwargs["pool_size"] = (
+                    settings.DB_POOL_SIZE if settings.DB_POOL_SIZE is not None else default_size
+                )
+                _engine_kwargs["max_overflow"] = (
+                    settings.DB_MAX_OVERFLOW
+                    if settings.DB_MAX_OVERFLOW is not None
+                    else default_overflow
+                )
 
         engine = create_async_engine(_db_url, **_engine_kwargs)
 

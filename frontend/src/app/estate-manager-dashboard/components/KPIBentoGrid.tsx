@@ -91,13 +91,25 @@ const cardVariants = {
 };
 
 export default function KPIBentoGrid() {
-  const { data: kpis, isLoading: kpisLoading } = useQuery({
+  const {
+    data: kpis,
+    isLoading: kpisLoading,
+    isError: kpisError,
+    error: kpisRequestError,
+    refetch: refetchKpis,
+  } = useQuery({
     queryKey: ['dashboard-kpis'],
     queryFn: () => dashboardApi.getKpis(),
     staleTime: 60_000,
   });
 
-  const { data: metrics, isLoading: metricsLoading } = useQuery({
+  const {
+    data: metrics,
+    isLoading: metricsLoading,
+    isError: metricsError,
+    error: metricsRequestError,
+    refetch: refetchMetrics,
+  } = useQuery({
     queryKey: ['finance-metrics'],
     queryFn: () => financeApi.getLevyMetrics(),
     staleTime: 60_000,
@@ -226,6 +238,37 @@ export default function KPIBentoGrid() {
           <Skeleton key={i} className="h-36 w-full rounded-xl" />
         ))}
       </div>
+    );
+  }
+
+  if (kpisError || metricsError) {
+    const requestError =
+      kpisRequestError instanceof Error
+        ? kpisRequestError
+        : metricsRequestError instanceof Error
+          ? metricsRequestError
+          : null;
+    return (
+      <Card className="p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="font-semibold text-danger">Dashboard metrics unavailable</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              {requestError?.message ?? 'One or more dashboard APIs failed.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="h-9 px-4 rounded-lg border border-border text-sm font-medium hover:bg-muted"
+            onClick={() => {
+              if (kpisError) void refetchKpis();
+              if (metricsError) void refetchMetrics();
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      </Card>
     );
   }
 

@@ -129,6 +129,7 @@ services:
         condition: service_healthy
     volumes:
       - ./backend:/app
+      - ./excel:/app/excel
       - ./ai:/ai
     healthcheck:
       test: ["CMD", "python", "-c", "import http.client; conn = http.client.HTTPConnection('localhost', 8000); conn.request('GET', '/health'); exit(0 if conn.getresponse().status == 200 else 1)"]

@@ -1,120 +1,64 @@
-# Estate Manager Backend
+# Backend
 
-FastAPI backend for the Estate Manager platform.
+The backend is a FastAPI application. Its Python dependencies are pinned by
+`requirements.lock.txt`; `pyproject.toml` also configures project tooling.
 
-## Verification status
+## Setup
 
-Push-preparation verification on `rebuild/clean-env`: 26 focused backend tests passed against PostgreSQL `test_estate_db`; Python compile checks passed. This is not the full backend suite or CI result. Migration 019 remains untracked; RLS for `users` and `maintenance_requests`, full schema parity, complete CI/CD, and production UAT remain unverified. Never test against `estate_db`.
+Use Python 3.11 or newer, as required by `pyproject.toml`, then install the
+project and development requirements:
 
-## Features
+```powershell
+python -m pip install -r requirements.lock.txt -r requirements-dev.txt
+```
 
-- JWT-based authentication with refresh tokens
-- Role-Based Access Control (RBAC)
-- PostgreSQL database with SQLAlchemy async ORM
-- Redis caching
-- Celery task queue
-- M-PESA payment integration
-- QuickBooks integration
-- AI-powered features
+Runtime settings are documented by `.env.example`. Keep real credentials in an
+approved local secret store or untracked local environment file. Do not paste
+secret values into commands, documentation, logs, or Git.
 
-## Development
+## Running the API
 
-### Prerequisites
+The application entry point is `app.main:app`. Start it only after the required
+runtime services and environment settings have been reviewed:
 
-- Python 3.11+
-- PostgreSQL 15+
-- Redis 7+
-
-### Installation
-
-```bash
-# Install dependencies (canonical pinned install used by CI and Docker)
-pip install -r requirements.lock.txt -r requirements-dev.txt
-
-# Set unique local secrets in your shell; do not paste them into chat or commit them.
-$env:SECRET_KEY = Read-Host 'Local SECRET_KEY (32+ characters)'
-$env:JWT_PRIVATE_KEY = Get-Content -Raw '<private-key-path>'
-$env:JWT_PUBLIC_KEY = Get-Content -Raw '<public-key-path>'
-$env:DATABASE_URL = 'postgresql+asyncpg://test_user:<test-password>@localhost:15433/test_estate_db'
-$env:REDIS_URL = 'redis://localhost:6380'
-$env:ENVIRONMENT = 'development'
-$env:DEBUG = 'true'
-
-# Start the development server
+```powershell
 uvicorn app.main:app --reload
 ```
 
-> Note: `pyproject.toml` and `poetry.lock` are present for tooling compatibility.
-> The canonical install path used by CI and Docker is `pip install -r requirements.lock.txt -r requirements-dev.txt`.
+The OpenAPI pages are available at `/api/v1/docs` and `/api/v1/redoc` when the
+API is running.
 
-### Testing
+## Tests and database safety
 
-```bash
-# Confirm the test service/database first; never point tests at estate_db.
-docker compose -p estate-rebuild exec -T postgres-test psql -U test_user -d test_estate_db -c 'SELECT current_database(), current_user;'
-$env:DATABASE_URL = 'postgresql+asyncpg://test_user:<test-password>@localhost:15433/test_estate_db'
-pip install -r requirements.lock.txt -r requirements-dev.txt
-python -m pytest tests/ -q
+The full backend suite uses database-backed fixtures. In this environment the
+test database connection has not been verified as restricted and isolated;
+database-backed pytest and coverage are therefore **not authorized or verified**.
+Do not run the suite against the active estate database, a privileged role, or
+an automatically selected database.
 
-# Run tests with coverage against the same test database
-python -m pytest --cov=app --cov-report=html
-```
+Before running database-backed tests, the owner must verify a dedicated
+test-only database, a restricted login role, and a connection target that
+cannot fall back to the runtime database. The required 80% coverage level has
+not been demonstrated by a current full-suite report.
 
-### Local PostgreSQL Test Database
-
-Backend tests must explicitly target the dedicated `postgres-test` service and `test_estate_db` on host port 15433. The fixture rejects any PostgreSQL database other than `test_estate_db`; never point tests at the application database.
-
-SQLite is not an approved substitute for push-readiness tests. Do not set `PYTEST_ALLOW_SQLITE=1` in CI or push verification.
-
-### SilverBirch seed
-
-From a PowerShell session, set the password interactively and pass it to the seed process; do not place its value in source, command history, or chat:
+Once those safety checks are independently satisfied, the repository test
+command is:
 
 ```powershell
-$s = Read-Host 'Seed password' -AsSecureString
-$env:SEED_DEFAULT_PASSWORD = [System.Net.NetworkCredential]::new('', $s).Password
-if (-not $env:SEED_DEFAULT_PASSWORD) { throw 'Set SEED_DEFAULT_PASSWORD first.' }
-python scripts/seed_silverbirch.py
-Remove-Item Env:SEED_DEFAULT_PASSWORD
+python -m pytest tests/ -q
 ```
 
-This only describes the expected local invocation. Confirm the database and roles before seeding; existing accounts are not given a new password by the seed.
+No test result is implied by listing the command above.
 
-### API Documentation
+## Database schema
 
-Once the server is running, access:
-- Swagger UI: `http://localhost:8000/api/v1/docs`
-- ReDoc: `http://localhost:8000/api/v1/redoc`
+Alembic migrations live under `alembic/versions/`. Do not apply, downgrade, or
+generate migrations as part of routine setup. Migration and import operations
+require explicit approval and a verified backup/restore plan.
 
-## Project Structure
+## Related code
 
-```
-backend/
-├── app/
-│   ├── api/
-│   │   └── v1/
-│   │       ├── api.py
-│   │       └── endpoints/
-│   ├── core/
-│   │   ├── config.py
-│   │   ├── security.py
-│   │   ├── logging.py
-│   │   └── middleware.py
-│   ├── db/
-│   │   ├── base.py
-│   │   └── session.py
-│   ├── models/
-│   ├── schemas/
-│   └── services/
-├── tests/
-├── Dockerfile
-└── pyproject.toml
-```
-
-## Environment Variables
-
-See the repository `.env.example` for variable names only. Keep actual secrets out of source control. Configure database tests explicitly to use `test_estate_db`; never use `estate_db` for tests.
-
-## License
-
-MIT License
+- API routes: `app/api/v1/endpoints/`
+- Database models and sessions: `app/models/` and `app/db/`
+- Backend tests: `tests/`
+- [Root project status](../README.md)

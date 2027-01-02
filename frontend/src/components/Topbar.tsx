@@ -37,14 +37,18 @@ export default function Topbar({
 }: TopbarProps) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const { user, logout } = useAuthStore();
+  const { user, logout, isLoading } = useAuthStore();
 
   const handleLogout = async () => {
     await logout();
     window.location.href = '/sign-up-login-screen';
   };
 
-  const displayName = user ? `${user.first_name} ${user.last_name}`.trim() || user.email : 'Guest';
+  const displayName = user
+    ? `${user.first_name} ${user.last_name}`.trim() || user.email
+    : isLoading
+      ? 'Restoring session…'
+      : 'Not signed in';
   const initials = user?.avatarInitials ?? 'SB';
   const roleLabel = user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : '';
 

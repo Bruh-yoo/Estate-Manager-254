@@ -335,6 +335,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       restoreSession: async () => {
+        set({ isLoading: true });
         try {
           const session = await authApi.getSession();
           const user = buildUserFromSessionUser(session.user);
@@ -352,20 +353,38 @@ export const useAuthStore = create<AuthState>()(
           } else {
             void useEstateStore.getState().loadForSession();
           }
-          set({ user, isAuthenticated: true, accessToken: null, refreshToken: null });
-          applyPwdFlags(session, set);
-        } catch {
-          useEstateStore.getState().clear();
           set({
-            user: null,
-            isAuthenticated: false,
+            user,
+            isAuthenticated: true,
             accessToken: null,
             refreshToken: null,
-            mustChangePassword: false,
-            passwordChangePrompt: 0,
-            passwordChangeRequired: false,
-            passwordChangeDismissed: true,
+            isLoading: false,
           });
+          applyPwdFlags(session, set);
+        } catch (error) {
+          const statusCode =
+            error && typeof error === 'object' && 'statusCode' in error
+              ? Number((error as { statusCode?: unknown }).statusCode)
+              : 0;
+
+          if (statusCode === 401) {
+            useEstateStore.getState().clear();
+            set({
+              user: null,
+              isAuthenticated: false,
+              accessToken: null,
+              refreshToken: null,
+              isLoading: false,
+              mustChangePassword: false,
+              passwordChangePrompt: 0,
+              passwordChangeRequired: false,
+              passwordChangeDismissed: true,
+            });
+          } else {
+            // Do not silently replace a known authenticated session with Guest
+            // when restoration fails because of a network or temporary API error.
+            set({ isLoading: false });
+          }
         }
       },
 

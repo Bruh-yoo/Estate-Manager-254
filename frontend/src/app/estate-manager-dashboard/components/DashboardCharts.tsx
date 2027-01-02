@@ -87,7 +87,13 @@ function ExpandableChartCard({ title, children, defaultExpanded = false }: Expan
 }
 
 export default function DashboardCharts() {
-  const { data: metrics, isLoading } = useQuery({
+  const {
+    data: metrics,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['finance-metrics'],
     queryFn: () => financeApi.getLevyMetrics(),
     staleTime: 60_000,
@@ -99,6 +105,24 @@ export default function DashboardCharts() {
         <Skeleton className="h-[280px] w-full" />
         <Skeleton className="h-[280px] w-full" />
       </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Card className="p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="font-semibold text-danger">Financial charts unavailable</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              {error instanceof Error ? error.message : 'The financial data API failed.'}
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </div>
+      </Card>
     );
   }
 
