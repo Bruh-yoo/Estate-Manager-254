@@ -43,7 +43,7 @@ describe('CSP nonce middleware in production', () => {
   it('sets per-request nonce in script-src without unsafe-inline in production', () => {
     (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
     const mockRequest = {
-      nextUrl: { pathname: '/', search: '' },
+      nextUrl: { pathname: '/', search: '', protocol: 'https:' },
       url: 'https://app.estatemanager.co.ke/',
       headers: new Headers(),
       cookies: { get: () => undefined },
@@ -59,5 +59,38 @@ describe('CSP nonce middleware in production', () => {
     expect(nonce).toBeTruthy();
     expect(csp).toContain(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`);
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+    expect(csp).toContain('upgrade-insecure-requests');
+    expect(res.headers.get('Strict-Transport-Security')).toContain('max-age=31536000');
+  });
+
+  it('does not upgrade HTTP requests to HTTPS or emit HSTS', () => {
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+    const mockRequest = {
+      nextUrl: { pathname: '/', search: '', protocol: 'http:' },
+      url: 'http://localhost:4028/',
+      headers: new Headers(),
+      cookies: { get: () => undefined },
+    } as unknown as Parameters<typeof middleware>[0];
+
+    const res = middleware(mockRequest) as unknown as { headers: Headers };
+    const csp = res.headers.get('Content-Security-Policy') || '';
+    expect(csp).not.toContain('upgrade-insecure-requests');
+    expect(res.headers.get('Strict-Transport-Security')).toBeNull();
+  });
+
+  it('enables HTTPS directives when a trusted proxy marks the request HTTPS', () => {
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+    const headers = new Headers({ 'x-forwarded-proto': 'https' });
+    const mockRequest = {
+      nextUrl: { pathname: '/', search: '', protocol: 'http:' },
+      url: 'http://app.estatemanager.co.ke/',
+      headers,
+      cookies: { get: () => undefined },
+    } as unknown as Parameters<typeof middleware>[0];
+
+    const res = middleware(mockRequest) as unknown as { headers: Headers };
+    const csp = res.headers.get('Content-Security-Policy') || '';
+    expect(csp).toContain('upgrade-insecure-requests');
+    expect(res.headers.get('Strict-Transport-Security')).toContain('max-age=31536000');
   });
 });

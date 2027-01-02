@@ -21,6 +21,12 @@ README files for current scope.
   satisfied.
 - Historical audit and completion reports are snapshots, not current
   verification results. See [historical reports](docs/history/README.md).
+- Security/database remediation is in progress on `rebuild/clean-env`. Do not
+  deploy or migrate until the partial role, audit-chain, and migration changes
+  in [the handoff report](HANDOFF_SECURITY_DATABASE_REMEDIATION.md) are reviewed
+  and independently tested.
+- The migration graph currently has one final head at
+  `022_audit_chain_v2`, but database migration execution remains blocked.
 
 ## Technology
 
@@ -73,9 +79,16 @@ reset, volume deletion, or provisioning commands as setup steps.
 
 - [Architecture overview](docs/architecture.md)
 - [API overview](docs/api.md)
-- [Deployment guide](docs/deployment.md) — a guide, not proof of a deployed
-  environment.
-- [SilverBirch setup notes](docs/SILVERBIRCH_SETUP.md) — do not treat as
-  authorization to provision or import data.
+- [Deployment guide](docs/deployment.md) — documentation, not proof of a
+  deployed environment.
+- [SilverBirch setup notes](docs/SILVERBIRCH_SETUP.md) — not authorization to
+  provision or import data.
+- [Backend setup and test safety](backend/README.md)
+- [Database migration workflow](database/migrations/README.md)
+- [Frontend setup](frontend/README.md)
 - [Security policy](SECURITY.md)
 - [Contribution guide](CONTRIBUTING.md)
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -4,6 +4,16 @@ All notable changes to the Estate Manager project will be documented in this fil
 
 ## [Unreleased]
 
+### Push preparation (2026-12-28)
+- Added estate-scoped visitor pending/approve/reject APIs and the administration review tab; review responses omit visitor ID fields.
+- Removed the seed script's random-password fallback; `SEED_DEFAULT_PASSWORD` is mandatory for any seed run and existing passwords are not reset.
+- Bound MFA and password-reset token tenant claims before protected user lookup; register server-side JTI state only for access tokens issued after verified MFA/recovery/WebAuthn or MFA-authenticated refresh.
+- Conditioned CSP `upgrade-insecure-requests` and HSTS on HTTPS requests, including trusted `X-Forwarded-Proto: https`.
+- Added a test guard that refuses `estate_db` as the test target and clarified the dedicated Postgres test DB in setup docs.
+- Verification: 26 focused backend tests passed on `test_estate_db`; 59 frontend tests passed; frontend type-check, production build, full workspace lint, and Python compile checks passed. The full backend suite and CI were not run.
+- No migration, seed, image rebuild, container restart, commit, push, or deployment was performed in this preparation.
+- RLS for `users` and `maintenance_requests`, migration-019 tracking, full schema parity, full CI/CD run diagnosis, and production UAT remain open.
+
 ### Security & Audit (2026-09-20 to 2026-09-22)
 - Red-Team Static Security Audit completed
 - DHI Migration: Backend container to dhi.io/python:3.11.16-debian13
@@ -51,3 +61,15 @@ All notable changes to the Estate Manager project will be documented in this fil
 ## Legacy
 
 See git history for earlier commits.
+
+## [Unreleased]
+
+### Security and database remediation handoff (2027-01-02)
+- Added separate ordinary and privileged database URL configuration names.
+- Added initial ordinary/privileged PostgreSQL role and session separation work.
+- Removed application-side RLS bypass activation from the partial implementation; database role-based RLS remains under review.
+- Added Alembic merge and forward revisions `020_merge_019_security_heads`, `021_role_based_rls`, and `022_audit_chain_v2`.
+- Added partial per-estate/global audit chain metadata and chain-head model work.
+- Added test isolation requirements and 80% coverage gates.
+- Migration execution, PostgreSQL RLS verification, audit concurrency testing, GitHub protected environment setup, and production deployment remain blocked.
+- See `HANDOFF_SECURITY_DATABASE_REMEDIATION.md` for the complete remaining work and approval gates.

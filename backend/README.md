@@ -30,16 +30,23 @@ API is running.
 
 ## Tests and database safety
 
-The full backend suite uses database-backed fixtures. In this environment the
-test database connection has not been verified as restricted and isolated;
-database-backed pytest and coverage are therefore **not authorized or verified**.
-Do not run the suite against the active estate database, a privileged role, or
-an automatically selected database.
+The full backend suite uses database-backed fixtures. The test fixture requires
+`TEST_DATABASE_URL` to target the dedicated `test_estate_db` service through
+the restricted `estate_test_runner` role. It does not fall back to
+`DATABASE_URL`, SQLite, or an arbitrary host. Before running database-backed
+tests, verify that the test service is disposable and that the configured role
+has only the test-database privileges.
 
-Before running database-backed tests, the owner must verify a dedicated
-test-only database, a restricted login role, and a connection target that
-cannot fall back to the runtime database. The required 80% coverage level has
-not been demonstrated by a current full-suite report.
+Compose initializes the restricted role only when creating a fresh test
+database volume. Existing volumes are not changed by the initialization script;
+have an owner review and provision the restricted role before using one.
+Never point tests at `estate_db` or another persistent database.
+
+For host-run tests, set `TEST_DATABASE_URL` in the test process to the local
+test service on port `15433` (or `5433` when using only the base Compose file),
+then run the suite. Do not put the password in source control or command
+history. The required 80% coverage level has not been demonstrated by a
+current full-suite report.
 
 Once those safety checks are independently satisfied, the repository test
 command is:
@@ -55,6 +62,19 @@ No test result is implied by listing the command above.
 Alembic migrations live under `alembic/versions/`. Do not apply, downgrade, or
 generate migrations as part of routine setup. Migration and import operations
 require explicit approval and a verified backup/restore plan.
+
+## Database role separation
+
+Ordinary application traffic uses `DATABASE_URL` and the ordinary login role.
+Cross-estate privileged operations require `SUPERADMIN_DATABASE_URL` and must
+authenticate with a dedicated privileged PostgreSQL role. No privileged URL may
+fall back to `DATABASE_URL`; a missing privileged URL must fail closed.
+
+The migration graph contains RLS and audit-chain work under revisions
+`020_merge_019_security_heads`, `021_role_based_rls`, and
+`022_audit_chain_v2`. These revisions require disposable PostgreSQL migration
+tests before deployment. Do not run upgrades or downgrades against production or
+an unidentified database.
 
 ## Related code
 

@@ -2,11 +2,12 @@
 """
 Provision SilverBirch Estate tenant, branding, finance settings, and role users.
 
-Usage (from backend/ with DATABASE_URL set):
+Usage (from backend/ with DATABASE_URL and SEED_DEFAULT_PASSWORD set):
   SEED_DEFAULT_PASSWORD="<strong-one-time-password>" python3 scripts/seed_silverbirch.py
 
-If SEED_DEFAULT_PASSWORD is omitted, each newly created account receives a unique
-random temporary password (never a shared literal) with must_change_password=True.
+The script refuses to run without SEED_DEFAULT_PASSWORD. The value is used only
+for newly created accounts and is never printed; existing account passwords are
+not changed.
 """
 
 from __future__ import annotations
@@ -25,13 +26,19 @@ from sqlalchemy import select
 
 def _hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
-from app.core.default_passwords import generate_temporary_password
 from app.db.session import _get_session_factory
 from app.models.estate import Estate
 from app.models.user import Role, User, UserRole
 
 ESTATE_CODE = "SILVERBIRCH"
-CONFIGURED_PASSWORD = (os.environ.get("SEED_DEFAULT_PASSWORD") or "").strip()
+
+
+def require_configured_password() -> str:
+    """Require an operator-supplied password without echoing it."""
+    password = (os.environ.get("SEED_DEFAULT_PASSWORD") or "").strip()
+    if not password:
+        raise RuntimeError("SEED_DEFAULT_PASSWORD must be set before running the seed")
+    return password
 
 SILVERBIRCH_BRANDING = {
     "logo_url": "/estates/silverbirch/logo-primary.jpg",
@@ -87,6 +94,7 @@ SEED_USERS = [
 
 
 async def main() -> None:
+    configured_password = require_configured_password()
     session_factory = _get_session_factory()
     async with session_factory() as db:
         result = await db.execute(select(Estate).where(Estate.code == ESTATE_CODE))
@@ -124,10 +132,9 @@ async def main() -> None:
             user_result = await db.execute(select(User).where(User.email == email))
             user = user_result.scalar_one_or_none()
             if not user:
-                temp_pw = CONFIGURED_PASSWORD or generate_temporary_password()
                 user = User(
                     email=email,
-                    password_hash=_hash_password(temp_pw),
+                    password_hash=_hash_password(configured_password),
                     first_name=first,
                     last_name=last,
                     is_active=True,
@@ -158,8 +165,7 @@ async def main() -> None:
         await db.commit()
         print("\nSilverBirch seed complete.")
         print(f"  Estate code: {ESTATE_CODE}")
-        mode = "configured SEED_DEFAULT_PASSWORD" if CONFIGURED_PASSWORD else "random one-time password per new user"
-        print(f"  Credential mode: {mode} (must_change_password=True; plaintext omitted)")
+        print("  Credential mode: operator-supplied password for new users; plaintext omitted")
         print("  Users:", ", ".join(u[0] for u in SEED_USERS))
 
 

@@ -95,12 +95,14 @@ python_files = ["test_*.py"]
 python_functions = ["test_*"]
 addopts = "-v --cov=app --cov-report=term-missing"
 asyncio_mode = "auto"
+markers = ["no_database: test does not require the configured PostgreSQL database"]
 
 [tool.coverage.run]
 source = ["app"]
 branch = true
 
 [tool.coverage.report]
+fail_under = 80
 exclude_lines = [
     "pragma: no cover",
     "def __repr__",

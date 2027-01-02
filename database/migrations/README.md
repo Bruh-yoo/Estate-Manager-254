@@ -14,3 +14,16 @@ Related references:
 - [Backend database and test-safety notes](../../backend/README.md)
 - [Testing standards](../../docs/standards/TESTING_STANDARDS.md)
 - [Async SQLAlchemy/Alembic ADR](../../docs/architecture/adr/0003-async-sqlalchemy-alembic.md)
+
+## Current remediation migration graph
+
+The reviewed work currently defines a single final Alembic head:
+
+- `020_merge_019_security_heads` reconciles the two existing 019 heads.
+- `021_role_based_rls` replaces GUC-bypass authorization with PostgreSQL role checks.
+- `022_audit_chain_v2` adds per-estate/global audit chain metadata.
+
+The existing `019_audit_log_missing_columns` and `019_supabase_lockdown` revision
+identifiers must be preserved. No database migration is authorized until the
+role, RLS, audit-chain, and downgrade behavior is tested against a separately
+verified disposable PostgreSQL database.

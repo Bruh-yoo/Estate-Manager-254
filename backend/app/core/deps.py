@@ -19,8 +19,35 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.security import assert_token_type, decode_token, oauth2_scheme
-from app.db.session import apply_rls_bypass, apply_rls_estate_context, get_db
+from app.db.session import (
+    apply_rls_estate_context,
+    get_db,
+    get_privileged_db,
+    set_rls_estate_id,
+)
 from app.models.user import User, UserRole
+
+
+async def bind_user_rls_context(db: AsyncSession, user: User) -> None:
+    """Apply the resolved user's tenant scope to the current transaction."""
+    await apply_rls_estate_context(db, get_caller_estate_id(user))
+
+
+async def bind_token_rls_context(db: AsyncSession, payload: dict) -> None:
+    """Apply an authenticated token's estate claim before tenant user lookup."""
+    estate_id = payload.get("estate_id")
+    if estate_id is None:
+        set_rls_estate_id(None)
+        await apply_rls_estate_context(db, None)
+        return
+    try:
+        resolved_estate_id = int(estate_id)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token estate scope",
+        ) from exc
+    await apply_rls_estate_context(db, resolved_estate_id)
 
 
 async def get_current_user(
@@ -99,6 +126,9 @@ async def get_current_user(
             detail="Invalid token: no subject",
         )
 
+    # Apply a signed tenant claim before loading a tenant-protected user row.
+    await bind_token_rls_context(db, payload)
+
     # Load user from database with roles
     result = await db.execute(
         select(User)
@@ -163,16 +193,53 @@ async def get_current_user(
             )
 
     # Bind PostgreSQL RLS session GUC for tenant-scoped users
-    if "superadmin" in user_roles:
-        await apply_rls_bypass(db, True)
-    else:
-        caller_estate = get_caller_estate_id(user)
-        if caller_estate is not None:
-            await apply_rls_estate_context(db, caller_estate)
-        else:
-            await apply_rls_bypass(db, False)
+    await bind_user_rls_context(db, user)
 
     return user
+
+
+async def get_authorized_db(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Route verified superadmins to the privileged pool and all others to ordinary pool."""
+    role_names = {r.role.name for r in (current_user.roles or []) if r.role}
+    if "superadmin" not in role_names:
+        yield db
+        return
+
+    from app.core.config import settings
+
+    if not settings.SUPERADMIN_DATABASE_URL:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Privileged database access is not configured",
+        )
+
+    async for privileged_session in get_privileged_db():
+        yield privileged_session
+
+
+async def require_privileged_db(
+    current_user: User = Depends(get_current_user),
+):
+    """Yield a dedicated privileged PostgreSQL session only after superadmin MFA/RBAC checks."""
+    from app.core.config import settings
+
+    role_names = {r.role.name for r in (current_user.roles or []) if r.role}
+    if "superadmin" not in role_names:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Superadmin database access required",
+        )
+    if not settings.SUPERADMIN_DATABASE_URL:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Privileged database access is not configured",
+        )
+
+    async for session in get_privileged_db():
+        yield session
 
 
 async def get_mfa_enrollment_user(
@@ -225,6 +292,9 @@ async def get_mfa_enrollment_user(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="User not found or disabled",
             )
+
+        # Bind tenant context before subsequent MFA enrollment DB writes.
+        await bind_user_rls_context(db, user)
         return user
 
     return await get_current_user(request=request, token=token, db=db)
@@ -317,9 +387,8 @@ def require_roles(*required_roles: str):
 
         # MFA enforcement is already handled in get_current_user for privileged roles.
 
-        # superadmin bypass
-        if "superadmin" in user_role_names:
-            return user_role_names
+        # Superadmin RBAC authorization is handled above; database access
+        # is isolated by the dedicated privileged PostgreSQL role.
 
         # Check if user has any of the required roles (OR logic)
         has_role = any(role in user_role_names for role in required_roles)

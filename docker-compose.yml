@@ -7,8 +7,11 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-estate_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       POSTGRES_DB: ${POSTGRES_DB:-estate_db}
-      APP_DB_USER: ${APP_DB_USER:-estate_app}
+      # App role credentials — passed to init script for role creation
+      APP_DB_USER: ${APP_DB_USER:-estate_app_login}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}
+      SUPERADMIN_DB_USER: ${SUPERADMIN_DB_USER:-estate_superadmin_login}
+      SUPERADMIN_DB_PASSWORD: ${SUPERADMIN_DB_PASSWORD:?SUPERADMIN_DB_PASSWORD must be set}
     deploy:
       resources:
         limits:
@@ -21,7 +24,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./database/init:/docker-entrypoint-initdb.d
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5434:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-estate_admin}"]
       interval: 10s
@@ -34,8 +37,9 @@ services:
     container_name: estate-postgres-test
     environment:
       POSTGRES_USER: ${TEST_POSTGRES_USER:-test_user}
-      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:-test_password}
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:?TEST_POSTGRES_PASSWORD must be set}
       POSTGRES_DB: test_estate_db
+      TEST_DATABASE_PASSWORD: ${TEST_DATABASE_PASSWORD:?TEST_DATABASE_PASSWORD must be set}
     deploy:
       resources:
         limits:
@@ -43,6 +47,7 @@ services:
           memory: 512M
     volumes:
       - postgres_test_data:/var/lib/postgresql/data
+      - ./database/test-init:/docker-entrypoint-initdb.d:ro
     ports:
       - "127.0.0.1:5433:5432"
     healthcheck:
@@ -58,7 +63,7 @@ services:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     ports:
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:6380:6379"
     volumes:
       - redis_data:/data
     command: ["sh", "-c", "redis-server --appendonly yes $${REDIS_PASSWORD:+--requirepass \"$$REDIS_PASSWORD\"}"]
@@ -83,6 +88,8 @@ services:
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-estate_admin}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      - JWT_PRIVATE_KEY=${JWT_PRIVATE_KEY:-}
+      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -99,10 +106,13 @@ services:
     container_name: estate-backend
     environment:
       # Local postgres:15-alpine has SSL disabled — do not append ssl=require
-      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app_login}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - SUPERADMIN_DATABASE_URL=postgresql+asyncpg://${SUPERADMIN_DB_USER:-estate_superadmin_login}:${SUPERADMIN_DB_PASSWORD:?SUPERADMIN_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      - JWT_PRIVATE_KEY=${JWT_PRIVATE_KEY:-}
+      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY:-}
       - VECTOR_STORE_PROVIDER=weaviate
       - VECTOR_STORE_URL=http://weaviate:8080
       - WEAVIATE_API_KEY=${WEAVIATE_API_KEY:-}
@@ -236,10 +246,12 @@ services:
       dockerfile: backend/Dockerfile
     container_name: estate-worker
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app_login}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      - JWT_PRIVATE_KEY=${JWT_PRIVATE_KEY:-}
+      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY:-}
       - VECTOR_STORE_PROVIDER=weaviate
       - VECTOR_STORE_URL=http://weaviate:8080
       - WEAVIATE_API_KEY=${WEAVIATE_API_KEY:-}
@@ -281,10 +293,12 @@ services:
       dockerfile: backend/Dockerfile
     container_name: estate-beat
     environment:
-      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
+      - DATABASE_URL=postgresql+asyncpg://${APP_DB_USER:-estate_app_login}:${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-estate_db}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      - JWT_PRIVATE_KEY=${JWT_PRIVATE_KEY:-}
+      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY:-}
       - VECTOR_STORE_PROVIDER=weaviate
       - VECTOR_STORE_URL=http://weaviate:8080
       - WEAVIATE_API_KEY=${WEAVIATE_API_KEY:-}
@@ -311,7 +325,7 @@ services:
           "CMD",
           "python",
           "-c",
-          "import os, redis; os.kill(1, 0); redis.Redis.from_url(os.environ['REDIS_URL'], socket_connect_timeout=2).ping()",
+          "import os, redis; redis.Redis.from_url(os.environ['REDIS_URL'], socket_connect_timeout=2).ping()",
         ]
       interval: 30s
       timeout: 10s

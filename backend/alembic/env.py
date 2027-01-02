@@ -4,10 +4,12 @@ from logging.config import fileConfig
 
 from sqlalchemy import create_engine, pool
 
+import app.models
 from alembic import context
 from app.core.config import settings
 from app.db.session import Base
 from app.db.url import normalize_sync_database_url
+from app.models import communications, gate
 
 # this is the Alembic Config object
 config = context.config

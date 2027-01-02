@@ -22,7 +22,7 @@ WORKDIR /app
 # Upgrade base OS libraries (glibc, expat, openssl) and remove build/packaging tools in runtime
 RUN apt-get update \
   && apt-get upgrade -y --no-install-recommends \
-  && apt-get install -y --no-install-recommends libpq5 \
+  && apt-get install -y --no-install-recommends libpq5 ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
   && python3 -m pip uninstall -y pip setuptools wheel \
   && rm -rf /usr/local/lib/python3.11/ensurepip \

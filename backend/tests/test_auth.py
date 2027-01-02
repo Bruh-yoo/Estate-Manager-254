@@ -63,6 +63,12 @@ async def test_login_user(client: AsyncClient, test_user: dict):
     assert data["success"] is True
     assert "access_token" in data["data"]
     assert "refresh_token" in data["data"]
+    from app.core.security import decode_token
+    from app.services.mfa_state import mfa_state_service
+
+    claims = decode_token(data["data"]["access_token"])
+    assert claims["mfa_auth"] is False
+    assert not await mfa_state_service.is_mfa_authenticated(claims["jti"])
 
 
 @pytest.mark.asyncio

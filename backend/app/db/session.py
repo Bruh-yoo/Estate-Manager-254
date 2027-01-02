@@ -33,7 +33,6 @@ logger = structlog.get_logger()
 
 # Per-request PostgreSQL RLS tenant context (reset when get_db exits)
 _rls_estate_id: ContextVar[int | None] = ContextVar("rls_estate_id", default=None)
-_rls_bypass: ContextVar[bool] = ContextVar("rls_bypass", default=False)
 
 
 def get_rls_estate_id() -> int | None:
@@ -42,30 +41,13 @@ def get_rls_estate_id() -> int | None:
 
 
 def set_rls_estate_id(estate_id: int | None) -> None:
-    """Bind or clear the ContextVar holding the active tenant estate_id."""
+    """Bind or clear the tenant estate_id used for ordinary database operations."""
     _rls_estate_id.set(estate_id)
-
-
-def get_rls_bypass() -> bool:
-    """Return whether explicit superadmin RLS bypass is active."""
-    return _rls_bypass.get()
-
-
-def set_rls_bypass(enabled: bool) -> None:
-    """Enable or disable explicit RLS bypass in ContextVar (for superadmin only)."""
-    _rls_bypass.set(bool(enabled))
 
 
 async def apply_rls_estate_context(db, estate_id: int | None) -> None:
-    """Propagate app.current_estate_id to the current PostgreSQL transaction.
-
-    On SQLite (unit tests), only updates the ContextVar. On PostgreSQL, sets
-    ``app.current_estate_id`` transaction-locally so fail-closed RLS policies
-    enforce database-level tenant isolation for the remainder of the transaction
-    (and subsequent transactions via the ``after_begin`` session hook).
-    """
-    _rls_estate_id.set(estate_id)
-    _rls_bypass.set(False)
+    """Set estate context transaction-locally on PostgreSQL."""
+    set_rls_estate_id(estate_id)
     try:
         bind = db.get_bind()
         dialect_name = bind.dialect.name if bind is not None else ""
@@ -76,40 +58,13 @@ async def apply_rls_estate_context(db, estate_id: int | None) -> None:
             text("SELECT set_config('app.current_estate_id', :eid, true)"),
             {"eid": "" if estate_id is None else str(estate_id)},
         )
-        await db.execute(
-            text("SELECT set_config('app.rls_bypass', 'off', true)"),
-        )
-
-
-async def apply_rls_bypass(db, enabled: bool) -> None:
-    """Explicitly enable/disable PostgreSQL RLS bypass for platform superadmin."""
-    _rls_bypass.set(bool(enabled))
-    if enabled:
-        _rls_estate_id.set(None)
-    try:
-        bind = db.get_bind()
-        dialect_name = bind.dialect.name if bind is not None else ""
-    except Exception:
-        dialect_name = ""
-    if dialect_name == "postgresql":
-        await db.execute(
-            text("SELECT set_config('app.rls_bypass', :val, true)"),
-            {"val": "on" if enabled else "off"},
-        )
-        if enabled:
-            await db.execute(text("SELECT set_config('app.current_estate_id', '', true)"))
 
 
 @event.listens_for(Session, "after_begin")
 def _apply_rls_on_begin(session, transaction, connection):
-    """Automatically bind RLS GUCs whenever a Postgres tx begins."""
+    """Apply transaction-local estate context whenever a PostgreSQL transaction starts."""
     if connection.dialect.name != "postgresql":
         return
-    if _rls_bypass.get():
-        connection.execute(text("SELECT set_config('app.rls_bypass', 'on', true)"))
-        connection.execute(text("SELECT set_config('app.current_estate_id', '', true)"))
-        return
-    connection.execute(text("SELECT set_config('app.rls_bypass', 'off', true)"))
     eid = _rls_estate_id.get()
     if eid is not None:
         connection.execute(
@@ -227,6 +182,71 @@ def _get_session_factory():
     return _session_factory
 
 
+_privileged_engine = None
+_privileged_session_factory = None
+
+
+def _build_privileged_engine():
+    """Build the cross-estate engine without any fallback to DATABASE_URL."""
+    global _privileged_engine
+
+    if _privileged_engine is None:
+        raw_db_url = settings.SUPERADMIN_DATABASE_URL
+        if not raw_db_url:
+            raise RuntimeError("SUPERADMIN_DATABASE_URL is required for privileged database access")
+
+        _db_url, connect_args = normalize_async_database_url(
+            str(raw_db_url),
+            environment=settings.ENVIRONMENT,
+            disable_prepared_statements=settings.DB_DISABLE_PREPARED_STATEMENTS,
+        )
+        if _db_url.startswith("sqlite"):
+            raise RuntimeError("Privileged database access requires PostgreSQL")
+
+        kwargs: dict[str, Any] = {"echo": settings.DEBUG, "pool_pre_ping": True}
+        if connect_args:
+            kwargs["connect_args"] = connect_args
+
+        kwargs["pool_recycle"] = settings.DB_POOL_RECYCLE
+        if settings.DB_USE_NULL_POOL:
+            kwargs["poolclass"] = NullPool
+        else:
+            kwargs["pool_size"] = settings.DB_POOL_SIZE if settings.DB_POOL_SIZE is not None else 5
+            kwargs["max_overflow"] = (
+                settings.DB_MAX_OVERFLOW if settings.DB_MAX_OVERFLOW is not None else 10
+            )
+
+        _privileged_engine = create_async_engine(_db_url, **kwargs)
+
+    return _privileged_engine
+
+
+def _get_privileged_session_factory():
+    """Return a sessionmaker for the dedicated privileged database credential."""
+    global _privileged_session_factory
+    if _privileged_session_factory is None:
+        _privileged_session_factory = async_sessionmaker(
+            bind=_build_privileged_engine(),
+            expire_on_commit=False,
+            autocommit=False,
+            autoflush=False,
+        )
+    return _privileged_session_factory
+
+
+async def get_privileged_db():
+    """Yield a verified superadmin-role PostgreSQL session, never an ordinary fallback session."""
+    factory = _get_privileged_session_factory()
+    async with factory() as session:
+        row = await session.execute(
+            text("SELECT pg_has_role(current_user, 'estate_superadmin_role', 'MEMBER')")
+        )
+        if row.scalar_one_or_none() is not True:
+            raise RuntimeError("Privileged database role is not active")
+        await apply_rls_estate_context(session, None)
+        yield session
+
+
 # =========================================================================
 # Base Model Class
 # =========================================================================
@@ -286,10 +306,15 @@ async def get_db():
     """
     session_factory = _get_session_factory()
     token = _rls_estate_id.set(None)
-    bypass_token = _rls_bypass.set(False)
     try:
         async with session_factory() as session:
+            bind = session.get_bind()
+            if bind is not None and bind.dialect.name == "postgresql":
+                row = await session.execute(
+                    text("SELECT pg_has_role(current_user, 'estate_superadmin_role', 'MEMBER')")
+                )
+                if row.scalar_one_or_none() is True:
+                    raise RuntimeError("Ordinary database session cannot use the privileged role")
             yield session
     finally:
-        _rls_bypass.reset(bypass_token)
         _rls_estate_id.reset(token)
