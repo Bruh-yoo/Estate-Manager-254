@@ -1,0 +1,130 @@
+[1mdiff --git a/backend/app/api/v1/endpoints/auth.py b/backend/app/api/v1/endpoints/auth.py[m
+[1mindex 5249c459..3f07f039 100644[m
+[1m--- a/backend/app/api/v1/endpoints/auth.py[m
+[1m+++ b/backend/app/api/v1/endpoints/auth.py[m
+[36m@@ -187,6 +187,12 @@[m [masync def login([m
+                 detail="Account locked due to too many failed login attempts. Try again later.",[m
+             )[m
+ [m
+[32m+[m[32m    # RLS needs the user's estate before any audit write[m
+[32m+[m[32m    from app.db.session import apply_rls_estate_context, set_rls_estate_id[m
+[32m+[m
+[32m+[m[32m    set_rls_estate_id(user.estate_id)[m
+[32m+[m[32m    await apply_rls_estate_context(db, user.estate_id)[m
+[32m+[m
+     # Verify password using bcrypt[m
+     if not verify_password(login_data.password, user.password_hash):[m
+         attempts = int(getattr(user, "failed_login_attempts", 0) or 0) + 1[m
+[1mdiff --git a/backend/app/api/v1/endpoints/visitor.py b/backend/app/api/v1/endpoints/visitor.py[m
+[1mindex 646aae2e..05e3d928 100644[m
+[1m--- a/backend/app/api/v1/endpoints/visitor.py[m
+[1m+++ b/backend/app/api/v1/endpoints/visitor.py[m
+[36m@@ -14,6 +14,7 @@[m [mfrom sqlalchemy import select[m
+ from sqlalchemy.ext.asyncio import AsyncSession[m
+ [m
+ from app.core.deps import ([m
+[32m+[m[32m    apply_optional_estate_scope,[m
+     assert_same_estate,[m
+     get_caller_estate_id,[m
+     get_current_user,[m
+[36m@@ -27,13 +28,99 @@[m [mfrom app.schemas.combined_modules import ([m
+     VisitorRegistrationCreate,[m
+     VisitorRegistrationResponse,[m
+ )[m
+[32m+[m[32mfrom app.schemas.visitor_approval import VisitorSafeResponse[m
+ from app.services.audit import AuditService[m
+ from app.services.combined_services import DomainServicesHub[m
+ [m
+ router = APIRouter()[m
+ [m
+ [m
+[31m-@router.post("/register", response_model=VisitorRegistrationResponse, status_code=status.HTTP_201_CREATED)[m
+[32m+[m[32m@router.get("/pending", response_model=list[VisitorSafeResponse])[m
+[32m+[m[32masync def list_pending_visitors([m
+[32m+[m[32m    db: AsyncSession = Depends(get_db),[m
+[32m+[m[32m    current_user: User = Depends(get_current_user),[m
+[32m+[m[32m    _: list[str] = Depends(require_roles("admin", "superadmin")),[m
+[32m+[m[32m    skip: int = 0,[m
+[32m+[m[32m    limit: int = 100,[m
+[32m+[m[32m) -> list[VisitorRegistration]:[m
+[32m+[m[32m    """List pending visitor requests for the caller's estate (admin only)."""[m
+[32m+[m[32m    query = apply_optional_estate_scope([m
+[32m+[m[32m        select(VisitorRegistration).where(VisitorRegistration.status == "pending"),[m
+[32m+[m[32m        VisitorRegistration,[m
+[32m+[m[32m        current_user,[m
+[32m+[m[32m    )[m
+[32m+[m[32m    result = await db.execute([m
+[32m+[m[32m        query.order_by(VisitorRegistration.expected_check_in).offset(skip).limit(limit)[m
+[32m+[m[32m    )[m
+[32m+[m[32m    return list(result.scalars().all())[m
+[32m+[m
+[32m+[m
+[32m+[m[32masync def _set_visitor_decision([m
+[32m+[m[32m    registration_id: int,[m
+[32m+[m[32m    decision: str,[m
+[32m+[m[32m    db: AsyncSession,[m
+[32m+[m[32m    current_user: User,[m
+[32m+[m[32m) -> VisitorRegistration:[m
+[32m+[m[32m    """Approve or reject a pending request within the current tenant."""[m
+[32m+[m[32m    query = apply_optional_estate_scope([m
+[32m+[m[32m        select(VisitorRegistration).where(VisitorRegistration.id == registration_id),[m
+[32m+[m[32m        VisitorRegistration,[m
+[32m+[m[32m        current_user,[m
+[32m+[m[32m    )[m
+[32m+[m[32m    result = await db.execute(query)[m
+[32m+[m[32m    registration = result.scalar_one_or_none()[m
+[32m+[m[32m    if registration is None:[m
+[32m+[m[32m        raise HTTPException([m
+[32m+[m[32m            status_code=status.HTTP_404_NOT_FOUND,[m
+[32m+[m[32m            detail="Visitor registration not found",[m
+[32m+[m[32m        )[m
+[32m+[m[32m    if registration.status != "pending":[m
+[32m+[m[32m        raise HTTPException([m
+[32m+[m[32m            status_code=status.HTTP_409_CONFLICT,[m
+[32m+[m[32m            detail="Only pending visitor registrations can be approved or rejected",[m
+[32m+[m[32m        )[m
+[32m+[m
+[32m+[m[32m    registration.status = decision[m
+[32m+[m[32m    await AuditService.log_safe([m
+[32m+[m[32m        db,[m
+[32m+[m[32m        action=f"visitor.{decision}",[m
+[32m+[m[32m        user_id=current_user.id,[m
+[32m+[m[32m        resource_type="visitor_registration",[m
+[32m+[m[32m        resource_id=str(registration.id),[m
+[32m+[m[32m        old_values={"status": "pending"},[m
+[32m+[m[32m        new_values={"status": decision},[m
+[32m+[m[32m        estate_id=registration.estate_id,[m
+[32m+[m[32m    )[m
+[32m+[m[32m    await db.commit()[m
+[32m+[m[32m    await db.refresh(registration)[m
+[32m+[m[32m    return registration[m
+[32m+[m
+[32m+[m
+[32m+[m[32m@router.post("/{registration_id}/approve", response_model=VisitorSafeResponse)[m
+[32m+[m[32masync def approve_visitor([m
+[32m+[m[32m    registration_id: int,[m
+[32m+[m[32m    db: AsyncSession = Depends(get_db),[m
+[32m+[m[32m    current_user: User = Depends(get_current_user),[m
+[32m+[m[32m    _: list[str] = Depends(require_roles("admin", "superadmin")),[m
+[32m+[m[32m) -> VisitorRegistration:[m
+[32m+[m[32m    """Approve a pending visitor request (admin only)."""[m
+[32m+[m[32m    return await _set_visitor_decision(registration_id, "approved", db, current_user)[m
+[32m+[m
+[32m+[m
+[32m+[m[32m@router.post("/{registration_id}/reject", response_model=VisitorSafeResponse)[m
+[32m+[m[32masync def reject_visitor([m
+[32m+[m[32m    registration_id: int,[m
+[32m+[m[32m    db: AsyncSession = Depends(get_db),[m
+[32m+[m[32m    current_user: User = Depends(get_current_user),[m
+[32m+[m[32m    _: list[str] = Depends(require_roles("admin", "superadmin")),[m
+[32m+[m[32m) -> VisitorRegistration:[m
+[32m+[m[32m    """Reject a pending visitor request (admin only)."""[m
+[32m+[m[32m    return await _set_visitor_decision(registration_id, "rejected", db, current_user)[m
+[32m+[m
+[32m+[m
+[32m+[m[32m@router.post([m
+[32m+[m[32m    "/register", response_model=VisitorRegistrationResponse, status_code=status.HTTP_201_CREATED[m
+[32m+[m[32m)[m
+ async def register_visitor([m
+     data: VisitorRegistrationCreate,[m
+     db: AsyncSession = Depends(get_db),[m
